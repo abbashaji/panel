@@ -1,4 +1,4 @@
-import { SIDEBAR_ORDER, STATUS_META, statusVar } from "../core/status";
+import { SIDEBAR_ORDER, STATUS_META, countsOf, statusVar } from "../core/status";
 import { usePanel, type View } from "../core/store";
 import PanelToggle, { panelId } from "./PanelToggle";
 
@@ -13,6 +13,8 @@ const caption = { font: "600 11px var(--font-sans)", letterSpacing: ".08em", col
 export default function Sidebar({ onSettings, onHide }: { onSettings?: () => void; onHide?: () => void }) {
   const p = usePanel();
   const { state, view, setView, statusFilter, toggleStatusFilter, clearFilters } = p;
+  const counts = countsOf(state?.cells ?? []);
+  const visibleStatuses = SIDEBAR_ORDER.filter((s) => counts[s] > 0);
   const criticalOnly = !!p.criticalOnly;
   const hideMerged = !!p.hideMerged;
   const anyFilter = (p.search ?? "") !== "" || statusFilter.length > 0 || criticalOnly || hideMerged;
@@ -52,7 +54,10 @@ export default function Sidebar({ onSettings, onHide }: { onSettings?: () => voi
 
       <div style={{ ...caption, padding: "0 8px 6px" }}>STATUS</div>
       <ul className="flex flex-col">
-        {SIDEBAR_ORDER.filter((s) => (state?.counts[s] ?? 0) > 0 || statusFilter.includes(s)).map((s) => {
+        {visibleStatuses.length === 0 && (
+          <li style={{ padding: "7px 8px", font: "500 12.5px var(--font-sans)", color: "var(--muted)" }}>No cells</li>
+        )}
+        {visibleStatuses.map((s) => {
           const on = statusFilter.includes(s);
           return (
             <li key={s}>
@@ -66,7 +71,7 @@ export default function Sidebar({ onSettings, onHide }: { onSettings?: () => voi
                 <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: statusVar(s), flexShrink: 0 }} />
                 <span>{STATUS_META[s].label}</span>
                 <span className="mono ml-auto" style={{ color: "var(--muted)" }}>
-                  {state?.counts[s] ?? 0}
+                  {counts[s]}
                 </span>
               </button>
             </li>

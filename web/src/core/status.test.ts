@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIDEBAR_ORDER, STATUS_META, STATUS_ORDER, RESUME_LABEL, displayLabel, displayMeta, isResumable } from "./status";
+import { SIDEBAR_ORDER, STATUS_META, STATUS_ORDER, RESUME_LABEL, countsOf, displayLabel, displayMeta, isResumable } from "./status";
 import { STATUS_ICON } from "./Icon";
 import { visibleCells } from "../shell/filter";
 import { buildMockState } from "./mock";
@@ -118,5 +118,30 @@ describe("displayLabel", () => {
     const flagged = buildMockState().cells.map((c) => ({ ...c, resumable: true }) as typeof c);
     const f = { search: "", statuses: ["ready"] as PanelStatus[], criticalOnly: false, hideMerged: false };
     expect(visibleCells(flagged, f)).toHaveLength(flagged.filter((c) => c.status === "ready").length);
+  });
+});
+
+describe("countsOf", () => {
+  it("counts every cell by status", () => {
+    expect(countsOf([{ status: "done" }, { status: "done" }, { status: "ready" }])).toEqual({
+      done: 2,
+      running: 0,
+      ready: 1,
+      waiting: 0,
+      expired: 0,
+      needs_human: 0,
+      needs_split: 0,
+    });
+    expect(countsOf([])).toEqual({ done: 0, running: 0, ready: 0, waiting: 0, expired: 0, needs_human: 0, needs_split: 0 });
+  });
+
+  it("ignores superseded cells", () => {
+    const c = countsOf([{ status: "ready", supersededBy: ["C-9"] }, { status: "ready", supersededBy: [] }, { status: "ready" }]);
+    expect(c.ready).toBe(2);
+  });
+
+  it("matches the Worker counts for the mock state", () => {
+    const s = buildMockState();
+    expect(countsOf(s.cells)).toEqual(s.counts);
   });
 });
