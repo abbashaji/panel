@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { isMock } from "../core/api";
+import { useEffect, useState } from "react";
+import { formatLeft, isMock, reservationSecondsLeft, unreserve } from "../core/api";
 import { Icon } from "../core/Icon";
 import { readStore } from "../core/storage";
 import { usePanel } from "../core/store";
@@ -45,6 +45,35 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
       .finally(() => setRefreshing(false));
   };
 
+  // my reservations: ready cells reserved under the exact stored display name (the value the reservation was made with)
+  const stored = readStore(WHO_KEY) ?? "";
+  const mine = stored ? (state?.cells ?? []).filter((c) => c.status === "ready" && c.reservedBy === stored) : [];
+  const ticking = mine.some((c) => !!c.reservedAt);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!ticking) return undefined;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [ticking]);
+  const lefts = mine.map((c) => reservationSecondsLeft(c.reservedAt, now)).filter((s): s is number => s !== null);
+  const myLeft = lefts.length ? Math.min(...lefts) : null;
+  const [cancelling, setCancelling] = useState(false);
+  const onCancelMine = () => {
+    if (cancelling) return;
+    const repo = panel.repo || state?.repo || "";
+    const ids = mine.map((c) => c.id);
+    setCancelling(true);
+    Promise.all(ids.map((id) => Promise.resolve().then(() => unreserve(repo, id)).then(() => null, (e: unknown) => e)))
+      .then((errors) => {
+        const err = errors.find((e) => e !== null);
+        if (err !== undefined) panel.toast?.(err instanceof Error ? err.message : String(err), "error");
+        return panel.refresh?.();
+      })
+      .catch(() => {})
+      .finally(() => setCancelling(false));
+  };
+
   return (
     <header
       className="flex h-14 shrink-0 items-center gap-4 border-b px-5"
@@ -84,6 +113,26 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
         >
           <Icon name="warning" size={12} color="var(--danger)" />
           acct-a over 90% of 5h limit · resets 2:40 AM (sample)
+        </span>
+      )}
+
+      {mine.length > 0 && (
+        <span
+          data-testid="my-reservations"
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap"
+          style={{ ...chip, padding: "7px 11px", font: "600 12px var(--font-sans)" }}
+        >
+          {`Reserved by you: ${mine.map((c) => c.id).join(", ")}${myLeft === null ? "" : ` (${myLeft === 0 ? "expiring" : formatLeft(myLeft)})`}`}
+          {" \u00b7 "}
+          <button
+            type="button"
+            aria-label="Cancel my reservations"
+            onClick={onCancelMine}
+            disabled={cancelling}
+            style={{ color: "var(--accent)", font: "700 12px var(--font-sans)", cursor: cancelling ? "default" : "pointer" }}
+          >
+            Cancel
+          </button>
         </span>
       )}
 

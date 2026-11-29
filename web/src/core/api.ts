@@ -1,4 +1,4 @@
-import { buildMockState, bumpMockVersion, mockClearFeedback, mockRelease, mockReserve, mockVersion } from "./mock";
+import { buildMockState, bumpMockVersion, mockClearFeedback, mockRelease, mockReserve, mockUnreserve, mockVersion } from "./mock";
 import type { PanelState, PanelStatus, ReserveResult, StewardReleaseBody, StewardReleaseResult } from "./types";
 
 // Typed client for the Worker. Same origin, cookie auth (bp_panel), no CORS. See docs/panel-contracts.md section 3.
@@ -133,6 +133,47 @@ export async function reserve(repo: string, cellId: string, who: string): Promis
   const { cell: _ignored, ...rest } = raw;
   void _ignored;
   return { ...(rest as ReserveResult), ...(cell ? { cell } : {}) };
+}
+
+/** Reservation lifetime on the Worker (C-099). */
+export const RESERVATION_TTL_S = 180;
+
+/** Whole seconds left of a reservation made at `reservedAt` (ISO); 0 once it ran out; null when the time is unknown. */
+export function reservationSecondsLeft(reservedAt: string | null | undefined, now: number = Date.now()): number | null {
+  if (!reservedAt) return null;
+  const at = Date.parse(reservedAt);
+  if (Number.isNaN(at)) return null;
+  return Math.max(0, Math.ceil((at + RESERVATION_TTL_S * 1000 - now) / 1000));
+}
+
+/** m:ss for a number of seconds. */
+export function formatLeft(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Answer of POST /unreserve. */
+export interface UnreserveResult {
+  ok: boolean;
+  result: string;
+  cell?: ActionCell;
+}
+
+/** Cancels a reservation with the panel cookie only (no admin key). result is 'UNRESERVED <cell>' or 'NOT_RESERVED <cell>'. */
+export async function unreserve(repo: string, cellId: string): Promise<UnreserveResult> {
+  if (mock) {
+    const r = mockUnreserve(cellId);
+    bumpMockVersion();
+    return r;
+  }
+  const res = await post("/unreserve", { repo, cell_id: cellId });
+  const raw = (await res.json()) as { ok?: unknown; result?: unknown; cell?: unknown } | null;
+  const cell = parseCell(raw?.cell);
+  return {
+    ok: raw?.ok === true,
+    result: typeof raw?.result === "string" ? raw.result.slice(0, 200) : "",
+    ...(cell ? { cell } : {}),
+  };
 }
 
 /** Admin action: `adminKey` is typed by the user per action; never store it. */
