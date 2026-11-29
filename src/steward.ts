@@ -21,6 +21,7 @@ import {
 import { NOT_INIT, branchOf, errText, freshSnapshot, invalidText, loadPlan, mergedOf, oneLine, short, type EngineOptions } from "./common.ts";
 import { carry, isFeedback, isRelease, parseTrailers, stateSubject, subjectOf, withHeld } from "./trailers.ts";
 import { parseHeal } from "./selfheal.ts";
+import { hotFiles, type HotKv } from "./hotfiles.ts";
 
 export const STEWARD_BRANCH = "steward/lease";
 export const NOTE_MAX = 2000;
@@ -412,6 +413,8 @@ export interface BriefingInput extends ProblemInput {
   /** values that must never appear in the text (env values) */
   secrets?: string[];
   status?: StewardStatus;
+  /** TOKEN HOTSPOT lines from hotFiles; the section appears only when this is not empty */
+  hotspots?: string[];
 }
 
 export const WORKING_RULES = [
@@ -462,6 +465,7 @@ export function buildBriefing(inp: BriefingInput): string {
     for (const a of p.actions) L.push(`   allowed: ${a}`);
   });
   if (problems.length > MAX_PROBLEMS_SHOWN) L.push(`(+${problems.length - MAX_PROBLEMS_SHOWN} more; they are listed again after you resolve these)`);
+  if (inp.hotspots && inp.hotspots.length) L.push("", "TOKEN HOTSPOTS (optional, only if you have spare capacity)", ...inp.hotspots);
 
   L.push("", "TOOLS YOU MAY USE: note a cell (an empty commit steward(C-NNN): text that the next chat sees first), takeover (clear_feedback, handoff, force), publish_plan (a superseding cell), apply_changes (fix a branch you hold).");
   L.push("", WORKING_RULES);
@@ -469,7 +473,7 @@ export function buildBriefing(inp: BriefingInput): string {
 }
 
 /** Read everything buildBriefing needs from GitHub and build it. Returns an engine message (NOT_INITIALIZED, ...) when no briefing can be made. */
-export async function gatherBriefing(api: GitHubApi, repo: string, opts: EngineOptions, extra: { secrets?: string[]; status?: StewardStatus } = {}): Promise<string> {
+export async function gatherBriefing(api: GitHubApi, repo: string, opts: EngineOptions, extra: { secrets?: string[]; status?: StewardStatus; kv?: HotKv } = {}): Promise<string> {
   const snap = await freshSnapshot(api, repo, opts, opts.historyPages);
   if (typeof snap === "string") return snap;
   if (snap.blueprint === null) return NOT_INIT;
@@ -516,5 +520,6 @@ export async function gatherBriefing(api: GitHubApi, repo: string, opts: EngineO
   } catch (e) {
     docs.push({ path: "docs", text: `(could not read the docs: ${errText(e)})` });
   }
-  return buildBriefing({ cells: plan.cells, cfg: plan.cfg, snap, merged: mergedOf(snap), now, ci, failedCi, mainAgeMinutes, repo, docs, secrets: extra.secrets, status: extra.status });
+  const hotspots = extra.kv ? await hotFiles(extra.kv, repo) : [];
+  return buildBriefing({ cells: plan.cells, cfg: plan.cfg, snap, merged: mergedOf(snap), now, ci, failedCi, mainAgeMinutes, repo, docs, secrets: extra.secrets, status: extra.status, hotspots });
 }
