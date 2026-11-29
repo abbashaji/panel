@@ -244,7 +244,6 @@ public class AutoSendEngineTests : IDisposable
     [Theory]
     [InlineData("junk")]
     [InlineData("other-cell")]
-    [InlineData("other-repo")]
     [InlineData("steward")]
     public async Task Self_check_mismatch_never_touches_the_page(string kind)
     {
@@ -252,7 +251,6 @@ public class AutoSendEngineTests : IDisposable
         {
             "junk" => new AutoSendRequest(Repo, Cell, "hello"),
             "other-cell" => new AutoSendRequest(Repo, "C-093", Prompt),
-            "other-repo" => new AutoSendRequest("someone/else", Cell, Prompt),
             _ => new AutoSendRequest(Repo, Cell, PromptBuilder.BuildStewardPrompt(Repo)),
         };
         var rig = Build((t, p) => Ready());
@@ -263,6 +261,124 @@ public class AutoSendEngineTests : IDisposable
         Assert.Equal(AutoSendReason.TextMismatch, result.Reason);
         Assert.Equal(0, rig.Page.ReadCount);
         Assert.Equal(0, rig.Page.PressCount);
+    }
+
+    private static AutoSendRequest StewardReq(string repo = Repo)
+        => new(repo, string.Empty, PromptBuilder.BuildStewardPrompt(repo), PromptKind.Steward);
+
+    [Fact]
+    public async Task A_cell_request_for_another_repo_is_refused_before_the_page_is_read()
+    {
+        var rig = Build((t, p) => Ready());
+
+        var result = await rig.Engine.RunAsync(new AutoSendRequest("someone/else", Cell, Prompt), null, CancellationToken.None);
+
+        Assert.Equal(AutoSendOutcome.NotSent, result.Outcome);
+        Assert.Equal(AutoSendReason.RepoNotAllowed, result.Reason);
+        Assert.Equal(0, rig.Page.ReadCount);
+        Assert.Equal(0, rig.Page.PressCount);
+    }
+
+    [Fact]
+    public async Task A_steward_prompt_is_sent_once_for_an_allowed_repo()
+    {
+        var request = StewardReq();
+        var rig = Build((t, p) => p > 0 ? Ready("") : Ready(request.ExpectedPrompt));
+
+        var result = await rig.Engine.RunAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(AutoSendOutcome.Sent, result.Outcome);
+        Assert.Equal(1, rig.Page.PressCount);
+        Assert.Equal(request.ExpectedPrompt, rig.Page.PressArgs[0]);
+    }
+
+    [Fact]
+    public async Task A_steward_prompt_for_another_repo_is_refused()
+    {
+        var request = StewardReq("someone/else");
+        var rig = Build((t, p) => Ready(request.ExpectedPrompt));
+
+        var result = await rig.Engine.RunAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(AutoSendOutcome.NotSent, result.Outcome);
+        Assert.Equal(AutoSendReason.RepoNotAllowed, result.Reason);
+        Assert.Equal(0, rig.Page.ReadCount);
+        Assert.Equal(0, rig.Page.PressCount);
+    }
+
+    [Fact]
+    public async Task An_edited_cell_prompt_that_keeps_the_cell_id_is_sent_once()
+    {
+        var edited = Prompt + "\nKeep the reply short.";
+        var rig = Build((t, p) => p > 0 ? Ready("") : Ready(edited));
+
+        var result = await rig.Engine.RunAsync(new AutoSendRequest(Repo, Cell, edited), null, CancellationToken.None);
+
+        Assert.Equal(AutoSendOutcome.Sent, result.Outcome);
+        Assert.Equal(1, rig.Page.PressCount);
+        Assert.Equal(edited, rig.Page.PressArgs[0]);
+    }
+
+    [Fact]
+    public async Task An_edited_prompt_without_the_cell_id_never_touches_the_page()
+    {
+        var edited = Prompt.Replace("cell_id=" + Cell, "any cell");
+        var rig = Build((t, p) => Ready(edited));
+
+        var result = await rig.Engine.RunAsync(new AutoSendRequest(Repo, Cell, edited), null, CancellationToken.None);
+
+        Assert.Equal(AutoSendOutcome.NotSent, result.Outcome);
+        Assert.Equal(AutoSendReason.TextMismatch, result.Reason);
+        Assert.Equal(0, rig.Page.ReadCount);
+        Assert.Equal(0, rig.Page.PressCount);
+    }
+
+    [Theory]
+    [InlineData(PromptKind.Cell)]
+    [InlineData(PromptKind.Steward)]
+    public async Task A_page_text_other_than_the_approved_text_is_not_sent(PromptKind kind)
+    {
+        var request = kind == PromptKind.Cell ? new AutoSendRequest(Repo, Cell, Prompt + "\nApproved line.") : StewardReq();
+        var other = request.ExpectedPrompt + "\nNot approved.";
+        var rig = Build((t, p) => Ready(other));
+
+        var result = await rig.Engine.RunAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(AutoSendOutcome.NotSent, result.Outcome);
+        Assert.Equal(AutoSendReason.TextMismatch, result.Reason);
+        Assert.Equal(0, rig.Page.PressCount);
+    }
+
+    [Fact]
+    public async Task The_rate_cap_applies_to_the_steward()
+    {
+        var request = StewardReq();
+        var rig = Build((t, p) => Ready(request.ExpectedPrompt));
+        for (var i = 0; i < AutoSendGuard.MaxSends; i++) rig.Guard.RecordSend();
+
+        var result = await rig.Engine.RunAsync(request, null, CancellationToken.None);
+
+        Assert.Equal(AutoSendOutcome.NotSent, result.Outcome);
+        Assert.Equal(AutoSendReason.RateLimited, result.Reason);
+        Assert.Equal(0, rig.Page.ReadCount);
+        Assert.Equal(0, rig.Page.PressCount);
+    }
+
+    [Fact]
+    public async Task The_log_holds_no_steward_text_or_code()
+    {
+        const string text = "Call steward_next with repo, who and code=FAKE-ONE-TIME-CODE.";
+        var rig = Build((t, p) => p > 0 ? Ready("") : Ready(text));
+
+        await rig.Engine.RunAsync(new AutoSendRequest(Repo, string.Empty, text, PromptKind.Steward), null, CancellationToken.None);
+
+        Assert.NotEmpty(rig.Log.Entries);
+        foreach (var (_, fields) in rig.Log.Entries)
+        {
+            var all = string.Join(" ", fields.Select(f => f.Key + "=" + f.Value));
+            foreach (var forbidden in new[] { "FAKE-ONE-TIME-CODE", "steward", "abbashaji" })
+                Assert.DoesNotContain(forbidden, all, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]

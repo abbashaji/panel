@@ -51,11 +51,9 @@ public sealed class AutoSendEngine(IChatPage page, IAutoSendClock clock, Launche
         // 1. Self check, the page is not touched.
         var expected = request?.ExpectedPrompt ?? string.Empty;
         if (request is null
-            || !PromptBuilder.TryMatchCellPrompt(expected, out var repo, out var cell)
-            || !string.Equals(repo, request.Repo, StringComparison.Ordinal)
-            || !string.Equals(cell, request.Cell, StringComparison.Ordinal))
+            || !PromptPolicy.IsSendable(request.Kind, request.Repo, request.Cell, expected, out _))
             return Finish(AutoSendOutcome.NotSent, AutoSendReason.TextMismatch);
-        if (!settings.IsRepoAllowed(repo))
+        if (!settings.IsRepoAllowed(request.Repo))
             return Finish(AutoSendOutcome.NotSent, AutoSendReason.RepoNotAllowed);
         if (!guard.CanSend(out _))
             return Finish(AutoSendOutcome.NotSent, AutoSendReason.RateLimited);

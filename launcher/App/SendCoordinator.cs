@@ -5,8 +5,13 @@ using BlueprintLauncher.Core;
 
 namespace BlueprintLauncher.App;
 
-/// <summary>One cell to launch and send.</summary>
-internal sealed record SendJob(string Repo, string Cell, string Browser, string ProfileFolder, string Exe);
+/// <summary>
+/// One prompt to launch and send. Cell is empty for the Steward. PromptText is the text the person approved in the
+/// launcher window; null means the default cell prompt.
+/// </summary>
+internal sealed record SendJob(
+    string Repo, string Cell, string Browser, string ProfileFolder, string Exe,
+    PromptKind Kind = PromptKind.Cell, string? PromptText = null);
 
 /// <summary>
 /// Runs auto-send jobs one after another: launch, park, engine, restore. Called on the UI thread and never blocks it.
@@ -36,7 +41,8 @@ internal static class SendCoordinator
                     continue;
                 }
                 CloseQuietly(previous);
-                var label = jobs.Count > 1 ? job.Cell + " (" + (i + 1).ToString(CultureInfo.InvariantCulture) + " of " + jobs.Count.ToString(CultureInfo.InvariantCulture) + ")" : job.Cell;
+                var name = job.Kind == PromptKind.Steward ? "Steward" : job.Cell;
+                var label = jobs.Count > 1 ? name + " (" + (i + 1).ToString(CultureInfo.InvariantCulture) + " of " + jobs.Count.ToString(CultureInfo.InvariantCulture) + ")" : name;
                 AutoSendResult result;
                 SendStatusForm? form = null;
                 try
@@ -95,10 +101,19 @@ internal static class SendCoordinator
         try
         {
             if (!settings.IsRepoAllowed(job.Repo)) return Failed(AutoSendReason.Refused);
+            if (job.PromptText is not null
+                && !PromptPolicy.IsSendable(job.Kind, job.Repo, job.Cell, job.PromptText, out _))
+                return Failed(AutoSendReason.TextMismatch);
 
             var names = BrowserWindows.BrowserProcessNames;
             var before = BrowserWindows.Snapshot(names);
-            var url = PromptBuilder.BuildUrl(job.Repo, job.Cell);
+            var url = job.PromptText is null
+                ? PromptBuilder.BuildUrl(job.Repo, job.Cell)
+                : PromptBuilder.BuildUrlFromText(job.PromptText);
+            // The same text the URL pre-fills: BuildUrlFromText sanitizes it the same way.
+            var expected = job.PromptText is null
+                ? PromptBuilder.BuildPrompt(job.Repo, job.Cell)
+                : PromptPolicy.Sanitize(job.PromptText);
             Program.Run(LaunchCommand.Build(job.Exe, job.Browser, job.ProfileFolder, url, true));
 
             var hwnd = await BrowserWindows.WaitForNewAsync(before, names, WindowWaitMs, ct);
@@ -109,7 +124,7 @@ internal static class SendCoordinator
             try
             {
                 GetWindowThreadProcessId(hwnd, out var pid);
-                var request = new AutoSendRequest(job.Repo, job.Cell, PromptBuilder.BuildPrompt(job.Repo, job.Cell));
+                var request = new AutoSendRequest(job.Repo, job.Cell, expected, job.Kind);
                 var progress = new Progress<AutoSendProgress>(form.Update); // created on the UI thread
                 return await Task.Run(() =>
                 {
