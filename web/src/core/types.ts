@@ -78,6 +78,7 @@ export interface PanelState {
   cells: PanelCell[];
   bottleneck: { id: string; blocks: number } | null;
   steward?: PanelSteward;
+  stale?: boolean;
   healLog?: { cell: string; kind: string; at: string; note: string }[];
 }
 
