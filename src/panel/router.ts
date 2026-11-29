@@ -3,7 +3,7 @@ import { resolveRepo } from "../engine.ts";
 import { handlePanelAction } from "./actions.ts";
 import { handleLogin, json, readBounded, requirePanelAuth } from "./auth.ts";
 import { readVersion } from "./hub.ts";
-import { buildPanelState, type PanelDeps } from "./state.ts";
+import { buildPanelState, isRateLimit, retryAfterSeconds, type PanelDeps } from "./state.ts";
 import type { PanelEnv } from "./types.ts";
 import { handleWebhook } from "./webhook.ts";
 
@@ -53,6 +53,10 @@ export async function handlePanelRequest(req: Request, env: PanelEnv, ctx: Execu
     try {
       return json(200, await buildPanelState(env, resolved.repo, deps));
     } catch (e) {
+      if (isRateLimit(e)) {
+        const retry = retryAfterSeconds(e);
+        return json(503, { error: "RATE_LIMITED", retry_after: retry }, { "retry-after": String(retry) });
+      }
       return json(502, { error: String((e as Error)?.message ?? e).slice(0, 200) });
     }
   }
