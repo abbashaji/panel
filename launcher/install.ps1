@@ -18,6 +18,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $key = 'HKCU:\Software\Classes\blueprint'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Blueprint launcher - browsers and profiles.lnk'
 
 if ($Uninstall) {
     if (Test-Path $key) {
@@ -25,6 +26,10 @@ if ($Uninstall) {
         Write-Host 'Removed the blueprint:// protocol registration.'
     } else {
         Write-Host 'Nothing to remove.'
+    }
+    if (Test-Path -LiteralPath $shortcut) {
+        Remove-Item -LiteralPath $shortcut -Force
+        Write-Host 'Removed the Start menu shortcut.'
     }
     return
 }
@@ -44,4 +49,14 @@ Set-ItemProperty -Path $key -Name 'URL Protocol' -Value ''
 New-Item -Path "$key\shell\open\command" -Force | Out-Null
 Set-ItemProperty -Path "$key\shell\open\command" -Name '(default)' -Value ('"' + $exe + '" "%1"')
 
+# Start menu shortcut (current user only) to edit the list of browsers and profiles.
+$shell = New-Object -ComObject WScript.Shell
+$link = $shell.CreateShortcut($shortcut)
+$link.TargetPath = $exe
+$link.Arguments = '--profiles'
+$link.WorkingDirectory = Split-Path -Parent $exe
+$link.Description = 'Blueprint launcher - browsers and profiles'
+$link.Save()
+
 Write-Host "Registered blueprint:// for the current user -> $exe"
+Write-Host "Start menu shortcut: $shortcut"

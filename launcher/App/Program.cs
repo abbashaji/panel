@@ -9,6 +9,7 @@ namespace BlueprintLauncher.App;
 internal static class Program
 {
     private const string LastChoiceFile = "last-choice.txt";
+    internal const string ProfilesSwitch = "--profiles";
     private const string LogFile = "launcher.log";
     private const int MaxLogBytes = 64 * 1024;
 
@@ -19,6 +20,13 @@ internal static class Program
 
         // A command line switch, never a link: dispatched before any link is parsed.
         if (CheckMode.IsSwitch(args)) return CheckMode.Run(args);
+
+        // Also a switch: edits the list of browsers and profiles on its own, no link needed.
+        if (args.Length == 1 && string.Equals(args[0], ProfilesSwitch, StringComparison.OrdinalIgnoreCase))
+        {
+            Application.Run(new ManageProfilesForm());
+            return 0;
+        }
 
         var url = args.Length == 1 ? args[0] : null;
         var parsed = ProtocolParser.Parse(url);
@@ -109,6 +117,14 @@ internal static class Program
         }.Where(r => !string.IsNullOrEmpty(r));
         return new BrowserExeLocator(roots).Find(browser);
     }
+
+    /// <summary>Every detected profile whose browser exe is found on this PC.</summary>
+    internal static IReadOnlyList<Profile> DetectedProfiles()
+        => BrowserProfiles.List(LocalAppData, AppData).Where(p => FindBrowser(p.Browser) is not null).ToList();
+
+    /// <summary>The profiles the person chose (everything found when no list was saved yet).</summary>
+    internal static IReadOnlyList<Profile> LoadProfileChoices()
+        => ProfileSelection.Load(ProfileSelection.DefaultPath()).Filter(DetectedProfiles());
 
     /// <summary>Starts the browser with an argument list. Never a shell string.</summary>
     internal static void Run(LaunchCommand cmd)

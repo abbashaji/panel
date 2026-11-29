@@ -67,7 +67,10 @@ internal static class CheckMode
 
     private static (string Browser, string Folder)? Resolve(string[] args)
     {
+        var choices = Program.LoadProfileChoices();
         var last = Program.LoadLastChoice();
+        if (last is { } l0 && !choices.Any(p => p.Browser == l0.Browser && p.Folder == l0.Folder)) last = null;
+        if (last is null && choices.Count > 0) last = (choices[0].Browser, choices[0].Folder);
         string browser;
         string folder;
         if (args.Length >= 2)
@@ -75,6 +78,7 @@ internal static class CheckMode
             browser = args[1].Trim().ToLowerInvariant();
             if (args.Length >= 3) folder = args[2];
             else if (last is not null && last.Value.Browser == browser) folder = last.Value.Folder;
+            else if (choices.Any(p => p.Browser == browser)) folder = choices.First(p => p.Browser == browser).Folder;
             else return null;
         }
         else if (last is not null)
