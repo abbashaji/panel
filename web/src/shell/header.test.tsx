@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PanelContextValue } from "../core/store";
 import type { PanelCell, PanelState } from "../core/types";
@@ -8,6 +8,11 @@ import Settings from "./Settings";
 
 const h = vi.hoisted(() => ({ panel: {} as PanelContextValue }));
 vi.mock("../core/store", () => ({ usePanel: () => h.panel }));
+const u = vi.hoisted(() => ({ unreserve: vi.fn() }));
+vi.mock("../core/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/api")>()),
+  unreserve: u.unreserve,
+}));
 
 const mk = (id: string, status: PanelCell["status"]) =>
   ({ id, title: id, status, lastCommit: null }) as unknown as PanelCell;
@@ -159,5 +164,67 @@ describe("Settings", () => {
     expect(screen.getByText("HONEST LIMITS")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Theme: Dark/ }));
     expect(toggleTheme).toHaveBeenCalled();
+  });
+});
+
+describe("Header reservation chip (C-121)", () => {
+  const reservedCell = (id: string, by: string | null) =>
+    ({
+      ...mk(id, "ready"),
+      reservedBy: by,
+      reservedAt: by ? new Date(Date.now() - 60_000).toISOString() : null,
+    }) as unknown as PanelCell;
+  const withCells = (...cells: PanelCell[]) => ({ ...STATE, cells: [...STATE.cells, ...cells] }) as unknown as PanelState;
+
+  beforeEach(() => {
+    u.unreserve.mockReset();
+    u.unreserve.mockResolvedValue({ ok: true, result: "UNRESERVED" });
+  });
+
+  it("shows my reservations with the time left and hides when the poll no longer has them", () => {
+    window.localStorage.setItem("bp_who", "Ali");
+    h.panel = {
+      ...h.panel,
+      state: withCells(reservedCell("C-008", "Ali"), reservedCell("C-012", "Ali"), reservedCell("C-020", "Sara")),
+    } as unknown as PanelContextValue;
+    const { rerender } = render(<Header onSearch={() => {}} />);
+    const text = screen.getByTestId("my-reservations").textContent ?? "";
+    expect(text).toMatch(/^Reserved by you: C-008, C-012 \(\d:\d\d\) · Cancel$/);
+    expect(text).not.toContain("C-020");
+
+    h.panel = {
+      ...h.panel,
+      state: withCells(reservedCell("C-008", null), reservedCell("C-012", null), reservedCell("C-020", "Sara")),
+    } as unknown as PanelContextValue;
+    rerender(<Header onSearch={() => {}} />);
+    expect(screen.queryByTestId("my-reservations")).toBeNull();
+  });
+
+  it("no chip when I have no reservation or no display name", () => {
+    h.panel = { ...h.panel, state: withCells(reservedCell("C-020", "Sara")) } as unknown as PanelContextValue;
+    render(<Header onSearch={() => {}} />);
+    expect(screen.queryByTestId("my-reservations")).toBeNull();
+    cleanup();
+    window.localStorage.setItem("bp_who", "Ali");
+    render(<Header onSearch={() => {}} />);
+    expect(screen.queryByTestId("my-reservations")).toBeNull();
+  });
+
+  it("Cancel calls unreserve for each of my cells, then refresh; the freshness chip stays", async () => {
+    window.localStorage.setItem("bp_who", "Ali");
+    const refresh = vi.fn(() => Promise.resolve());
+    h.panel = {
+      ...h.panel,
+      refresh,
+      state: withCells(reservedCell("C-008", "Ali"), reservedCell("C-012", "Ali"), reservedCell("C-020", "Sara")),
+    } as unknown as PanelContextValue;
+    render(<Header onSearch={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel my reservations" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(u.unreserve).toHaveBeenCalledTimes(2);
+    expect(u.unreserve).toHaveBeenCalledWith("o/r", "C-008");
+    expect(u.unreserve).toHaveBeenCalledWith("o/r", "C-012");
+    expect(screen.getByText(/Live · \d+s/)).toBeTruthy();
+    expect(refreshNow).not.toHaveBeenCalled();
   });
 });

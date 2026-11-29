@@ -1,112 +1,108 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PanelCell } from "../core/types";
 import { CellDetails } from "./CellDetails";
-import { ReleaseDialog, type AdminAction } from "./ReleaseDialog";
 
 const h = vi.hoisted(() => ({
-  release: vi.fn(),
-  toast: vi.fn(),
-  refresh: vi.fn(),
-  clearReservation: null as null | (() => void),
+  unreserve: vi.fn(),
   refreshAfterAction: vi.fn(),
-}));
-
-vi.mock("../core/api", () => ({
-  ApiError: class ApiError extends Error {
-    status = 0;
-  },
-  release: h.release,
-  clearFeedback: vi.fn(),
-  stewardRelease: vi.fn(),
+  toast: vi.fn(),
+  launcher: { owner: () => null, open: () => {}, start: () => {}, sync: () => {} },
 }));
 
 vi.mock("../core/store", () => ({
-  usePanel: () => ({
-    repo: "o/r",
-    toast: h.toast,
-    refresh: h.refresh,
-    refreshAfterAction: h.refreshAfterAction,
-    launcher: { owner: () => null, start: vi.fn(), open: vi.fn() },
-  }),
+  usePanel: () => ({ launcher: h.launcher, refreshAfterAction: h.refreshAfterAction, toast: h.toast }),
+}));
+vi.mock("../core/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../core/api")>()),
+  unreserve: h.unreserve,
 }));
 
-function makeCell(over: Partial<Record<string, unknown>> = {}): PanelCell {
-  return {
-    id: "C-072",
-    title: "Some cell",
-    status: "ready",
-    critical: false,
-    directDependents: 0,
-    transitiveDependents: 0,
-    allowedPaths: ["a.ts"],
-    sha: { lock: null, tip: null },
-    lastCommit: null,
-    lease: null,
-    attempts: 0,
-    maxAttempts: 3,
-    resumable: false,
-    ...over,
-  } as unknown as PanelCell;
-}
-
-/** CellDetails plus the dialog, like the inspector mounts them. refreshAfterAction drops the reservation, as the store does. */
-function Harness({ initial }: { initial: PanelCell }) {
-  const [cell, setCell] = useState(initial);
-  const [dialog, setDialog] = useState<{ action: AdminAction; id: string } | null>(null);
-  h.clearReservation = () => setCell((c) => ({ ...c, reservedBy: null }) as PanelCell);
-  return (
-    <>
-      <CellDetails cell={cell} repo="o/r" onAdmin={(a) => setDialog({ action: a, id: cell.id })} />
-      <ReleaseDialog action={dialog?.action ?? "release"} cellId={dialog?.id ?? null} onClose={() => setDialog(null)} />
-    </>
-  );
-}
-
-beforeEach(() => {
-  h.release.mockReset();
-  h.toast.mockReset();
-  h.refresh.mockReset();
-  h.refreshAfterAction.mockReset();
-  h.refreshAfterAction.mockImplementation(() => {
-    h.clearReservation?.();
-    return Promise.resolve();
-  });
-  h.release.mockResolvedValue({ text: "Reservation cancelled.", cell: { status: "ready", resumable: false } });
+const mkCell = (over: Partial<PanelCell> = {}): PanelCell => ({
+  id: "C-008",
+  title: "Launcher core library",
+  type: "normal",
+  priority: 0,
+  status: "ready",
+  critical: false,
+  wave: 0,
+  depends: [],
+  blockedBy: [],
+  directDependents: 0,
+  transitiveDependents: 0,
+  sha: { lock: null, tip: null, merged: null },
+  lease: null,
+  attempts: 0,
+  maxAttempts: 3,
+  lastCommit: null,
+  reservedBy: "Sara",
+  reservedAt: null,
+  pr: null,
+  allowedPaths: [],
+  provides: [],
+  inputs: [],
+  ...over,
 });
 
-afterEach(cleanup);
+beforeEach(() => {
+  h.unreserve.mockReset();
+  h.refreshAfterAction.mockReset();
+  h.toast.mockReset();
+  h.refreshAfterAction.mockResolvedValue(undefined);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-describe("Cancel reservation", () => {
-  it("is offered only for a ready cell with reservedBy, and the holder line names the reserver", () => {
-    render(<Harness initial={makeCell({ reservedBy: "Dana" })} />);
-    expect(screen.getAllByRole("button", { name: "Cancel reservation" })).toHaveLength(1);
-    expect(screen.getByText("Reserved by Dana")).toBeTruthy();
-  });
-
-  it("is not offered for a ready cell without a reservation", () => {
-    render(<Harness initial={makeCell()} />);
-    expect(screen.queryByRole("button", { name: "Cancel reservation" })).toBeNull();
-    expect(screen.queryByText(/Reserved by/)).toBeNull();
-  });
-
-  it("is not offered for a cell that is not ready", () => {
-    render(<Harness initial={makeCell({ status: "running", reservedBy: "Dana" })} />);
-    expect(screen.queryByRole("button", { name: "Cancel reservation" })).toBeNull();
-  });
-
-  it("calls release once with the typed key and the name is gone after the answer", async () => {
-    render(<Harness initial={makeCell({ reservedBy: "Dana" })} />);
+describe("Cancel reservation (C-121)", () => {
+  it("calls unreserve once, opens no admin dialog, refreshes and toasts", async () => {
+    h.unreserve.mockResolvedValue({ ok: true, result: "UNRESERVED C-008" });
+    const onAdmin = vi.fn();
+    render(<CellDetails cell={mkCell()} repo="o/r" onAdmin={onAdmin} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel reservation" }));
-    fireEvent.change(screen.getByLabelText(/Admin key/), { target: { value: "secret" } });
-    fireEvent.click(screen.getByRole("button", { name: "Release C-072" }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith("Reservation cancelled", "success"));
+    expect(onAdmin).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(h.unreserve).toHaveBeenCalledTimes(1);
+    expect(h.unreserve).toHaveBeenCalledWith("o/r", "C-008");
+    expect(h.refreshAfterAction).toHaveBeenCalledWith("C-008", { status: "ready", clearOwner: true });
+  });
 
-    await waitFor(() => expect(h.release).toHaveBeenCalledTimes(1));
-    expect(h.release).toHaveBeenCalledWith("o/r", "C-072", "secret");
-    await waitFor(() => expect(h.refreshAfterAction).toHaveBeenCalledTimes(1));
-    expect(h.refreshAfterAction.mock.calls[0][0]).toBe("C-072");
-    await waitFor(() => expect(screen.queryByText(/Reserved by/)).toBeNull());
+  it("an error toasts its message", async () => {
+    h.unreserve.mockRejectedValue(new Error("Cannot reach the panel service"));
+    const onAdmin = vi.fn();
+    render(<CellDetails cell={mkCell()} repo="o/r" onAdmin={onAdmin} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel reservation" }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith("Cannot reach the panel service", "error"));
+    expect(onAdmin).not.toHaveBeenCalled();
+    expect(h.refreshAfterAction).not.toHaveBeenCalled();
+  });
+
+  it("Release cell on a running cell still opens the admin dialog", () => {
+    const onAdmin = vi.fn();
+    render(<CellDetails cell={mkCell({ status: "running", reservedBy: null })} repo="o/r" onAdmin={onAdmin} />);
     expect(screen.queryByRole("button", { name: "Cancel reservation" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Release cell" }));
+    expect(onAdmin).toHaveBeenCalledWith("release");
+    expect(h.unreserve).not.toHaveBeenCalled();
+  });
+
+  it("shows the time left, ticking every second, and 'expiring' at 0", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T10:00:00Z"));
+    const { unmount } = render(
+      <CellDetails cell={mkCell({ reservedAt: "2026-11-30T09:59:00Z" })} repo="o/r" onAdmin={() => {}} />,
+    );
+    expect(screen.getByText("Reserved by Sara")).toBeTruthy();
+    expect(screen.getByTestId("reservation-left").textContent).toBe(" \u00b7 2:00 left");
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByTestId("reservation-left").textContent).toBe(" \u00b7 1:59 left");
+    unmount();
+    render(<CellDetails cell={mkCell({ reservedAt: "2026-11-30T09:56:00Z" })} repo="o/r" onAdmin={() => {}} />);
+    expect(screen.getByTestId("reservation-left").textContent).toBe(" \u00b7 expiring");
   });
 });

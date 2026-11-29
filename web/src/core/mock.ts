@@ -29,8 +29,10 @@ const SPECS: Spec[] = [
   { id: "C-013", title: "Live updates over SSE", status: "needs_split", deps: ["C-003"] },
 ];
 
-/** Cells reserved through the mock API during this page session. */
-const reserved = new Map<string, string>();
+/** Cells reserved through the mock API during this page session (who and when, ms). */
+const reserved = new Map<string, { who: string; at: number }>();
+/** Sample reservations cancelled through the mock API during this page session. */
+const unreserved = new Set<string>();
 
 function sha(seed: string, n: number): string {
   let h = 2166136261;
@@ -62,7 +64,9 @@ export function buildMockState(now: number = Date.now()): PanelState {
     const direct = (children.get(s.id) ?? []).length;
     const trans = transitive(s.id).size;
     const live = s.status === "running" || s.status === "expired";
-    const reservedBy = reserved.get(s.id) ?? s.reservedBy ?? null;
+    const mine = reserved.get(s.id);
+    const reservedBy = mine?.who ?? (unreserved.has(s.id) ? null : (s.reservedBy ?? null));
+    const reservedAt = mine ? new Date(mine.at).toISOString() : reservedBy ? new Date(now - 45_000).toISOString() : null;
     return {
       id: s.id,
       title: s.title,
@@ -97,6 +101,7 @@ export function buildMockState(now: number = Date.now()): PanelState {
           }
         : null,
       reservedBy,
+      reservedAt,
       pr: s.status === "done" ? { number: 10 + i, state: "merged" } : null,
       allowedPaths: [`web/src/${s.id.toLowerCase()}/**`],
       provides: [],
@@ -131,12 +136,19 @@ export function mockReserve(cellId: string, who: string): ReserveResult {
     return { status: "not_ready", detail: `${cellId} is ${cell.status}` };
   }
   if (cell.reservedBy && cell.reservedBy !== who) return { status: "taken", detail: `reserved by ${cell.reservedBy}` };
-  reserved.set(cellId, who);
-  return { status: "reserved", detail: `${cellId} reserved for ${who} (600 s)` };
+  reserved.set(cellId, { who, at: Date.now() });
+  unreserved.delete(cellId);
+  return { status: "reserved", detail: `${cellId} reserved for ${who} (3 minutes)` };
 }
 
 export function mockRelease(cellId: string): string {
   return `OK mock: released ${cellId} (handoff)`;
+}
+
+export function mockUnreserve(cellId: string): { ok: boolean; result: string } {
+  reserved.delete(cellId);
+  unreserved.add(cellId);
+  return { ok: true, result: `UNRESERVED ${cellId}` };
 }
 
 export function mockClearFeedback(cellId: string): string {
@@ -146,6 +158,7 @@ export function mockClearFeedback(cellId: string): string {
 /** Test helper. */
 export function resetMock(): void {
   reserved.clear();
+  unreserved.clear();
 }
 
 /** Change counter of the mock hub: every mock action bumps it, getVersion reads it in mock mode. */

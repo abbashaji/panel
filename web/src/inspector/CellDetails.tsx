@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { formatLeft, reservationSecondsLeft, unreserve } from "../core/api";
 import { StatusIcon } from "../core/Icon";
 import { STATUS_META, STATUS_ORDER, displayMeta, isResumable } from "../core/status";
 import { usePanel } from "../core/store";
@@ -57,14 +59,39 @@ export function CellDetails({
   onAdmin(a: AdminAction): void;
   healLog?: PanelState["healLog"];
 }) {
-  const { launcher } = usePanel();
+  const panel = usePanel();
+  const { launcher } = panel;
   const branch = `cell/${cell.id}`;
   const gh = REPO_OK.test(repo) ? `https://github.com/${repo}` : null;
   const resumable = isResumable(cell);
   const meta = displayMeta(cell);
   const canOpenChat = (cell.status === "running" || cell.status === "expired") && !resumable;
-  // a ready cell that only has a reservation: Release is offered as "Cancel reservation"
+  // a ready cell that only has a reservation: one-click "Cancel reservation" (no admin key) instead of Release
   const reservedOnly = cell.status === "ready" && !!cell.reservedBy;
+  const reservedAt = reservedOnly ? (cell.reservedAt ?? null) : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!reservedAt) return undefined;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [reservedAt]);
+  const left = reservationSecondsLeft(reservedAt, now);
+  const leftText = left === null ? null : left === 0 ? "expiring" : `${formatLeft(left)} left`;
+  const [cancelling, setCancelling] = useState(false);
+  const onCancelReservation = () => {
+    if (cancelling) return;
+    setCancelling(true);
+    Promise.resolve()
+      .then(() => unreserve(repo, cell.id))
+      .then((r) => {
+        if (!r.ok) throw new Error(r.result || "Could not cancel the reservation");
+        void Promise.resolve(panel.refreshAfterAction?.(cell.id, { status: "ready", clearOwner: true })).catch(() => {});
+        panel.toast?.("Reservation cancelled", "success");
+      })
+      .catch((e: unknown) => panel.toast?.(e instanceof Error ? e.message : String(e), "error"))
+      .finally(() => setCancelling(false));
+  };
   const canRelease = cell.status !== "done" && cell.status !== "waiting" && !reservedOnly;
   // a reset cell (ready, not resumable, nobody holding it) has no holder, even if this browser remembers an old start
   const holder = cell.reservedBy ?? (cell.status === "ready" && !resumable ? null : launcher.owner(cell.id)) ?? null;
@@ -137,7 +164,16 @@ export function CellDetails({
           {cell.lastCommit ? (when ? `${cell.lastCommit.subject} \u00b7 ${when}` : cell.lastCommit.subject) : DASH}
         </Field>
         <Field label="Next step">{cell.lastCommit?.next || DASH}</Field>
-        <Field label="Holder">{reservedOnly ? `Reserved by ${cell.reservedBy}` : (holder ?? DASH)}</Field>
+        <Field label="Holder">
+          {reservedOnly ? (
+            <>
+              <span>{`Reserved by ${cell.reservedBy}`}</span>
+              {leftText && <span data-testid="reservation-left">{` \u00b7 ${leftText}`}</span>}
+            </>
+          ) : (
+            (holder ?? DASH)
+          )}
+        </Field>
         {cell.pr && gh && (
           <Field label="Pull request">
             <a className="text-[#5B9DFF] underline" href={`${gh}/pull/${cell.pr.number}`} target="_blank" rel="noopener noreferrer">
@@ -170,7 +206,7 @@ export function CellDetails({
           </button>
         )}
         {reservedOnly && (
-          <button type="button" className={danger} onClick={() => onAdmin("release")}>
+          <button type="button" className={danger} disabled={cancelling} onClick={onCancelReservation}>
             Cancel reservation
           </button>
         )}
