@@ -15,8 +15,9 @@ Design details and contracts: `docs/panel-contracts.md`. What is not verified: `
    - `wrangler secret put GITHUB_TOKEN`
    - `wrangler secret put MCP_AUTH_TOKEN`
 2. Build the web app first, because the Worker serves `web/dist` as static assets: `npm --prefix web run build`
-3. Then deploy: `wrangler deploy`
+3. Then deploy: `wrangler deploy`. This also applies the panel hub migration (a Durable Object that pushes changes to open panels).
+4. Optional: for instant updates add the GitHub webhook. `wrangler secret put GITHUB_WEBHOOK_SECRET`, then add a repository webhook to `<worker-url>/panel/webhook` with the same secret. Without it the panel still updates by polling.
 
 ### Windows launcher
 
-Run `launcher/install.ps1` on each teammate's Windows machine. It registers the `blueprint://` protocol under `HKCU` (no admin rights). The script is readable text; read it before running it. The launcher opens no network connection.
+Run `launcher/install.ps1` on each teammate's Windows machine. It registers the `blueprint://` protocol under `HKCU` (no admin rights). The script is readable text; read it before running it. The launcher opens no network connection. The installer adds a Start menu shortcut 'Blueprint launcher - browsers and profiles' (`blueprint-launcher.exe --profiles`) where you choose which browsers and profiles the launcher lists.
