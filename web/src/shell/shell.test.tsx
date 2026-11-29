@@ -118,6 +118,28 @@ describe("filters", () => {
     expect(fns.toggleStatusFilter).toHaveBeenCalledWith("running");
   });
 
+  it("a status row disappears at 0 even while it is the active filter; other filters remain", () => {
+    h.panel = makePanel({ statusFilter: ["expired", "ready"] });
+    render(<Sidebar />);
+    expect(screen.queryByRole("button", { name: /Lease expired/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Ready/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("counts follow an optimistic patch of the cells, not the Worker counts object", () => {
+    const patched: PanelState = { ...STATE, cells: CELLS.map((c) => (c.id === "C-002" ? { ...c, status: "running" as const } : c)) };
+    h.panel = makePanel({ state: patched });
+    render(<Sidebar />);
+    expect(screen.queryByRole("button", { name: /^Ready/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Running/ }).textContent).toMatch(/Running\s*2$/);
+  });
+
+  it("superseded cells are not counted and an empty list says No cells", () => {
+    h.panel = makePanel({ state: { ...STATE, cells: CELLS.map((c) => ({ ...c, supersededBy: ["C-099"] })) } });
+    render(<Sidebar />);
+    expect(screen.getByText("No cells")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Merged/ })).toBeNull();
+  });
+
   it("sidebar nav switches the view and opens settings", () => {
     const onSettings = vi.fn();
     render(<Sidebar onSettings={onSettings} />);

@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, getState, getVersion, login as apiLogin } from "./api";
 import { orderedIds, selectionReducer } from "./selection";
 import { readStore, writeStore } from "./storage";
+import { countsOf } from "./status";
 import type { PanelCell, PanelState, PanelStatus } from "./types";
 
 export type View = "graph" | "table" | "timeline";
@@ -508,6 +509,16 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   // after every poll: forget selected ids that no longer exist
   useEffect(() => {
     if (state) dispatch({ type: "prune", ids: state.cells.map((c) => c.id) });
+  }, [state]);
+
+  // after every state change: drop status filters whose count is now 0 (nothing while loading); other filters stay
+  useEffect(() => {
+    if (!state) return;
+    const counts = countsOf(state.cells);
+    setStatusFilter((f) => {
+      const kept = f.filter((s) => counts[s] > 0);
+      return kept.length === f.length ? f : kept;
+    });
   }, [state]);
 
   // Esc clears the selection (unless the user is typing)
