@@ -348,3 +348,23 @@ test("briefing lists a stalled cell", async () => {
   assert.match(text, /why: a chat wrote a note and stopped/);
   assert.match(text, /COUNTS: 1 cells, 0 merged, 1 with a branch, 1 open, 1 problems/);
 });
+
+// ---------------------------------------------------------------- token hotspots (C-115)
+async function hotBase() {
+  const gh = setup({ "C-001": [] });
+  const snap = await gh.snapshot(REPO, "main", 1);
+  return { cells: loadCells(snap.cellFiles).cells, cfg: loadConfig(snap.blueprint).cfg, snap, merged: mergedOf(snap), now: gh.clock, repo: REPO };
+}
+
+test("briefing: TOKEN HOTSPOTS section only when there are hotspots, after the problems", async () => {
+  const base = await hotBase();
+  const none = buildBriefing(base);
+  assert.ok(!none.includes("TOKEN HOTSPOTS"));
+  assert.ok(!buildBriefing({ ...base, hotspots: [] }).includes("TOKEN HOTSPOTS"));
+  const line = "TOKEN HOTSPOT: src/a.ts was read in 3 cells, about 6 KB in total. A short digest doc (for example docs/digest/<name>.md, 40 lines) that those cells read instead would save most of it.";
+  const text = buildBriefing({ ...base, hotspots: [line] });
+  const head = "TOKEN HOTSPOTS (optional, only if you have spare capacity)";
+  assert.ok(text.includes(`${head}\n${line}`));
+  assert.ok(text.indexOf("PROBLEM LIST") < text.indexOf(head));
+  assert.ok(text.indexOf(head) < text.indexOf("TOOLS YOU MAY USE"));
+});

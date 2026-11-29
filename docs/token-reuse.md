@@ -69,3 +69,22 @@ After each `read_files` call that has a `cell_id`, the Worker records what the a
 
 Any scheme that asks the model to keep notes of what it read costs output tokens on every call and can drift from
 what was really sent. The ledger is computed from the answer itself, so it is exact and free to produce.
+
+## 3. Hotspots (`src/hotfiles.ts`)
+
+The read ledgers (section 2) show which files DIFFERENT cells keep re-reading. A short digest written once can replace
+those reads, but only where the numbers say it pays.
+
+- **Measured:** `hotFiles(kv, repo)` lists KV keys with prefix `readlog:<repo>:` (at most 100; the KV list API) and
+  adds up, per path, how many cells read it and the total bytes sent. Only paths and byte counts are used; file
+  contents are never stored or read. Any KV error gives `[]`.
+- **Thresholds:** a path is a hotspot when it was read by **3 or more cells** with **6 KB or more** in total. At most
+  **5** lines are returned, largest total first, each in the form
+  `TOKEN HOTSPOT: <path> was read in <n> cells, about <KB> KB in total. A short digest doc ... would save most of it.`
+- **The Steward is told:** the Steward briefing lists these lines after the problems under
+  `TOKEN HOTSPOTS (optional, only if you have spare capacity)`. With no hotspot there is no heading and no lines. The
+  Steward is never required to act; publishing a digest cell with `publish_plan` stays its own decision.
+- **How a digest cell is written:** facts and signatures only (exports, function signatures, types, constants, what
+  calls what), each with its line number so a reader can ask `read_files` for just that range. No prose history, no
+  copied bodies, no opinions. Kept under 60 lines (aim for 40), e.g. `docs/digest/<name>.md`. Cells that read the
+  file read the digest instead and fetch ranges of the real file only when they must change it.
