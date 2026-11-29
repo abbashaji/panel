@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, clearFeedback, getState, isMock, release, reserve, setMockMode } from "./api";
+import { ApiError, clearFeedback, getState, getVersion, isMock, release, reserve, setMockMode } from "./api";
 import { resetMock } from "./mock";
 
 describe("mock mode", () => {
@@ -124,5 +124,59 @@ c031Describe("action answers (C-031)", () => {
     c031Vi.stubGlobal("fetch", f);
     const r = await c031Release("a/b", "C-031", "sekret-key");
     c031Expect(JSON.stringify(r)).not.toContain("sekret-key");
+  });
+});
+
+describe("getVersion and retryAfter", () => {
+  const reply = (body: unknown, status = 200) =>
+    ({
+      ok: status < 400,
+      status,
+      statusText: String(status),
+      json: async () => body,
+      text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
+    }) as unknown as Response;
+  beforeEach(() => setMockMode(false));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setMockMode(false);
+  });
+
+  it("returns v and at from the Worker and encodes the repo", async () => {
+    const f = vi.fn().mockResolvedValue(reply({ v: 7, at: "2026-11-30T10:00:00Z" }));
+    vi.stubGlobal("fetch", f);
+    expect(await getVersion("a/b")).toEqual({ v: 7, at: "2026-11-30T10:00:00Z" });
+    expect(f.mock.calls[0]?.[0]).toBe("/panel/api/version?repo=a%2Fb");
+  });
+
+  it("is null for v null, 404, a server error and a network failure", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ v: null, at: null })));
+    expect(await getVersion("a/b")).toBeNull();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ error: "not found" }, 404)));
+    expect(await getVersion("a/b")).toBeNull();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply("boom", 500)));
+    expect(await getVersion("a/b")).toBeNull();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    expect(await getVersion("a/b")).toBeNull();
+    expect(isMock()).toBe(false);
+  });
+
+  it("mock mode answers a number", async () => {
+    setMockMode(true);
+    const a = await getVersion("o/r");
+    expect(typeof a?.v).toBe("number");
+    expect((await getVersion("o/r"))?.v).toBe(a?.v);
+  });
+
+  it("ApiError carries retryAfter from the JSON body and has none otherwise", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ error: "RATE_LIMITED", retry_after: 12 }, 503)));
+    const e = await getState("a/b").catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect((e as ApiError).status).toBe(503);
+    expect((e as ApiError).retryAfter).toBe(12);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ error: "BAD" }, 500)));
+    expect(((await getState("a/b").catch((x: unknown) => x)) as ApiError).retryAfter).toBeUndefined();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply("busy", 503)));
+    expect(((await getState("a/b").catch((x: unknown) => x)) as ApiError).retryAfter).toBeUndefined();
   });
 });

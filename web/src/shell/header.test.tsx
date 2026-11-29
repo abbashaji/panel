@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PanelContextValue } from "../core/store";
 import type { PanelCell, PanelState } from "../core/types";
@@ -23,11 +23,21 @@ const STATE = {
 } as unknown as PanelState;
 
 const toggleTheme = vi.fn();
+const refreshNow = vi.fn(() => Promise.resolve());
+const LIVE = { status: "live", ageSec: 5, error: null, stale: false };
 
 beforeEach(() => {
   window.localStorage.clear();
   toggleTheme.mockClear();
-  h.panel = { state: STATE, lastUpdated: Date.now() - 5000, theme: "dark", toggleTheme } as unknown as PanelContextValue;
+  refreshNow.mockClear();
+  h.panel = {
+    state: STATE,
+    lastUpdated: Date.now() - 5000,
+    theme: "dark",
+    toggleTheme,
+    freshness: LIVE,
+    refreshNow,
+  } as unknown as PanelContextValue;
 });
 afterEach(cleanup);
 
@@ -52,6 +62,41 @@ describe("Header", () => {
     render(<Header onSearch={() => {}} />);
     expect(screen.getByText("Ali Work")).toBeTruthy();
     expect(screen.getByText("AW")).toBeTruthy();
+  });
+
+  it("shows Slow with an amber dot and the error as title", () => {
+    h.panel = {
+      ...h.panel,
+      freshness: { status: "slow", ageSec: 18, error: "GitHub is rate limiting; retrying in 20s", stale: false },
+    } as unknown as PanelContextValue;
+    render(<Header onSearch={() => {}} />);
+    const chip = screen.getByRole("button", { name: /Slow · 18s/ });
+    expect(chip.getAttribute("title")).toBe("GitHub is rate limiting; retrying in 20s");
+    expect(chip.getAttribute("aria-live")).toBe("polite");
+  });
+
+  it("shows Not updating when stale", () => {
+    h.panel = {
+      ...h.panel,
+      freshness: { status: "stale", ageSec: 47, error: "Cannot reach the panel service", stale: true },
+    } as unknown as PanelContextValue;
+    render(<Header onSearch={() => {}} />);
+    const chip = screen.getByRole("button", { name: /Not updating · 47s/ });
+    expect(chip.getAttribute("title")).toBe("Cannot reach the panel service");
+  });
+
+  it("clicking the chip runs refreshNow and shows Refreshing… while it runs", async () => {
+    let done: () => void = () => {};
+    refreshNow.mockImplementationOnce(() => new Promise<void>((r) => (done = r)));
+    render(<Header onSearch={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: /Live · 5s/ }));
+    expect(refreshNow).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Refreshing…")).toBeTruthy();
+    await act(async () => {
+      done();
+    });
+    expect(screen.queryByText("Refreshing…")).toBeNull();
+    expect(screen.getByText(/Live · 5s/)).toBeTruthy();
   });
 
   it("the search box opens the palette", () => {

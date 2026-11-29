@@ -1,14 +1,17 @@
-import { buildMockState, mockClearFeedback, mockRelease, mockReserve } from "./mock";
+import { buildMockState, bumpMockVersion, mockClearFeedback, mockRelease, mockReserve, mockVersion } from "./mock";
 import type { PanelState, PanelStatus, ReserveResult, StewardReleaseBody, StewardReleaseResult } from "./types";
 
 // Typed client for the Worker. Same origin, cookie auth (bp_panel), no CORS. See docs/panel-contracts.md section 3.
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** seconds to wait, when the Worker's JSON body has retry_after (a GitHub rate limit) */
+  readonly retryAfter?: number;
+  constructor(status: number, message: string, retryAfter?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    if (retryAfter !== undefined) this.retryAfter = retryAfter;
   }
 }
 
@@ -25,16 +28,29 @@ export function setMockMode(on: boolean): void {
 
 const BASE = "/panel/api";
 
+/** Seconds from a JSON error body {retry_after: n}; undefined when the body has none. */
+function parseRetryAfter(text: string): number | undefined {
+  try {
+    const n = (JSON.parse(text) as { retry_after?: unknown } | null)?.retry_after;
+    return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.ceil(n) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function call(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(BASE + path, { credentials: "same-origin", ...init });
   if (!res.ok) {
     let msg = res.statusText;
+    let retryAfter: number | undefined;
     try {
-      msg = (await res.text()).slice(0, 200) || msg;
+      const text = await res.text();
+      msg = text.slice(0, 200) || msg;
+      retryAfter = parseRetryAfter(text);
     } catch {
       /* ignore */
     }
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, retryAfter);
   }
   return res;
 }
@@ -106,7 +122,11 @@ export async function getState(repo: string): Promise<PanelState> {
 }
 
 export async function reserve(repo: string, cellId: string, who: string): Promise<ReserveResult & { cell?: ActionCell }> {
-  if (mock) return mockReserve(cellId, who);
+  if (mock) {
+    const r = await mockReserve(cellId, who);
+    bumpMockVersion();
+    return r;
+  }
   const res = await post("/reserve", { repo, cell_id: cellId, who });
   const raw = (await res.json()) as ReserveResult & { cell?: unknown };
   const cell = parseCell(raw.cell);
@@ -117,12 +137,20 @@ export async function reserve(repo: string, cellId: string, who: string): Promis
 
 /** Admin action: `adminKey` is typed by the user per action; never store it. */
 export async function release(repo: string, cellId: string, adminKey: string): Promise<ActionResult> {
-  if (mock) return { text: await mockRelease(cellId) };
+  if (mock) {
+    const text = await mockRelease(cellId);
+    bumpMockVersion();
+    return { text };
+  }
   return actionResult(await post("/release", { repo, cell_id: cellId, admin_key: adminKey }));
 }
 
 export async function clearFeedback(repo: string, cellId: string, adminKey: string): Promise<ActionResult> {
-  if (mock) return { text: await mockClearFeedback(cellId) };
+  if (mock) {
+    const text = await mockClearFeedback(cellId);
+    bumpMockVersion();
+    return { text };
+  }
   return actionResult(await post("/clear-feedback", { repo, cell_id: cellId, admin_key: adminKey }));
 }
 
@@ -152,4 +180,17 @@ export async function stewardCode(repo: string, adminKey: string): Promise<Stewa
   if (mock) return { ok: true, code: "mockstewardcode0123456789", expires_in: 300 };
   const res = await post("/steward-code", { repo, admin_key: adminKey });
   return (await res.json()) as StewardCodeResult;
+}
+
+/** Change counter of the repo's hub (GET /version). null when there is no hub (v null), 404 or any error: the caller then keeps polling. */
+export async function getVersion(repo: string): Promise<{ v: number; at: string } | null> {
+  if (mock) return mockVersion();
+  try {
+    const res = await call(`/version?repo=${encodeURIComponent(repo)}`);
+    const j = (await res.json()) as { v?: unknown; at?: unknown } | null;
+    if (!j || typeof j.v !== "number") return null;
+    return { v: j.v, at: typeof j.at === "string" ? j.at : "" };
+  } catch {
+    return null;
+  }
 }
