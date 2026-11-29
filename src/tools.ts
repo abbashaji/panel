@@ -15,6 +15,8 @@ import { cellFix } from "./selfheal_fix.ts";
 import { claimSteward, gatherBriefing, leaseMinutesOf, noteCell, redact, releaseSteward } from "./steward.ts";
 import type { ClaimOptions, ReserveKv } from "./claim.ts";
 import { authorizeSteward, consumeStewardCode, type StewardCodeKv } from "./steward_code.ts";
+import { bumpRepo } from "./panel/hub.ts";
+import type { PanelEnv } from "./panel/types.ts";
 
 export interface Env {
   OAUTH_KV: KVNamespace;
@@ -83,7 +85,7 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
     takeover: run(async (api, r, a) => (await authorizeSteward(env, api, r, { admin_key: a.admin_key, steward_session: sessionOf(a.steward_session) }, opts)) ?? engine.takeoverCell(api, r, opts, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback })),
     cell_signal: run((api, r, a) => cellSignal(api, r, opts, a)),
   };
-  return withWarning(env, raw);
+  return withBump(env, withWarning(env, raw));
 }
 
 // The Steward tools are not bound to one pinned cell (steward_note names a cell but never holds it): no limit warning, no flag.
@@ -169,7 +171,7 @@ export function stewardToolHandlers(env: Env, opts: engine.EngineOptions, apiFac
       return (await releaseSteward(api, r, session, !!a.handoff, sopts)).text;
     })),
   };
-  return withWarning(env, raw);
+  return withBump(env, withWarning(env, raw));
 }
 
 /**
@@ -189,7 +191,32 @@ export function healToolHandlers(env: Env, opts: engine.EngineOptions, apiFactor
     cell_clear: run((api, r, a) => cellClear(api, r, hopts(), { cell_id: a.cell_id, base: a.base })),
     cell_fix: run((api, r, a) => cellFix(api, r, hopts(), { cell_id: a.cell_id, base: a.base, kind: a.kind, cells: a.cells })),
   };
-  return withWarning(env, raw);
+  return withBump(env, withWarning(env, raw));
+}
+
+// Tools that can change a repo: after one returns, the panel's change hub is told so open panels refetch at once.
+const WRITE_TOOLS = new Set(["next_cell", "apply_changes", "submit_cell", "cell_signal", "takeover", "publish_plan", "cell_note", "cell_sync", "cell_clear", "cell_fix", "steward_next", "steward_note", "steward_release"]);
+// A refusal changed nothing. A false positive only costs one panel refresh.
+const REFUSED = /^(?:NONE_READY|NOT_|CONFLICT|ERROR|BAD_|MISSING_|UNKNOWN_|REJECTED)/;
+
+/** Bump the hub after a write tool. The reply is never changed; bumpRepo never throws and gives up after its own limit. */
+function withBump(env: Env, h: Record<string, (args: any) => Promise<string>>): Record<string, (args: any) => Promise<string>> {
+  const out: Record<string, (args: any) => Promise<string>> = {};
+  for (const [name, fn] of Object.entries(h)) {
+    if (!WRITE_TOOLS.has(name)) {
+      out[name] = fn;
+      continue;
+    }
+    out[name] = async (a: any) => {
+      const reply = await fn(a);
+      if (!REFUSED.test(reply)) {
+        const r = engine.resolveRepo(env, a?.repo);
+        if (!("error" in r)) await bumpRepo(env as PanelEnv, r.repo);
+      }
+      return reply;
+    };
+  }
+  return out;
 }
 
 const NO_WARN = /^(CONFLICT|NOT_CLAIMED|CELL_DONE)/;

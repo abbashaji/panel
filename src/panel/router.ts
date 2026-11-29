@@ -1,9 +1,11 @@
-// Routes /panel/*: login, authenticated JSON API, static SPA. Returns null for every path outside /panel.
+// Routes /panel/*: GitHub webhook, login, authenticated JSON API, static SPA. Returns null for every path outside /panel.
 import { resolveRepo } from "../engine.ts";
 import { handlePanelAction } from "./actions.ts";
 import { handleLogin, json, readBounded, requirePanelAuth } from "./auth.ts";
+import { readVersion } from "./hub.ts";
 import { buildPanelState, type PanelDeps } from "./state.ts";
 import type { PanelEnv } from "./types.ts";
+import { handleWebhook } from "./webhook.ts";
 
 async function serveAsset(req: Request, env: PanelEnv): Promise<Response> {
   if (!env.ASSETS) return json(503, { error: "assets_not_configured" });
@@ -21,6 +23,8 @@ export async function handlePanelRequest(req: Request, env: PanelEnv, ctx: Execu
   const url = new URL(req.url);
   const path = url.pathname;
   if (path !== "/panel" && !path.startsWith("/panel/")) return null;
+  // Outside /panel/api: no cookie, the webhook proves itself with its signature.
+  if (path === "/panel/webhook" && req.method === "POST") return handleWebhook(req, env);
   if (path !== "/panel/api" && !path.startsWith("/panel/api/")) return serveAsset(req, env);
 
   let r = req;
@@ -33,6 +37,14 @@ export async function handlePanelRequest(req: Request, env: PanelEnv, ctx: Execu
 
   const denied = await requirePanelAuth(r, env);
   if (denied) return denied;
+
+  if (path === "/panel/api/version") {
+    if (r.method !== "GET") return json(405, { error: "method_not_allowed" }, { allow: "GET" });
+    const resolved = resolveRepo(env, url.searchParams.get("repo") ?? undefined);
+    if ("error" in resolved) return json(resolved.error.startsWith("REPO_NOT_ALLOWED") ? 403 : 400, { error: resolved.error.slice(0, 200) });
+    // No GitHub call. v null = no hub, keep polling. json() sets Cache-Control: no-store.
+    return json(200, (await readVersion(env, resolved.repo)) ?? { v: null, at: null });
+  }
 
   if (path === "/panel/api/state") {
     if (r.method !== "GET") return json(405, { error: "method_not_allowed" }, { allow: "GET" });
