@@ -10,6 +10,7 @@ import type { EngineOptions } from "../src/engine.ts";
 import { ApiError } from "../src/api.ts";
 import { parseTrailers } from "../src/trailers.ts";
 import { FakeGitHub } from "./fakegh.ts";
+import { loadLedger, summaryLine, type LedgerKv } from "../src/readledger.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO = "o/r";
@@ -814,4 +815,86 @@ test("ci_result: a gate that PASSED but failed to merge is re-run once (seen liv
 test("CLAIMED and RESUME tell the chat which repo to pass on every call", async () => {
   const fx = seed();
   assert.match(await claim(fx), /repo=o\/r/);
+});
+
+// =============================================================== read_files: outline of big files, read ledger (C-113)
+const rfLines = (n: number) => Array.from({ length: n }, (_, i) => (i % 10 === 0 ? `export function f${i}() {` : `  step${i}();`));
+const rfFile = (lines: string[]) => lines.join("\n") + "\n";
+function rfFx(files: Record<string, string>): FakeGitHub {
+  const fx = new FakeGitHub();
+  fx.commit("main", files, "files");
+  return fx;
+}
+const rfRead = (fx: FakeGitHub, args: Parameters<typeof engine.readFiles>[3], kv?: LedgerKv) => engine.readFiles(fx, REPO, opts(fx), args, kv);
+const RF_HINT = "[big file: ask read_files again with start/end for the part you need, or full:true]";
+
+test("read_files: a 400 line file without start/end gives its outline only", async () => {
+  const lines = rfLines(400);
+  const fx = rfFx({ "src/big.ts": rfFile(lines) });
+  const out = await rfRead(fx, { files: [{ path: "src/big.ts" }] });
+  const entries = lines.flatMap((l, i) => (l.startsWith("export") ? [`${i + 1}: ${l}`] : []));
+  assert.equal(entries.length, 40);
+  assert.equal(out, `--- src/big.ts (400 lines) OUTLINE ONLY\n${entries.join("\n")}\n${RF_HINT}`);
+});
+
+test("read_files: a 399 line file is sent exactly as before", async () => {
+  const lines = rfLines(399);
+  const fx = rfFx({ "src/mid.ts": rfFile(lines) });
+  assert.equal(await rfRead(fx, { files: [{ path: "src/mid.ts" }], max_lines: 600 }), `--- src/mid.ts (399 lines)\n${lines.join("\n")}`);
+  assert.equal(
+    await rfRead(fx, { files: [{ path: "src/mid.ts" }] }),
+    `--- src/mid.ts (399 lines, lines 1-300)\n${lines.slice(0, 300).join("\n")}\n[TRUNCATED at line 300 of 399; ask again with start/end or a larger max_lines]`,
+  );
+});
+
+test("read_files: start/end on a big file is unchanged", async () => {
+  const lines = rfLines(400);
+  const fx = rfFx({ "src/big.ts": rfFile(lines) });
+  assert.equal(await rfRead(fx, { files: [{ path: "src/big.ts", start: 10, end: 20 }] }), `--- src/big.ts (400 lines, lines 10-20)\n${lines.slice(9, 20).join("\n")}`);
+  assert.equal(await rfRead(fx, { files: [{ path: "src/big.ts", start: 1 }], max_lines: 600 }), `--- src/big.ts (400 lines)\n${lines.join("\n")}`);
+  assert.equal(await rfRead(fx, { files: [{ path: "src/big.ts", end: 400 }], max_lines: 600 }), `--- src/big.ts (400 lines)\n${lines.join("\n")}`);
+});
+
+test("read_files: full:true on a big file is unchanged", async () => {
+  const lines = rfLines(450);
+  const fx = rfFx({ "src/big.ts": rfFile(lines) });
+  assert.equal(await rfRead(fx, { files: [{ path: "src/big.ts" }], full: true, max_lines: 600 }), `--- src/big.ts (450 lines)\n${lines.join("\n")}`);
+  assert.equal(
+    await rfRead(fx, { files: [{ path: "src/big.ts" }], full: true }),
+    `--- src/big.ts (450 lines, lines 1-300)\n${lines.slice(0, 300).join("\n")}\n[TRUNCATED at line 300 of 450; ask again with start/end or a larger max_lines]`,
+  );
+});
+
+test("read_files: a big file without an outline (other extension, under 5 entries) is unchanged", async () => {
+  const txt = Array.from({ length: 500 }, (_, i) => `line ${i}`);
+  const few = Array.from({ length: 450 }, (_, i) => (i < 3 ? `export const c${i} = ${i};` : `  x${i}();`));
+  const fx = rfFx({ "notes.txt": rfFile(txt), "src/few.ts": rfFile(few) });
+  assert.equal(await rfRead(fx, { files: [{ path: "notes.txt" }], max_lines: 600 }), `--- notes.txt (500 lines)\n${txt.join("\n")}`);
+  assert.equal(await rfRead(fx, { files: [{ path: "src/few.ts" }], max_lines: 600 }), `--- src/few.ts (450 lines)\n${few.join("\n")}`);
+});
+
+test("read_files: a directory listing is unchanged", async () => {
+  const fx = rfFx({ "src/big.ts": rfFile(rfLines(400)), "src/small.ts": "export const a = 1;\n" });
+  const out = await rfRead(fx, { files: [{ path: "src/" }] });
+  assert.match(out, /^--- src \(2 entries\)\n/);
+  assert.doesNotMatch(out, /OUTLINE|big file/);
+  assert.equal(await rfRead(fx, { files: [{ path: "src/" }], full: true }), out);
+});
+
+test("read_files with cell_id and kv: the read is recorded; the footer appears only from 8 KB on", async () => {
+  const store = new Map<string, string>();
+  const kv: LedgerKv = { get: async (k) => store.get(k) ?? null, put: async (k, v) => void store.set(k, v) };
+  const fx = seed();
+  await claim(fx);
+  const lines = Array.from({ length: 300 }, (_, i) => `export const value${i} = "${"x".repeat(20)}";`);
+  fx.commit("cell/C-000", { "src/data.ts": rfFile(lines) }, "WIP");
+  const small = await rfRead(fx, { cell_id: "C-000", files: [{ path: "src/data.ts", start: 1, end: 10 }] }, kv);
+  assert.equal(small, `--- src/data.ts (300 lines, lines 1-10)\n${lines.slice(0, 10).join("\n")}`);
+  const rest = await rfRead(fx, { cell_id: "C-000", files: [{ path: "src/data.ts", start: 11, end: 300 }] }, kv);
+  const ledger = (await loadLedger(kv, REPO, "C-000"))!;
+  assert.ok(ledger.bytes >= 8192, String(ledger.bytes));
+  assert.deepEqual(ledger.files["src/data.ts"]!.r, [[1, 300]]);
+  assert.equal(rest, `--- src/data.ts (300 lines, lines 11-300)\n${lines.slice(10).join("\n")}\n[${summaryLine(ledger)}]`);
+  // Without kv (or without cell_id) nothing is recorded or added.
+  assert.equal(await rfRead(fx, { cell_id: "C-000", files: [{ path: "src/data.ts", start: 11, end: 300 }] }), `--- src/data.ts (300 lines, lines 11-300)\n${lines.slice(10).join("\n")}`);
 });
