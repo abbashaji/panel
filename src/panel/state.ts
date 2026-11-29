@@ -1,6 +1,6 @@
 // Builds the PanelState JSON (docs/panel-contracts.md 3.2). Cell logic is NOT duplicated: status, ready, locked and
 // waiting come from computeState(); dependents, waves and graph helpers come from plan.ts.
-import type { GitHubApi } from "../api.ts";
+import type { GitHubApi, Snapshot } from "../api.ts";
 import { getReservation, type ReserveKv } from "../claim.ts";
 import { branchOf, loadPlan, mergedOf, short, type EngineOptions } from "../common.ts";
 import { createGitHubApi } from "../github.ts";
@@ -28,10 +28,80 @@ export interface PanelDeps {
 
 const TTL_MS = 60_000;
 const LOCK_PAGES = 5;
+const LOCK_MEMO_MAX = 500;
+const PR_TTL_MS = 20_000;
+const FANOUT = 6;
+const STALE_MAX_MS = 10 * 60_000;
+const RETRY_AFTER_DEFAULT = 30;
 const cache = new Map<string, { key: string; at: number; state: PanelState }>();
+
+type LockHeals = { lock: string | null; heals: PanelHeal[] };
+type PrFound = Awaited<ReturnType<GitHubApi["findPr"]>>;
+// Lock sha and heals of one branch tip never change, so they are kept per cell and tip oid. Insertion order = age: the oldest goes first.
+const lockMemo = new Map<string, LockHeals>();
+const prMemo = new Map<string, { at: number; pr: PrFound }>();
+
+function trim(m: Map<string, unknown>, max: number): void {
+  while (m.size > max) m.delete(m.keys().next().value as string);
+}
+
+function remember(k: string, v: LockHeals): LockHeals {
+  lockMemo.delete(k);
+  lockMemo.set(k, v);
+  trim(lockMemo, LOCK_MEMO_MAX);
+  return v;
+}
 
 export function clearPanelCache(): void {
   cache.clear();
+  lockMemo.clear();
+  prMemo.clear();
+}
+
+/** A GitHub rate limit is HTTP 403 or 429. Uses the error's status, else a status number in its message. */
+export function isRateLimit(e: unknown): boolean {
+  const s = (e as { status?: unknown } | null)?.status;
+  if (typeof s === "number") return s === 403 || s === 429;
+  return /\b(403|429)\b/.test(String((e as Error | null)?.message ?? ""));
+}
+
+/** Seconds the panel should wait before asking again: the error's retryAfter, else 'retry-after N' in its message, else 30. */
+export function retryAfterSeconds(e: unknown): number {
+  const r = (e as { retryAfter?: unknown } | null)?.retryAfter;
+  const n = typeof r === "number" ? r : typeof r === "string" ? Number(r) : NaN;
+  const m = /retry[- ]after[:= ]+(\d+)/i.exec(String((e as Error | null)?.message ?? ""));
+  const v = Number.isFinite(n) && n > 0 ? n : m ? Number(m[1]) : RETRY_AFTER_DEFAULT;
+  return Math.min(3600, Math.max(1, Math.ceil(v)));
+}
+
+/** Like Promise.all(items.map(fn)) but at most `limit` calls run at once. The result keeps the order of items. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+/** findPr kept for 20 s per branch. A failing call degrades to null and is not kept. */
+async function findPrMemo(api: GitHubApi, repo: string, branch: string, now: number): Promise<PrFound> {
+  const k = `${repo}@${branch}`;
+  const hit = prMemo.get(k);
+  if (hit && now >= hit.at && now - hit.at < PR_TTL_MS) return hit.pr;
+  try {
+    const pr = await api.findPr(repo, branch);
+    prMemo.delete(k);
+    prMemo.set(k, { at: now, pr });
+    trim(prMemo, LOCK_MEMO_MAX);
+    return pr;
+  } catch {
+    return null;
+  }
 }
 
 function defaultOptions(env: PanelEnv): EngineOptions {
@@ -103,7 +173,10 @@ export function buildHealLog(entries: PanelHeal[]): PanelHeal[] {
  * The lock sha and the heal commits of one branch from the same commit pages (no extra API call). Heal commits come after
  * the claim, so every page walked up to the claim covers them. tipAt is the fallback time when a commit has no date.
  */
-async function lockAndHeals(api: GitHubApi, repo: string, id: string, tipAt: string): Promise<{ lock: string | null; heals: PanelHeal[] }> {
+async function lockAndHeals(api: GitHubApi, repo: string, id: string, tipOid: string, tipAt: string): Promise<LockHeals> {
+  const mk = `${repo}@${id}@${tipOid}`;
+  const known = lockMemo.get(mk);
+  if (known) return known;
   const re = new RegExp(`^(claim|takeover|adopt)\\(${id}\\):`);
   const heals: PanelHeal[] = [];
   try {
@@ -112,8 +185,11 @@ async function lockAndHeals(api: GitHubApi, repo: string, id: string, tipAt: str
       if (!commits || commits.length === 0) return { lock: null, heals };
       heals.push(...healsOf(id, commits as HealCommit[], tipAt));
       const hit = commits.find((c) => re.test(subjectOf(c.message)));
-      if (hit) return { lock: short(hit.oid), heals };
+      if (hit) return remember(mk, { lock: short(hit.oid), heals });
+      // a short page is the end of the branch: the claim is not there, and older pages would only be empty
+      if (commits.length < 100) return remember(mk, { lock: null, heals });
     }
+    return remember(mk, { lock: null, heals });
   } catch {
     /* the lock sha and the heals are optional */
   }
@@ -176,7 +252,17 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
     api = createGitHubApi(env.GITHUB_TOKEN);
   }
   const now = opts.now();
-  const snap = await api.snapshot(repo, opts.mainBranch, opts.historyPages);
+  const ck = `${repo}@${opts.mainBranch}`;
+  let snap: Snapshot;
+  try {
+    snap = await api.snapshot(repo, opts.mainBranch, opts.historyPages);
+  } catch (e) {
+    // GitHub cannot be read right now (rate limit, 5xx, network): the last good state, if it is at most 10 minutes old, beats an error
+    const prev = cache.get(ck);
+    if (!prev || now - prev.at > STALE_MAX_MS) throw e;
+    const reason = isRateLimit(e) ? "GitHub is rate limiting the Worker; retrying" : "GitHub is not answering the Worker; retrying";
+    return withReservations(env, repo, { ...prev.state, stale: { reason, since: prev.state.generatedAt } });
+  }
   if (snap.blueprint === null) throw new Error("NOT_INITIALIZED: this repository has no Blueprint (blueprint.yaml)");
   const plan = loadPlan(repo, snap, opts);
   if (plan.errors.length) throw new Error(`INVALID_PLAN: ${plan.errors[0]}`);
@@ -184,7 +270,6 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
 
   const tips = Object.keys(snap.branches).sort().map((n) => `${n}:${snap.branches[n].oid}`);
   const key = [snap.mainOid, ...tips].join("|");
-  const ck = `${repo}@${opts.mainBranch}`;
   const hit = cache.get(ck);
   if (hit && hit.key === key && now - hit.at < TTL_MS) {
     const fresh = await stewardOf(api, repo, snap, leaseMinutes, now, hit.state.steward?.problems ?? 0);
@@ -276,8 +361,10 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
   };
 
   const healsByCell: Record<string, PanelHeal[]> = {};
-  const cellsOut: PanelCell[] = await Promise.all(
-    ids.map(async (id) => {
+  const cellsOut: PanelCell[] = await mapLimit(
+    ids,
+    FANOUT,
+    async (id) => {
       const c = cells[id];
       const status = statusOf(id);
       const b = snap.branches[branchOf(id)];
@@ -303,8 +390,8 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
       let lock: string | null = null;
       if (b) {
         const [p, li] = await Promise.all([
-          api.findPr(repo, branchOf(id)).catch(() => null),
-          lockAndHeals(api, repo, id, b.committedDate),
+          findPrMemo(api, repo, branchOf(id), now),
+          lockAndHeals(api, repo, id, b.oid, b.committedDate),
         ]);
         lock = li.lock;
         healsByCell[id] = li.heals;
@@ -340,7 +427,7 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
         ...(healsByCell[id]?.length ? { heals: healsByCell[id].length } : {}),
         ...(status === "running" && b && isStalled(id, b.message, claims[id]) ? { stalled: true } : {}),
       };
-    }),
+    },
   );
 
   const counts: PanelCounts = { done: 0, running: 0, ready: 0, waiting: 0, expired: 0, needs_human: 0, needs_split: 0 };

@@ -38,6 +38,7 @@ export class FakeGitHub implements GitHubApi {
   jobs = new Map<number, { done: number; total: number }>();
   dispatched: { workflow: string; ref: string; inputs: Record<string, string> }[] = [];
   calls: string[] = [];
+  callCounts: Record<string, number> = {}; // calls per GitHubApi method
   failNext: Record<string, Error> = {};
   nextRunId = 1000;
   nextPr = 1;
@@ -124,8 +125,18 @@ export class FakeGitHub implements GitHubApi {
     return run;
   }
 
-  private maybeFail(name: string) {
+  /** How often the GitHubApi method <name> was called (a call that fails counts too). */
+  callCount(name: string): number {
+    return this.callCounts[name] ?? 0;
+  }
+
+  private count(name: string) {
     this.calls.push(name);
+    this.callCounts[name] = (this.callCounts[name] ?? 0) + 1;
+  }
+
+  private maybeFail(name: string) {
+    this.count(name);
     const e = this.failNext[name];
     if (e) {
       delete this.failNext[name];
@@ -137,7 +148,7 @@ export class FakeGitHub implements GitHubApi {
   async snapshot(repo: string, mainBranch: string, historyPages: number): Promise<Snapshot> {
     if (this.staleSnapshots > 0 && this.lastSnap) {
       this.staleSnapshots--;
-      this.calls.push("snapshot");
+      this.count("snapshot");
       return this.lastSnap;
     }
     const s = await this.snapshotNow(repo, mainBranch, historyPages);

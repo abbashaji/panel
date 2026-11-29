@@ -111,6 +111,8 @@ export interface PanelState {
   steward?: PanelSteward;
   /** self-heal events across all cell branches, newest first, at most 20, note cut to 160 chars; set only when there are any */
   healLog?: { cell: string; kind: string; at: string; note: string }[];
+  /** set only when GitHub could not be read and this is an earlier state (at most 10 minutes old); since = ISO time of that state */
+  stale?: { reason: string; since: string };
 }
 
 export interface ReserveResult {
