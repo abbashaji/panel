@@ -334,7 +334,7 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi):
 
   server.registerTool("cell_signal", {
     description: "Heartbeat, release (hand the cell to another chat) or feedback for your cell.",
-    inputSchema: { repo, cell_id: z.string(), base: z.string(), kind: z.enum(["heartbeat", "release", "feedback"]), text: z.string().optional(), next: z.string().optional() },
+    inputSchema: { repo, cell_id: z.string(), base: z.string(), kind: z.enum(["heartbeat", "release", "feedback"]), text: z.string().optional(), next: z.string().optional(), know: z.string().optional().describe("release/feedback only: what you read, one line, max 800 chars") },
   }, async (a) => text(await h.cell_signal(a)));
 
   server.registerTool("steward_next", {

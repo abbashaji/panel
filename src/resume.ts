@@ -6,10 +6,11 @@ import type { GitHubApi, Snapshot } from "./api.ts";
 import { RULES } from "./protocol.ts";
 import { RUN_TITLE_RE } from "./plan.ts";
 import { parseTrailers, stewardNote, subjectOf } from "./trailers.ts";
+import { FOOTER_MIN_BYTES, biggest, loadLedger, type LedgerKv } from "./readledger.ts";
 import { branchOf, cellYaml, short, type Loaded } from "./common.ts";
 import { amendmentsOf, withAmendments, type Amendment } from "./selfheal.ts";
 
-export async function resumeText(api: GitHubApi, repo: string, snap: Snapshot, plan: Loaded, id: string, tip: string, attempt?: number): Promise<string> {
+export async function resumeText(api: GitHubApi, repo: string, snap: Snapshot, plan: Loaded, id: string, tip: string, attempt?: number, kv?: LedgerKv): Promise<string> {
   const b = snap.branches[branchOf(id)];
   // The new lock commit is not in the snapshot: the caller passes its attempt; without it, show the old tip's attempt.
   const n = attempt ?? (b ? parseTrailers(b.message).attempt : 0);
@@ -53,7 +54,23 @@ export async function resumeText(api: GitHubApi, repo: string, snap: Snapshot, p
   }
   // Last commit: its subject and next: trailer only. The attempt: and req: trailers are never printed (the header is the single source).
   const trl = parseTrailers(b?.message ?? "");
-  const last = `Last commit: ${subjectOf(b?.message ?? "")}${trl.next ? `\nnext: ${trl.next}` : ""}`;
+  let last = `Last commit: ${subjectOf(b?.message ?? "")}${trl.next ? `\nnext: ${trl.next}` : ""}${trl.know ? `\nknow: ${trl.know}` : ""}`;
+  // What earlier chats of this cell already read (C-113 ledger): only from 8 KB on, never an error.
+  if (kv) {
+    try {
+      const led = await loadLedger(kv, repo, id);
+      if (led && led.bytes >= FOOTER_MIN_BYTES) {
+        const changed = new Set(files);
+        const total = Object.keys(led.files).length;
+        const top = biggest(led, 8);
+        const items = top.map((f) => `${f.path} ${Math.max(1, Math.round(f.bytes / 1024))} KB${changed.has(f.path) ? " (changed)" : ""}`);
+        const rest = total - top.length;
+        last += `\nREAD BEFORE by earlier chats of this cell: ${items.join(", ")}${rest > 0 ? `, +${rest} more` : ""}; files you already changed are marked (changed). Do not re-read these in full: use know: and read only the ranges your next step needs.`;
+      }
+    } catch {
+      /* the line is a convenience */
+    }
+  }
   const shown = files.slice(0, 30).join(", ") + (files.length > 30 ? ", ..." : "");
   return (
     `RESUME ${id} base=${short(tip)} repo=${repo} on ${branchOf(id)}${n > 0 ? ` attempt ${n}/${plan.cfg.max_attempts ?? 3}` : ""}. ${last}\n` +

@@ -6,6 +6,7 @@
 
 export const RULES = `RULES
 - Read only what the cell names (read_files, line ranges). Never read other cells or the plan.
+- read_files shows an outline for files over 400 lines (use start/end; full:true if you must). If you release after reading over 8 KB, add know: (max 600 chars, path:lines = fact).
 - inputs[].contract is the truth about other cells. kind: contract = code against a mock; never wait for or read the provider.
 - Write only inside allowed_paths, with apply_changes: many files per call; edits as old->new, never whole files; a file over ~150 lines is written in several append ops/calls with a commit between. Never paste code or diffs into chat.
 - Pass repo (shown as repo=... in your CLAIMED / RESUME reply) in EVERY tool call.
