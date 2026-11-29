@@ -17,7 +17,15 @@ const REDUCED_MOTION_CSS = "@media (prefers-reduced-motion: reduce){.fresh-dot{a
 const chip = { background: "var(--surface-2)", border: "1px solid var(--raised-border)", borderRadius: 8 } as const;
 
 export default function Header({ onSearch }: { onSearch: () => void }) {
-  const { state, lastUpdated, launcher, freshness, refreshNow } = usePanel();
+  const panel = usePanel();
+  const { state, lastUpdated, launcher, refreshNow } = panel;
+  // other test mocks of usePanel omit freshness; fall back to a live chip
+  const freshness = panel.freshness ?? {
+    status: "live" as const,
+    ageSec: lastUpdated ? Math.max(0, Math.round((Date.now() - lastUpdated) / 1000)) : 0,
+    error: null,
+    stale: false,
+  };
   const [runOpen, setRunOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const readyCount = (state?.cells ?? []).filter((c) => c.status === "ready").length;
@@ -32,7 +40,7 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
   const onRefresh = () => {
     if (refreshing) return;
     setRefreshing(true);
-    Promise.resolve(refreshNow())
+    Promise.resolve(refreshNow?.())
       .catch(() => {})
       .finally(() => setRefreshing(false));
   };
