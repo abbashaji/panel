@@ -12,7 +12,7 @@ import type { Env } from "./tools.ts";
 export const WORKER_VERSION = "1.0.0";
 export const WARN_MIN_PCT = 90;
 export const LIMIT_WARNING_TEXT =
-  "LIMIT_WARNING: this account is over 90% of its usage cap. Start no new work. Commit the current file group; if the cell is complete call submit_cell, else call cell_signal release with next: and end your turn. Do not call next_cell again in this chat.";
+  "LIMIT_WARNING: this account is over 90% of its usage cap. Start no new work. Commit the current file group; if the cell is complete call submit_cell, else call cell_signal release with next: and end your turn. Do not call next_cell again in this chat. If you read over 8 KB in this cell, add know: to the release.";
 
 export const RELEASE_NEXT_FALLBACK = "previous chat hit its usage limit; continue from the last commit";
 const MAX_BODY = 2048;

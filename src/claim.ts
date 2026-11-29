@@ -191,7 +191,7 @@ export async function nextCell(api: GitHubApi, repo: string, opts: ClaimOptions,
       const tip = await tryTakeover(api, repo, snap, pin, opts, kind);
       if (!tip) return `NOT_READY ${pin} taken by someone else just now`;
       await dropReservation(opts.claim?.kv, repo, pin);
-      return (await resumeText(api, repo, snap, plan, pin, tip, (old ? parseTrailers(old.message).attempt : 0) + (kind === "takeover" ? 1 : 0))) + warn;
+      return (await resumeText(api, repo, snap, plan, pin, tip, (old ? parseTrailers(old.message).attempt : 0) + (kind === "takeover" ? 1 : 0), opts.claim?.kv)) + warn;
     }
     const tip = await tryClaim(api, repo, snap, pin, opts);
     if (!tip) return `NOT_READY ${pin} taken by someone else just now`;
@@ -232,7 +232,7 @@ export async function nextCell(api: GitHubApi, repo: string, opts: ClaimOptions,
       const tip = await tryTakeover(api, repo, snap, r.id, opts, kind);
       if (tip) {
         await dropReservation(opts.claim?.kv, repo, r.id);
-        return (await resumeText(api, repo, snap, plan, r.id, tip, (old ? parseTrailers(old.message).attempt : 0) + (kind === "takeover" ? 1 : 0))) + warn;
+        return (await resumeText(api, repo, snap, plan, r.id, tip, (old ? parseTrailers(old.message).attempt : 0) + (kind === "takeover" ? 1 : 0), opts.claim?.kv)) + warn;
       }
       continue;
     }

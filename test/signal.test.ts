@@ -25,8 +25,8 @@ const claim = (fx: FakeGitHub) => engine.nextCell(fx, REPO, o(fx), "claim");
 const min = (fx: FakeGitHub, m: number) => fx.tick(m * 60000);
 const tipOid = (fx: FakeGitHub) => fx.refs.get("cell/C-000")!;
 const tipMsg = (fx: FakeGitHub) => fx.commits.get(tipOid(fx))!.message;
-const sig = (fx: FakeGitHub, kind: "heartbeat" | "release" | "feedback", extra: { text?: string; next?: string; base?: string; id?: string } = {}) =>
-  cellSignal(fx, REPO, o(fx), { cell_id: extra.id ?? "C-000", base: extra.base ?? tipOid(fx).slice(0, 7), kind, text: extra.text, next: extra.next });
+const sig = (fx: FakeGitHub, kind: "heartbeat" | "release" | "feedback", extra: { text?: string; next?: string; base?: string; id?: string; know?: string } = {}) =>
+  cellSignal(fx, REPO, o(fx), { cell_id: extra.id ?? "C-000", base: extra.base ?? tipOid(fx).slice(0, 7), kind, text: extra.text, next: extra.next, know: extra.know });
 
 async function started(fx: FakeGitHub) {
   assert.match(await claim(fx), /^CLAIMED C-000/);
@@ -126,4 +126,37 @@ test("plain takeover now produces an adopt( tip", async () => {
   await started(fx);
   assert.match(await takeoverCell(fx, REPO, o(fx), "C-000", true), /^RESUME C-000/);
   assert.match(tipMsg(fx), /^adopt\(C-000\): lock /);
+});
+
+test("know is stored on release and on feedback", async () => {
+  for (const kind of ["release", "feedback"] as const) {
+    const fx = seed();
+    await started(fx);
+    const r = await sig(fx, kind, { text: "some text", next: "do step three", know: "src/a.ts:1-40 = parser entry" });
+    assert.doesNotMatch(r, /^(CONFLICT|MISSING|ERROR)/);
+    const t = parseTrailers(tipMsg(fx));
+    assert.equal(t.know, "src/a.ts:1-40 = parser entry");
+    assert.equal(t.next, "do step three");
+    assert.equal(t.attempt, 2);
+  }
+});
+
+test("know is ignored for heartbeat and a release without know is fine", async () => {
+  const fx = seed();
+  await started(fx);
+  assert.match(await sig(fx, "heartbeat", { know: "should not be stored" }), /^ok /);
+  assert.equal(parseTrailers(tipMsg(fx)).know, undefined);
+  assert.equal(await sig(fx, "release", { next: "resume at step 3" }), "released C-000: the lease is over; another chat will adopt it");
+  assert.equal(parseTrailers(tipMsg(fx)).know, undefined);
+});
+
+test("know is cut to one line of at most 800 characters", async () => {
+  const fx = seed();
+  await started(fx);
+  await sig(fx, "release", { next: "resume at step 3", know: `line one\nline two ${"y".repeat(900)}` });
+  const msg = tipMsg(fx);
+  assert.equal(msg.split("\n").filter((l) => l.startsWith("know:")).length, 1);
+  const k = parseTrailers(msg).know!;
+  assert.equal(k.length, 800);
+  assert.match(k, /^line one line two /);
 });
