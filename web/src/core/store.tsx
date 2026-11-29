@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, getState, login as apiLogin } from "./api";
+import { ApiError, getState, getVersion, login as apiLogin } from "./api";
 import { orderedIds, selectionReducer } from "./selection";
 import { readStore, writeStore } from "./storage";
 import type { PanelCell, PanelState, PanelStatus } from "./types";
@@ -87,6 +87,10 @@ export interface PanelContextValue {
   setShowReplaced(v: boolean): void;
   /** ms timestamp of the last successful poll; null before the first load */
   lastUpdated: number | null;
+  /** how fresh the data is: live < 12 s, slow 12 to 30 s, stale older than 30 s or the last poll failed; error is the text for the chip title */
+  freshness: Freshness;
+  /** refetch the state and check the version now; resolves when the state answer is in */
+  refreshNow(): Promise<void>;
 
   theme: Theme;
   toggleTheme(): void;
@@ -131,6 +135,52 @@ function initialRecent(current: string): string[] {
   return REPO_RE.test(current) ? withRecent(list, current) : list;
 }
 export const POLL_MS = 5000;
+
+/** Version watcher (hub, C-109): how often to ask when the page is visible / hidden, and the slower safety poll that runs beside it. */
+export const WATCH_VISIBLE_MS = 2000;
+export const WATCH_HIDDEN_MS = 10000;
+export const SAFETY_POLL_MS = 10000;
+/** Refetch times after a version change, in ms from the change. GitHub can serve the old branch for a few seconds after a write. */
+export const WATCH_REFETCH_MS: number[] = [0, 1500, 4000];
+/** Freshness: live below SLOW_AFTER_S seconds, slow up to STALE_AFTER_S, stale beyond. */
+export const SLOW_AFTER_S = 12;
+export const STALE_AFTER_S = 30;
+
+export type FreshnessStatus = "live" | "slow" | "stale";
+
+export interface Freshness {
+  status: FreshnessStatus;
+  /** seconds since the last successful poll */
+  ageSec: number;
+  /** text for the chip's title; null when there is nothing to say */
+  error: string | null;
+  /** same as status === 'stale' */
+  stale: boolean;
+}
+
+function errorText(e: unknown): string | null {
+  if (e === null || e === undefined) return null;
+  if (e instanceof ApiError) {
+    if (e.status === 401) return null; // the login screen handles it
+    if (e.message.includes("RATE_LIMITED") || (e.status === 503 && e.retryAfter !== undefined)) {
+      return `GitHub is rate limiting; retrying in ${e.retryAfter ?? POLL_MS / 1000}s`;
+    }
+  }
+  return "Cannot reach the panel service";
+}
+
+/** Pure: freshness from the clock, the last successful poll (ms, 0 = none), the last poll's error and the reason of a Worker-side stale answer. */
+export function computeFreshness(now: number, updatedAt: number, error: unknown, staleReason: string | null): Freshness {
+  const ageSec = updatedAt > 0 ? Math.max(0, Math.floor((now - updatedAt) / 1000)) : 0;
+  const failed = error !== null && error !== undefined && !(error instanceof ApiError && error.status === 401);
+  let status: FreshnessStatus = failed || ageSec > STALE_AFTER_S ? "stale" : ageSec >= SLOW_AFTER_S ? "slow" : "live";
+  let msg = errorText(error);
+  if (status === "live" && staleReason !== null) {
+    status = "slow";
+    msg = staleReason;
+  }
+  return { status, ageSec, error: msg, stale: status === "stale" };
+}
 
 /** What the Worker said the cell looks like after an action. */
 export interface ExpectedCell {
@@ -262,6 +312,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const pendingRef = useRef(new Map<string, Pending>());
   const runsRef = useRef(new Set<() => void>());
 
+  const [watching, setWatching] = useState(false);
   const query = useQuery({
     queryKey: ["panel-state", repo],
     queryFn: async () => {
@@ -281,12 +332,116 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     },
     enabled: repo !== "",
     retry: false,
-    // live updates by polling every 5 s; stop while the login screen is shown
-    refetchInterval: (q) => (q.state.error instanceof ApiError && q.state.error.status === 401 ? false : POLL_MS),
+    // live updates by polling (every 5 s; every 10 s as a safety net while the version watcher runs); stop while the login screen is shown
+    refetchInterval: (q) => (q.state.error instanceof ApiError && q.state.error.status === 401 ? false : watching ? SAFETY_POLL_MS : POLL_MS),
+    // TanStack would pause the poll in a hidden or covered window
+    refetchIntervalInBackground: true,
   });
   const rawState = query.data ?? null;
   const state = useMemo(() => (rawState ? applyReplaced(rawState, showReplaced) : null), [rawState, showReplaced]);
   const needsLogin = query.error instanceof ApiError && query.error.status === 401;
+
+  // Version watcher: ask the hub's change counter (every 2 s visible, 10 s hidden); when it moves, refetch at once and again
+  // after 1.5 s and 4 s. A null answer (no hub) stops the asking and leaves the poll as the only mechanism.
+  // Becoming visible, window focus and coming online refetch and ask at once.
+  const checkRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (repo === "" || needsLogin) {
+      setWatching(false);
+      return;
+    }
+    const key = ["panel-state", repo];
+    let dead = false;
+    let active = true;
+    let last: number | null = null;
+    let timer: number | undefined;
+    const retryTimers = new Set<number>();
+    const refetch = () => {
+      void qc.refetchQueries({ queryKey: key, exact: true }).catch(() => {});
+    };
+    const burst = () => {
+      for (const ms of WATCH_REFETCH_MS) {
+        if (ms === 0) {
+          refetch();
+          continue;
+        }
+        const t = window.setTimeout(() => {
+          retryTimers.delete(t);
+          if (!dead) refetch();
+        }, ms);
+        retryTimers.add(t);
+      }
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void check(), document.visibilityState === "hidden" ? WATCH_HIDDEN_MS : WATCH_VISIBLE_MS);
+    };
+    const check = async (): Promise<void> => {
+      if (dead) return;
+      let r: { v: number; at: string } | null;
+      try {
+        r = await getVersion(repo);
+      } catch {
+        r = null;
+      }
+      if (dead) return;
+      if (r === null) {
+        active = false;
+        setWatching(false);
+        return;
+      }
+      active = true;
+      setWatching(true);
+      if (last !== null && r.v !== last) burst();
+      last = r.v;
+      schedule();
+    };
+    const kick = () => {
+      refetch();
+      void check();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") kick();
+      else if (active) schedule();
+    };
+    checkRef.current = () => void check();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", kick);
+    window.addEventListener("online", kick);
+    void check();
+    return () => {
+      dead = true;
+      window.clearTimeout(timer);
+      for (const t of retryTimers) window.clearTimeout(t);
+      retryTimers.clear();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", kick);
+      window.removeEventListener("online", kick);
+      checkRef.current = () => {};
+    };
+  }, [repo, needsLogin, qc]);
+
+  const refreshNow = useCallback(async (): Promise<void> => {
+    checkRef.current();
+    try {
+      await qc.refetchQueries({ queryKey: ["panel-state", repo], exact: true });
+    } catch {
+      /* the chip shows the error */
+    }
+  }, [qc, repo]);
+
+  // clock for the age in the chip
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const staleInfo = (rawState as unknown as { stale?: { reason?: unknown } | null } | null)?.stale;
+  const staleReason = staleInfo ? (typeof staleInfo.reason === "string" && staleInfo.reason !== "" ? staleInfo.reason : "Showing saved data") : null;
+  const freshness = useMemo(
+    () => computeFreshness(now, query.dataUpdatedAt, query.error, staleReason),
+    [now, query.dataUpdatedAt, query.error, staleReason],
+  );
 
   // a repo change or unmount stops every running retry series and forgets pending expectations
   useEffect(() => {
@@ -465,6 +620,8 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       showReplaced,
       setShowReplaced,
       lastUpdated: query.dataUpdatedAt > 0 ? query.dataUpdatedAt : null,
+      freshness,
+      refreshNow,
 
       theme,
       toggleTheme: () => setTheme((t) => (t === "dark" ? "light" : "dark")),
@@ -478,7 +635,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       actions,
       registerActions,
     }),
-    [repo, recentRepos, switchRepo, forgetRepo, state, query, needsLogin, qc, refreshAfterAction, selection, view, search, statusFilter, criticalOnly, hideMerged, showReplaced, setShowReplaced, theme, toasts, toast, dismissToast, launcher, registerLauncher, actions, registerActions],
+    [repo, recentRepos, switchRepo, forgetRepo, state, query, needsLogin, qc, refreshAfterAction, freshness, refreshNow, selection, view, search, statusFilter, criticalOnly, hideMerged, showReplaced, setShowReplaced, theme, toasts, toast, dismissToast, launcher, registerLauncher, actions, registerActions],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
