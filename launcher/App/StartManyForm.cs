@@ -20,6 +20,12 @@ internal sealed class StartManyForm : Form
     private readonly CheckBox _autoSend;
     private readonly CheckBox? _allow;
     private readonly LauncherSettings _settings;
+    private readonly PromptEditor _editor;
+    private readonly Label _hint;
+    private readonly Label _preview;
+    private string _savedTemplate = "";
+    private bool _valid;
+    private const string StandardTemplate = "Repo: {repo}\nFollow BLUEPRINT.md.\nCall next_cell with repo and cell_id={cell} (reserved for me).\nDo only that cell. Begin your next message with the CLAIMED line.";
     private readonly FlowLayoutPanel _cards = new() { BackColor = Theme.Window, AutoScroll = true, WrapContents = true, FlowDirection = FlowDirection.LeftToRight };
     private readonly ToolTip _tip = new();
     private readonly Label _counter;
@@ -47,7 +53,7 @@ internal sealed class StartManyForm : Form
         CancelButton = _cancel;
 
         Controls.Add(Labels.Create("Start " + _cells.Count + " cells", Theme.Ui(22, FontStyle.Bold), Theme.Text, Pad, 32, ContentWidth, 32));
-        Controls.Add(Labels.Create(req.Repo + " \u00B7 reserved for you for 10 minutes", Theme.Ui(13), Theme.Muted, Pad, 68, ContentWidth, 20));
+        Controls.Add(Labels.Create(req.Repo + " \u00B7 reserved for you for 3 minutes", Theme.Ui(13), Theme.Muted, Pad, 68, ContentWidth, 20));
 
         var chips = new FlowLayoutPanel { BackColor = Theme.Window, AutoScroll = true, WrapContents = true, Bounds = new Rectangle(Pad, 98, ContentWidth, 56) };
         foreach (var id in _cells)
@@ -62,8 +68,19 @@ internal sealed class StartManyForm : Form
         _skipped = Labels.Create("", Theme.Ui(12.5f), Theme.Muted, Pad, 412, ContentWidth, 40);
         Controls.Add(_counter);
         Controls.Add(_skipped);
+        Controls.Add(new StepCaption { Number = 2, Text = "PROMPT FOR EVERY CELL (YOU REVIEW IT)", Location = new Point(Pad, 462) });
+        _savedTemplate = _settings.PromptTemplateCell ?? "";
+        _editor = new PromptEditor(true) { Location = new Point(Pad, 496) };
+        _editor.Value = DefaultText();
+        _editor.SetUseAsDefault(_savedTemplate.Length > 0);
+        Controls.Add(_editor);
+        var ey = 496 + _editor.Height + 4;
+        _hint = Labels.Create("Applies to every cell. {cell} is replaced by each cell id.", Theme.Ui(12.5f), Theme.Muted, Pad, ey, ContentWidth, 20);
+        _preview = Labels.Create("", Theme.Ui(12f), Theme.Muted, Pad, ey + 24, ContentWidth, 76);
+        Controls.Add(_hint);
+        Controls.Add(_preview);
         // The checkboxes sit above the footer so its text can point at them.
-        var y = 462;
+        var y = ey + 24 + 76 + 8;
         _autoSend = AutoSendOption.CreateCheckBox(_settings.AutoSend, new Rectangle(Pad, y, ContentWidth, 26));
         Controls.Add(_autoSend);
         y += 30;
@@ -81,6 +98,13 @@ internal sealed class StartManyForm : Form
             AutoSendOption.SaveQuietly(_settingsPath, _autoSend.Checked);
         };
         if (_allow is not null) _allow.CheckedChanged += (_, _) => _footer.Text = FooterText();
+        _editor.TextEdited += (_, _) => OnPromptEdited();
+        _editor.ResetRequested += (_, _) =>
+        {
+            _editor.Value = DefaultText();
+            OnPromptEdited();
+        };
+        _editor.UseAsDefaultChanged += (_, _) => OnUseAsDefaultChanged();
 
         var btnY = y + 2 + 56 + 10;
         ClientSize = new Size(780, btnY + 44 + 16);
@@ -90,13 +114,112 @@ internal sealed class StartManyForm : Form
         Controls.Add(_confirm);
 
         LoadProfiles();
-        UpdateState();
+        RefreshValidity();
         _confirm.Click += (_, _) => Confirm();
     }
 
-    private string FooterText()
+    private string FooterTextBase()
         => "Works offline. Reads only profile names and colors from your browsers. Sends nothing anywhere. "
            + AutoSendOption.FooterText(_autoSend.Checked, _settings, _req.Repo, _allow?.Checked == true);
+
+    private string FooterText()
+    {
+        var on = _autoSend.Checked;
+        if (on && !AutoSendOption.IsNative(_settings) && IsEdited())
+            return "Works offline. Reads only profile names and colors from your browsers. Sends nothing anywhere. Edited prompts are not auto-sent by the helper script; press Send yourself.";
+        return FooterTextBase();
+    }
+
+    private static bool SameText(string a, string b)
+        => string.Equals(PromptEditor.Lf(a).TrimEnd(), PromptEditor.Lf(b).TrimEnd(), StringComparison.Ordinal);
+
+    /// <summary>True when the template differs from the standard prompt.</summary>
+    private bool IsEdited() => !SameText(_editor.Value, StandardTemplate);
+
+    /// <summary>The prompt for one cell: the template with {repo} and {cell} filled in.</summary>
+    private string ExpandFor(string cell)
+        => PromptBuilder.ExpandTemplate(PromptKind.Cell, _editor.Value, _req.Repo, cell, null);
+
+    /// <summary>The saved default template if it is valid, else the standard template.</summary>
+    private string DefaultText()
+        => _savedTemplate.Length > 0 && LauncherSettings.ValidTemplate(PromptKind.Cell, _savedTemplate, out _) ? _savedTemplate : StandardTemplate;
+
+    private void SaveTemplateQuietly(string template)
+    {
+        try
+        {
+            var settings = LauncherSettings.Load(_settingsPath);
+            settings.PromptTemplateCell = template;
+            settings.Save(_settingsPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+        }
+    }
+
+    private void OnPromptEdited()
+    {
+        _editor.ShowDefaultReason(null);
+        _editor.SetUseAsDefault(_savedTemplate.Length > 0 && SameText(_editor.Value, _savedTemplate));
+        _footer.Text = FooterText();
+        RefreshValidity();
+    }
+
+    /// <summary>Ticking saves the template as the default; unticking clears the saved default.</summary>
+    private void OnUseAsDefaultChanged()
+    {
+        if (!_editor.UseAsDefault)
+        {
+            _savedTemplate = "";
+            SaveTemplateQuietly("");
+            _editor.ShowDefaultReason(null);
+            return;
+        }
+        var template = _editor.Value;
+        if (!LauncherSettings.ValidTemplate(PromptKind.Cell, template, out var reason))
+        {
+            _editor.SetUseAsDefault(false);
+            _editor.ShowDefaultReason(reason ?? "This text cannot be saved as a default.");
+            return;
+        }
+        _savedTemplate = template;
+        SaveTemplateQuietly(template);
+        _editor.ShowDefaultReason(null);
+    }
+
+    /// <summary>Checks the template and the expanded prompt of every cell; the warning names the first failing cell. Updates the preview and the Open button.</summary>
+    private void RefreshValidity()
+    {
+        string? warning = null;
+        var preview = "";
+        if (!LauncherSettings.ValidTemplate(PromptKind.Cell, _editor.Value, out var reason))
+            warning = reason ?? "This prompt cannot be sent.";
+        else
+        {
+            foreach (var cell in _cells)
+            {
+                try
+                {
+                    var text = ExpandFor(cell);
+                    if (!PromptPolicy.IsSendable(PromptKind.Cell, _req.Repo, cell, text, out var why))
+                    {
+                        warning = cell + ": " + (why ?? "This prompt cannot be sent.");
+                        break;
+                    }
+                    if (preview.Length == 0) preview = text;
+                }
+                catch (ArgumentException e)
+                {
+                    warning = cell + ": " + e.Message;
+                    break;
+                }
+            }
+        }
+        _valid = warning is null;
+        _editor.SetWarning(warning);
+        _preview.Text = _valid && _cells.Count > 0 ? "Preview for " + _cells[0] + ":\n" + preview : "";
+        UpdateState();
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -118,7 +241,7 @@ internal sealed class StartManyForm : Form
         => cells.Skip(Math.Max(0, k)).ToList();
 
     internal static string UnstartedText(IReadOnlyList<string> rest)
-        => rest.Count == 0 ? "" : string.Join(", ", rest) + (rest.Count == 1 ? " stays" : " stay") + " reserved for 10 minutes";
+        => rest.Count == 0 ? "" : string.Join(", ", rest) + (rest.Count == 1 ? " stays" : " stay") + " reserved for 3 minutes";
 
     private List<ProfileTile> Chosen()
         => _cards.Controls.OfType<ProfileTile>().Where(t => t.Selected).OrderBy(t => t.Top).ThenBy(t => t.Left).ToList();
@@ -129,7 +252,7 @@ internal sealed class StartManyForm : Form
         _counter.Text = k + " of " + _cells.Count + " selected";
         _skipped.Text = k >= 1 && k < _cells.Count ? UnstartedText(Unstarted(_cells, k)) : "";
         _confirm.Text = "Open " + k + (k == 1 ? " chat" : " chats");
-        _confirm.Enabled = k >= 1 && k <= _cells.Count;
+        _confirm.Enabled = k >= 1 && k <= _cells.Count && _valid;
     }
 
     private void LoadProfiles()
@@ -188,7 +311,7 @@ internal sealed class StartManyForm : Form
     private async void Confirm()
     {
         var profiles = Chosen().Select(t => t.Tag).OfType<Profile>().ToList();
-        if (profiles.Count == 0) return;
+        if (profiles.Count == 0 || !_valid) return;
         var pairs = Pair(_cells, profiles);
         _confirm.Enabled = false;
         _cancel.Enabled = false;
@@ -198,7 +321,11 @@ internal sealed class StartManyForm : Form
             return;
         }
         // Userscript or no auto-send: launch as before, 1500 ms apart; the marker is only for the userscript engine.
-        var marker = _autoSend.Checked && !AutoSendOption.IsNative(_settings);
+        var userscript = _autoSend.Checked && !AutoSendOption.IsNative(_settings);
+        var edited = IsEdited();
+        // An edited template is opened pre-filled and never marked for the helper script.
+        var marker = userscript && !edited;
+        var noteEdited = userscript && edited;
         var errors = new List<string>();
         for (var i = 0; i < pairs.Count; i++)
         {
@@ -212,7 +339,10 @@ internal sealed class StartManyForm : Form
                     errors.Add(cell + ": the browser was not found.");
                     continue;
                 }
-                var url = AutoSendOption.Apply(PromptBuilder.BuildUrl(_req.Repo, cell), marker, out var markError);
+                string? markError = null;
+                string url;
+                if (edited) url = PromptBuilder.BuildUrlFromText(ExpandFor(cell));
+                else url = AutoSendOption.Apply(PromptBuilder.BuildUrl(_req.Repo, cell), marker, out markError);
                 if (markError is not null) errors.Add(cell + ": opened without auto-send (" + markError + ")");
                 var cmd = LaunchCommand.Build(exe, p.Browser, p.Folder, url);
                 _records.Upsert(_req.Repo, cell, p.Browser, p.Folder, p.Name);
@@ -224,6 +354,8 @@ internal sealed class StartManyForm : Form
             }
         }
         Program.SaveLastChoice(profiles[0].Browser, profiles[0].Folder);
+        if (noteEdited)
+            MessageBox.Show("Edited prompts are not auto-sent by the helper script. Press Send yourself in each chat.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         if (errors.Count > 0)
             MessageBox.Show("Some chats could not be started:\r\n\r\n" + string.Join("\r\n", errors), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         Close();
@@ -245,7 +377,7 @@ internal sealed class StartManyForm : Form
                     continue;
                 }
                 _records.Upsert(_req.Repo, cell, p.Browser, p.Folder, p.Name);
-                jobs.Add(new SendJob(_req.Repo, cell, p.Browser, p.Folder, exe));
+                jobs.Add(new SendJob(_req.Repo, cell, p.Browser, p.Folder, exe, Kind: PromptKind.Cell, PromptText: ExpandFor(cell)));
             }
             catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
             {
