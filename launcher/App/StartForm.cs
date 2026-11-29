@@ -58,6 +58,9 @@ internal sealed class StartForm : Form
 
         Controls.Add(new StepCaption { Number = 1, Text = "OPEN IN WHICH BROWSER PROFILE?", Location = new Point(Pad, 142) });
         _cards.Bounds = new Rectangle(Pad, 176, ContentWidth, 172);
+        var editList = ManageProfilesForm.CreateLink("Edit list...", new Rectangle(Pad + ContentWidth - 120, 140, 120, 22), ContentAlignment.MiddleRight);
+        editList.Click += (_, _) => EditList();
+        Controls.Add(editList);
         Controls.Add(_cards);
 
         Controls.Add(new StepCaption { Number = 2, Text = "PROMPT THAT WILL BE PRE-FILLED (YOU REVIEW IT)", Location = new Point(Pad, 364) });
@@ -248,14 +251,30 @@ internal sealed class StartForm : Form
         Theme.DarkTitleBar(Handle);
     }
 
+    /// <summary>Opens the list editor and reloads the tiles, keeping the selection where possible.</summary>
+    private void EditList()
+    {
+        using (var form = new ManageProfilesForm()) form.ShowDialog(this);
+        LoadProfiles();
+        RefreshValidity();
+    }
+
     private void LoadProfiles()
     {
+        _hasProfiles = false;
+        var keep = _cards.Controls.OfType<ProfileTile>().Where(t => t.Selected).Select(t => t.Tag).OfType<Profile>().ToList();
+        foreach (var stale in _cards.Controls.Cast<Control>().ToList())
+        {
+            _cards.Controls.Remove(stale);
+            stale.Dispose();
+        }
         var last = Program.LoadLastChoice();
-        var list = BrowserProfiles.List(Program.LocalAppData, Program.AppData).Where(p => Program.FindBrowser(p.Browser) is not null).ToList();
+        if (keep.Count > 0) last = (keep[0].Browser, keep[0].Folder);
+        var list = Program.LoadProfileChoices().ToList();
         if (list.Count == 0)
         {
             _confirm.Enabled = false;
-            _cards.Controls.Add(Labels.Create("No browser profile found on this PC.", Theme.Ui(13.5f), Theme.Muted, 0, 12, ContentWidth, 24));
+            _cards.Controls.Add(Labels.Create("No profile in your list. Click Edit list...", Theme.Ui(13.5f), Theme.Muted, 0, 12, ContentWidth, 24));
             return;
         }
 
