@@ -45,9 +45,13 @@ internal sealed class MonoTextBox : RoundedPanel
             Font = Theme.Mono(13),
             Multiline = multiline,
             ScrollBars = multiline ? ScrollBars.Vertical : ScrollBars.None,
+            AcceptsReturn = multiline,
             Dock = multiline ? DockStyle.Fill : DockStyle.None,
         };
         Controls.Add(Inner);
+        // Editable box: thin accent border while it has focus. The read-only box keeps its neutral border.
+        Inner.Enter += (_, _) => { if (!Inner.ReadOnly) { Border = Theme.Accent; Invalidate(); } };
+        Inner.Leave += (_, _) => { Border = Theme.Line; Invalidate(); };
         if (!multiline) Resize += (_, _) => CenterInner();
     }
 
@@ -486,6 +490,8 @@ internal static class AutoSendOption
     private const string OffText = "You press Send in the chat.";
     private const string UserscriptOnText = "The helper script sends it after 3 seconds unless you cancel. Needs the Blueprint auto-send helper in this browser profile.";
     private const string NativeOnText = "The launcher presses Send after 3 seconds unless you cancel. A small window shows progress. Nothing is installed in the browser.";
+    private const string StewardOnText = "The launcher presses Send after 3 seconds unless you cancel. The prompt holds your one-time code, valid 10 minutes.";
+    private const string StewardUserscriptText = "The Steward chat is opened pre-filled; press Send yourself.";
     private const string NativeNotAllowedText = "Auto-send stays off for this repo until you tick the box above.";
 
     /// <summary>Footer for the legacy userscript engine.</summary>
@@ -497,6 +503,14 @@ internal static class AutoSendOption
         if (!on) return OffText;
         if (!IsNative(settings)) return UserscriptOnText;
         return ticked || settings.IsRepoAllowed(repo) ? NativeOnText : NativeNotAllowedText;
+    }
+
+    /// <summary>Footer for the Steward window that carries a one-time code. The userscript engine never marks the Steward.</summary>
+    public static string StewardFooterText(bool on, BlueprintLauncher.Core.LauncherSettings settings, string repo, bool ticked)
+    {
+        if (!on) return OffText;
+        if (!IsNative(settings)) return StewardUserscriptText;
+        return ticked || settings.IsRepoAllowed(repo) ? StewardOnText : NativeNotAllowedText;
     }
 
     /// <summary>The built-in engine is the default; only 'userscript' selects the legacy Tampermonkey path.</summary>
@@ -601,5 +615,159 @@ internal static class AutoSendOption
             }
         }
         return settings;
+    }
+}
+
+/// <summary>Editable prompt: dark text box, character counter, hint line, warning line, 'Reset to default' link and an optional 'Use this text as my default' checkbox.</summary>
+internal sealed class PromptEditor : Panel
+{
+    public const int MaxChars = 1500;
+    public const int TextHeight = 150;
+    public const string DefaultCaption = "Use this text as my default";
+    private const string HintText = "Never paste the admin key here.";
+    private static readonly Color WarningColor = Color.FromArgb(240, 168, 72);
+
+    private readonly Label _counter;
+    private readonly Label _hint;
+    private readonly Label _warning;
+    private readonly LinkLabel _reset;
+    private readonly CheckBox? _default;
+    private bool _quiet;
+
+    public MonoTextBox Box { get; }
+
+    /// <summary>The text was changed, by typing or by code.</summary>
+    public event EventHandler? TextEdited;
+
+    public event EventHandler? ResetRequested;
+
+    /// <summary>The person ticked or unticked the default box (not raised by SetUseAsDefault).</summary>
+    public event EventHandler? UseAsDefaultChanged;
+
+    public PromptEditor(bool showDefaultOption)
+    {
+        BackColor = Theme.Window;
+        Box = new MonoTextBox(true) { ReadOnly = false };
+        _counter = Labels.Create("", Theme.Mono(12), Theme.Muted, 0, 0, 120, 20);
+        _hint = Labels.Create(HintText, Theme.Ui(12), Theme.Muted, 0, 0, 300, 20);
+        _warning = Labels.Create("", Theme.Ui(12.5f), WarningColor, 0, 0, 100, 20);
+        _warning.Visible = false;
+        _reset = new LinkLabel
+        {
+            Text = "Reset to default",
+            AutoSize = false,
+            UseMnemonic = false,
+            BackColor = Color.Transparent,
+            LinkColor = Theme.Accent,
+            ActiveLinkColor = Theme.Text,
+            VisitedLinkColor = Theme.Accent,
+            LinkBehavior = LinkBehavior.HoverUnderline,
+            TextAlign = ContentAlignment.TopRight,
+            Font = Theme.Ui(12.5f),
+            Cursor = Cursors.Hand,
+        };
+        _reset.LinkClicked += (_, _) => ResetRequested?.Invoke(this, EventArgs.Empty);
+        Controls.Add(Box);
+        Controls.Add(_counter);
+        Controls.Add(_hint);
+        Controls.Add(_warning);
+        Controls.Add(_reset);
+        if (showDefaultOption)
+        {
+            _default = new CheckBox
+            {
+                Text = DefaultCaption,
+                AutoSize = false,
+                UseMnemonic = false,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.Window,
+                ForeColor = Theme.Text,
+                Font = Theme.Ui(13),
+                Cursor = Cursors.Hand,
+            };
+            _default.CheckedChanged += (_, _) =>
+            {
+                if (!_quiet) UseAsDefaultChanged?.Invoke(this, EventArgs.Empty);
+            };
+            Controls.Add(_default);
+        }
+        Box.Inner.TextChanged += (_, _) =>
+        {
+            UpdateCounter();
+            TextEdited?.Invoke(this, EventArgs.Empty);
+        };
+        Size = new Size(716, TextHeight + 4 + 24 + 24 + (showDefaultOption ? 26 : 0));
+        UpdateCounter();
+    }
+
+    /// <summary>Line feeds only, so the text compares and sends the same on every PC.</summary>
+    public static string Lf(string s) => s.Replace("\r\n", "\n");
+
+    public string Value
+    {
+        get => Lf(Box.Text);
+        set => Box.Text = Lf(value).Replace("\n", "\r\n");
+    }
+
+    public bool HasDefaultOption => _default is not null;
+
+    public bool UseAsDefault => _default?.Checked == true;
+
+    /// <summary>Sets the default box without raising UseAsDefaultChanged.</summary>
+    public void SetUseAsDefault(bool value)
+    {
+        if (_default is null) return;
+        _quiet = true;
+        try
+        {
+            _default.Checked = value;
+        }
+        finally
+        {
+            _quiet = false;
+        }
+    }
+
+    /// <summary>Shows the reason a default could not be saved in place of the checkbox caption; null restores the caption.</summary>
+    public void ShowDefaultReason(string? reason)
+    {
+        if (_default is null) return;
+        var has = !string.IsNullOrEmpty(reason);
+        _default.Text = has ? reason : DefaultCaption;
+        _default.ForeColor = has ? WarningColor : Theme.Text;
+    }
+
+    /// <summary>Shows the PromptPolicy reason in the warning colour; null or empty hides the line.</summary>
+    public void SetWarning(string? reason)
+    {
+        _warning.Text = reason ?? "";
+        _warning.Visible = !string.IsNullOrEmpty(reason);
+    }
+
+    private void UpdateCounter()
+    {
+        var length = Value.Length;
+        _counter.Text = length + " / " + MaxChars;
+        _counter.ForeColor = length > MaxChars ? WarningColor : Theme.Muted;
+    }
+
+    protected override void OnResize(EventArgs eventargs)
+    {
+        base.OnResize(eventargs);
+        if (_reset is not null) DoLayout();
+    }
+
+    private void DoLayout()
+    {
+        var w = Width;
+        Box.Bounds = new Rectangle(0, 0, w, TextHeight);
+        var y = TextHeight + 4;
+        _counter.Bounds = new Rectangle(0, y, 120, 20);
+        _hint.Bounds = new Rectangle(130, y, Math.Max(10, w - 130 - 180), 20);
+        _reset.Bounds = new Rectangle(Math.Max(0, w - 170), y, 170, 20);
+        y += 24;
+        _warning.Bounds = new Rectangle(0, y, w, 20);
+        y += 24;
+        if (_default is not null) _default.Bounds = new Rectangle(0, y, w, 26);
     }
 }
