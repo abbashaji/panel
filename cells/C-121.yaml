@@ -1,0 +1,51 @@
+id: C-121
+title: One-click cancel of your reservations (unreserve call, inspector button, header chip)
+type: normal
+priority: 18
+lease_minutes: 30
+supersedes: [C-118]
+goal: |
+  Second half of the work of C-100, C-101 and C-118 (the first half is C-119). Runs after C-111 because both edit api.ts, mock.ts and Header.tsx. Keep C-111's freshness chip and its 'Refreshing' behaviour exactly as they are.
+  - web/src/core/api.ts: export unreserve(repo, cellId): Promise<{ok:boolean; result:string; cell?: ActionCell}> calling POST /unreserve {repo, cell_id}; mock mode uses mockUnreserve.
+  - web/src/core/mock.ts: mockUnreserve(cellId) removes the mock reservation and returns {ok:true, result:'UNRESERVED <id>'}; mockReserve detail says 3 minutes.
+  - web/src/inspector/CellDetails.tsx: for a ready cell that only has a reservation, show 'Reserved by <name> · m:ss left' (one second tick, from reservedAt + 180 s; 'expiring' at 0). The 'Cancel reservation' button no longer opens the admin-key dialog: it calls unreserve(repo, id), then refreshAfterAction(id, {status:'ready', clearOwner:true}) and toasts 'Reservation cancelled'. An error toasts the message. 'Release cell' for a real running or expired cell still goes through the admin dialog exactly as today.
+  - web/src/shell/Header.tsx: when at least one ready cell has reservedBy equal to my display name, show a chip 'Reserved by you: C-008, C-012 (m:ss) · Cancel'. Cancel calls unreserve for each of those cells, then refresh(). The chip disappears by itself when the polled state no longer has the reservations. No chip when I have none.
+  - Tests: web/src/inspector/unreserve.test.tsx (no admin dialog opens for a reservation; unreserve called once; Release cell on a running cell still opens the dialog), web/src/shell/header.test.tsx (chip shows and hides; Cancel calls unreserve per cell; the freshness chip tests of C-111 still pass), web/src/core/api.test.ts (unreserve shapes).
+inputs:
+  - from: C-099
+    kind: implementation
+    contract: |
+      POST /panel/api/unreserve {repo, cell_id} with the panel cookie only -> {ok:true, result:'UNRESERVED <cell>', cell?} or {ok:true, result:'NOT_RESERVED <cell>'}. Reservation TTL is 180 s. Every PanelCell in GET /panel/api/state has reservedBy (string or null) and reservedAt (ISO string or null).
+  - from: C-119
+    kind: implementation
+    contract: |
+      PanelCell.reservedAt?: string | null exists in web/src/core/types.ts.
+after: [C-004, C-006, C-007, C-010, C-012, C-013, C-015, C-019, C-023, C-029, C-030, C-031, C-032, C-035, C-036, C-039, C-040, C-041, C-042, C-043, C-044, C-045, C-047, C-053, C-054, C-072, C-074, C-077, C-079, C-080, C-083, C-086, C-111, C-119]
+provides:
+  - "web/src/core/api.ts: unreserve(repo, cellId)"
+  - "Inspector and header cancel a reservation with one click and no admin key"
+read:
+  - web/src/core/api.ts
+  - web/src/inspector/CellDetails.tsx
+  - web/src/shell/Header.tsx
+allowed_paths:
+  - web/src/core/api.ts
+  - web/src/core/mock.ts
+  - web/src/core/api.test.ts
+  - web/src/inspector/CellDetails.tsx
+  - web/src/shell/Header.tsx
+  - web/src/inspector/unreserve.test.tsx
+  - web/src/shell/header.test.tsx
+outputs:
+  - web/src/core/api.ts
+  - web/src/core/mock.ts
+  - web/src/core/api.test.ts
+  - web/src/inspector/CellDetails.tsx
+  - web/src/shell/Header.tsx
+  - web/src/inspector/unreserve.test.tsx
+  - web/src/shell/header.test.tsx
+acceptance:
+  - cmd: "npm --prefix web test"
+  - cmd: "npm --prefix web run build"
+notes: |
+  Name matching uses the exact stored display name (readStore of bp_who), the same value the reservation was made with.
