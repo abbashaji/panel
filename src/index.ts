@@ -8,6 +8,7 @@ import { handlePanelRequest } from "./panel/router.ts";
 import type { PanelEnv } from "./panel/types.ts";
 
 export type { Env };
+export { PanelHub } from "./panel/hub.ts";
 
 const mcpApiHandler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

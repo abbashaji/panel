@@ -157,6 +157,10 @@ export interface PanelEnv extends Env {
   ADMIN_TOKEN?: string;
   /** Workers Static Assets binding for web/dist */
   ASSETS?: Fetcher;
+  /** Durable Object namespace of the change hub (src/panel/hub.ts); missing = the panel polls without it */
+  PANEL_HUB?: DurableObjectNamespace;
+  /** secret: HMAC secret for the GitHub webhook */
+  GITHUB_WEBHOOK_SECRET?: string;
 }
 
 /** POST /panel/api/steward-code: mints a one-time Steward start code (admin key required). */
