@@ -44,7 +44,7 @@ function resolveOpts(o?: Partial<StewardOptions>): StewardOptions {
   return {
     mainBranch: o?.mainBranch ?? "main",
     now: o?.now ?? (() => Date.now()),
-    uuid: o?.uuid ?? (() => globalThis.crypto.randomUUID()),
+    uuid: o?.uuid ?? (() => crypto.randomUUID()),
   };
 }
 

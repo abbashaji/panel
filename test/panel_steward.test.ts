@@ -90,9 +90,9 @@ test("status active, expired and released", async () => {
 
 test("the steward lease is read outside the cache", async () => {
   const { api, st } = makeApi(snapshot(), leaseTip(20));
-  assert.equal((await stewardOf(api)).status, "active");
+  assert.equal((await stewardOf(api))!.status, "active");
   st.lease = leaseTip(5, "\nrelease: handoff");
-  assert.equal((await stewardOf(api)).status, "released");
+  assert.equal((await stewardOf(api))!.status, "released");
 });
 
 test("problems counts needs_human and needs_split cells", async () => {
@@ -104,8 +104,8 @@ test("problems counts needs_human and needs_split cells", async () => {
   const by = Object.fromEntries(s.cells.map((c) => [c.id, c.status]));
   assert.equal(by["C-001"], "needs_human");
   assert.equal(by["C-003"], "needs_split");
-  assert.equal(s.steward.problems, s.counts.needs_human + s.counts.needs_split);
-  assert.equal(s.steward.problems, 2);
+  assert.equal(s.steward!.problems, s.counts.needs_human + s.counts.needs_split);
+  assert.equal(s.steward!.problems, 2);
 });
 
 async function post(path: string, body: unknown, deps: any, cookie = true) {
@@ -136,17 +136,17 @@ test("steward-release hands the lease off whoever holds it, and the state shows 
   assert.equal(out.steward.status, "released");
   assert.equal(out.steward.holder, "Ann");
   assert.match(st.lease!.message, /release: handoff/);
-  assert.equal((await stewardOf(api)).status, "released");
+  assert.equal((await stewardOf(api))!.status, "released");
   assert.ok(!text.includes("adm-secret-key") && !text.includes("gh-secret-token"));
   assert.ok(!JSON.stringify(await buildPanelState(env, "o/r", { api, opts })).includes("adm-secret-key"));
 });
 
 test("steward-release with no steward answers ok:false and none; the router serves the route", async () => {
   const { api } = makeApi(snapshot(), null);
-  const out = await (await post("/panel/api/steward-release", { repo: "o/r", admin_key: "adm-secret-key" }, { api, opts }))!.json();
-  assert.equal(out.ok, false);
-  assert.match(out.result, /^NO_STEWARD/);
-  assert.equal(out.steward.status, "none");
+  const out: any = await (await post("/panel/api/steward-release", { repo: "o/r", admin_key: "adm-secret-key" }, { api, opts }))!.json();
+  assert.equal((out as any).ok, false);
+  assert.match((out as any).result, /^NO_STEWARD/);
+  assert.equal((out as any).steward.status, "none");
   const lease = makeApi(snapshot(), leaseTip(20));
   const req = new Request("https://x.test/panel/api/steward-release", {
     method: "POST",
@@ -155,5 +155,5 @@ test("steward-release with no steward answers ok:false and none; the router serv
   });
   const res = (await handlePanelRequest(req, env, {} as any, { api: lease.api, opts }))!;
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).steward.status, "released");
+  assert.equal(((await res.json()) as any).steward.status, "released");
 });
