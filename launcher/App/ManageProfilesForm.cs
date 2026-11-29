@@ -146,3 +146,49 @@ internal sealed class ManageProfilesForm : Form
         panel.Disposed += (_, _) => font.Dispose();
         return panel;
     }
+
+    private void SetAll(string? browser, bool value)
+    {
+        foreach (var (key, box) in _boxes)
+            if (browser is null || key.Item1 == browser) box.Checked = value;
+        _status.Text = "";
+    }
+
+    private void SaveList()
+    {
+        var ticked = _boxes.Where(kv => kv.Value.Checked).Select(kv => kv.Key).ToList();
+        if (ticked.Count == 0)
+        {
+            _status.Text = "Pick at least one profile.";
+            return;
+        }
+        if (!ProfileSelection.Save(_path, _detected, ticked))
+        {
+            MessageBox.Show("The list could not be saved. Check that this folder can be written:\r\n" + Path.GetDirectoryName(_path), Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        DialogResult = DialogResult.OK;
+        Close();
+    }
+
+    /// <summary>A small link in the launcher style; shared with the start windows.</summary>
+    internal static LinkLabel CreateLink(string text, Rectangle bounds, ContentAlignment align) => new()
+    {
+        Text = text,
+        AutoSize = false,
+        Bounds = bounds,
+        TextAlign = align,
+        Font = Theme.Ui(13),
+        BackColor = Theme.Window,
+        LinkColor = Theme.Accent,
+        ActiveLinkColor = Theme.Text,
+        VisitedLinkColor = Theme.Accent,
+        LinkBehavior = LinkBehavior.HoverUnderline,
+    };
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Theme.DarkTitleBar(Handle);
+    }
+}

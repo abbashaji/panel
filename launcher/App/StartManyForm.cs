@@ -62,6 +62,9 @@ internal sealed class StartManyForm : Form
 
         Controls.Add(new StepCaption { Number = 1, Text = "CHOOSE BROWSER PROFILES (ONE CELL EACH, IN ORDER)", Location = new Point(Pad, 168) });
         _cards.Bounds = new Rectangle(Pad, 202, ContentWidth, 172);
+        var editList = ManageProfilesForm.CreateLink("Edit list...", new Rectangle(Pad + ContentWidth - 120, 166, 120, 22), ContentAlignment.MiddleRight);
+        editList.Click += (_, _) => EditList();
+        Controls.Add(editList);
         Controls.Add(_cards);
 
         _counter = Labels.Create("", Theme.Ui(13.5f, FontStyle.Bold), Theme.Text, Pad, 386, ContentWidth, 22);
@@ -255,13 +258,28 @@ internal sealed class StartManyForm : Form
         _confirm.Enabled = k >= 1 && k <= _cells.Count && _valid;
     }
 
+    /// <summary>Opens the list editor and reloads the tiles, keeping the selection where possible.</summary>
+    private void EditList()
+    {
+        using (var form = new ManageProfilesForm()) form.ShowDialog(this);
+        LoadProfiles();
+        RefreshValidity();
+    }
+
     private void LoadProfiles()
     {
+        var keep = _cards.Controls.OfType<ProfileTile>().Where(t => t.Selected).Select(t => t.Tag).OfType<Profile>().ToList();
+        var keptAny = false;
+        foreach (var stale in _cards.Controls.Cast<Control>().ToList())
+        {
+            _cards.Controls.Remove(stale);
+            stale.Dispose();
+        }
         var last = Program.LoadLastChoice();
-        var list = BrowserProfiles.List(Program.LocalAppData, Program.AppData).Where(p => Program.FindBrowser(p.Browser) is not null).ToList();
+        var list = Program.LoadProfileChoices().ToList();
         if (list.Count == 0)
         {
-            _cards.Controls.Add(Labels.Create("No browser profile found on this PC.", Theme.Ui(13.5f), Theme.Muted, 0, 12, ContentWidth, 24));
+            _cards.Controls.Add(Labels.Create("No profile in your list. Click Edit list...", Theme.Ui(13.5f), Theme.Muted, 0, 12, ContentWidth, 24));
             return;
         }
 
@@ -283,9 +301,14 @@ internal sealed class StartManyForm : Form
             _tip.SetToolTip(tile, Program.DisplayBrowser(p.Browser));
             _cards.Controls.Add(tile);
             first ??= tile;
+            if (keep.Any(k => k.Browser == p.Browser && k.Folder == p.Folder))
+            {
+                tile.Selected = true;
+                keptAny = true;
+            }
             if (last is { } l && l.Browser == p.Browser && l.Folder == p.Folder) pick = tile;
         }
-        (pick ?? first)!.Selected = true;
+        if (!keptAny) (pick ?? first)!.Selected = true;
     }
 
     private static Color? ParseColor(object? value)
