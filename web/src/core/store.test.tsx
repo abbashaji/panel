@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { setMockMode } from "./api";
 import { PanelProvider, usePanel } from "./store";
+import { SIDEBAR_ORDER, countsOf } from "./status";
+import { buildMockState } from "./mock";
+import type { PanelState } from "./types";
 
 // Overrides for the version watcher tests; when null the real (mock mode) api answers.
 const h = vi.hoisted(() => ({
@@ -48,8 +51,8 @@ describe("PanelProvider", () => {
     act(() => result.current.clearSelection());
     expect(result.current.selection).toEqual([]);
 
-    act(() => result.current.toggleStatusFilter("expired"));
-    expect(result.current.statusFilter).toEqual(["expired"]);
+    act(() => result.current.toggleStatusFilter("waiting"));
+    expect(result.current.statusFilter).toEqual(["waiting"]);
     act(() => result.current.clearFilters());
     expect(result.current.statusFilter).toEqual([]);
 
@@ -329,5 +332,47 @@ describe("PanelProvider version watcher and freshness", () => {
       await result.current.refreshNow();
     });
     expect(stateCalls).toBe(s0 + 1);
+  });
+});
+
+describe("status filter pruning", () => {
+  beforeEach(() => {
+    setMockMode(true);
+    window.localStorage.clear();
+    window.localStorage.setItem("bp_repo", "demo/panel");
+  });
+  afterEach(() => {
+    h.getState = null;
+    setMockMode(false);
+  });
+
+  it("drops a filter whose count reached 0, keeps filters that are still above 0", async () => {
+    const full = buildMockState() as PanelState;
+    const counts = countsOf(full.cells);
+    expect(counts.waiting).toBeGreaterThan(0);
+    const other = SIDEBAR_ORDER.find((s) => s !== "waiting" && counts[s] > 0);
+    if (!other) throw new Error("mock state needs a second status");
+    h.getState = async () => full;
+    const { result } = renderHook(() => usePanel(), { wrapper });
+    await waitFor(() => expect(result.current.state).not.toBeNull());
+    act(() => result.current.toggleStatusFilter("waiting"));
+    act(() => result.current.toggleStatusFilter(other));
+    expect(result.current.statusFilter).toEqual(["waiting", other]);
+
+    // a refetch where no cell is waiting any more
+    const reduced: PanelState = { ...full, cells: full.cells.filter((c) => c.status !== "waiting") };
+    h.getState = async () => reduced;
+    await act(async () => {
+      await result.current.refresh();
+    });
+    await waitFor(() => expect(result.current.statusFilter).toEqual([other]));
+  });
+
+  it("keeps filters while the state is still loading", () => {
+    h.getState = () => new Promise(() => {});
+    const { result } = renderHook(() => usePanel(), { wrapper });
+    expect(result.current.state).toBeNull();
+    act(() => result.current.toggleStatusFilter("waiting"));
+    expect(result.current.statusFilter).toEqual(["waiting"]);
   });
 });

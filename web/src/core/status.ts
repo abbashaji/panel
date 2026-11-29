@@ -1,4 +1,4 @@
-import type { PanelStatus } from "./types";
+import type { PanelCounts, PanelStatus } from "./types";
 
 export interface StatusMeta {
   /** shown in chips, sidebar and inspector (the mockup says Merged and Lease expired) */
@@ -71,4 +71,14 @@ export function displayMeta(c: DisplayCell): StatusMeta & { resume: boolean } {
   if (isResumable(c)) return { ...STATUS_META.ready, label: RESUME_LABEL, icon: RESUME_ICON, resume: true };
   if (isStalled(c)) return { ...STATUS_META.needs_human, resume: false };
   return { ...STATUS_META[c.status], resume: false };
+}
+
+/** Live counts per status: every cell that is not superseded (replaced cells are not live). Hidden-replaced and optimistically patched states use this too. */
+export function countsOf(cells: readonly { status: PanelStatus; supersededBy?: string[] }[]): PanelCounts {
+  const out: PanelCounts = { done: 0, running: 0, ready: 0, waiting: 0, expired: 0, needs_human: 0, needs_split: 0 };
+  for (const c of cells) {
+    if (c.supersededBy && c.supersededBy.length > 0) continue;
+    out[c.status] += 1;
+  }
+  return out;
 }
