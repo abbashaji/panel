@@ -38,6 +38,7 @@ export interface PanelCell {
   maxAttempts: number;
   lastCommit: { subject: string; next: string | null; at: string } | null;
   reservedBy: string | null;
+  reservedAt?: string | null;
   pr: { number: number; state: "open" | "merged" | "closed" } | null;
   allowedPaths: string[];
   provides: string[];
