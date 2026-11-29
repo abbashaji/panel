@@ -91,7 +91,7 @@ function makeRefresh(panel: object): () => void {
   };
 }
 
-type Dlg = { phase: "name"; id?: string; many?: string[]; steward?: boolean } | { phase: "confirm"; id: string; url: string; who: string } | null;
+type Dlg = { phase: "name"; id?: string; many?: string[]; steward?: boolean } | { phase: "confirm"; id: string; who: string } | null;
 
 /** Registers the launcher hooks with usePanel().registerLauncher and renders the start dialog. */
 export default function LaunchProvider({ children }: { children?: ReactNode }) {
@@ -203,12 +203,12 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
           return;
         }
         rememberOwn(r, id);
-        setDlg({ phase: "confirm", id, url, who });
+        fire(url);
       } finally {
         busy.current = false;
       }
     },
-    [sendSync],
+    [fire],
   );
 
   const start = useCallback(
@@ -224,9 +224,9 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
         setDlg({ phase: "name", id });
         return;
       }
-      void doStart(id, who);
+      setDlg({ phase: "confirm", id, who }); // no network call: Open launcher reserves
     },
-    [doStart],
+    [],
   );
 
   /** reserve the cells one after another, drop the ones that fail, then fire one startmany link */
@@ -417,14 +417,14 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
     setDlg(null);
     if (steward) void doSteward(v);
     else if (many) void doStartMany(many, v);
-    else if (id) void doStart(id, v);
+    else if (id) setDlg({ phase: "confirm", id, who: v });
   };
 
   const confirm = () => {
     if (dlg?.phase !== "confirm") return;
-    const { url } = dlg;
+    const { id, who } = dlg;
     setDlg(null);
-    fire(url);
+    void doStart(id, who);
   };
 
   const box =
@@ -474,14 +474,13 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
             <Dialog.Content className={box}>
               <Dialog.Title className="text-base font-semibold">Start {dlg.id}</Dialog.Title>
               <Dialog.Description className="mt-2 text-sm">
-                {dlg.id} is reserved for {dlg.who}. Next, your browser opens claude.ai with a pre-filled prompt. You must press
-                Send yourself; nothing is sent for you. The launcher shows its own confirm window first, where you choose the
-                browser profile.
+                {dlg.id} will be reserved for {dlg.who} for 3 minutes so idle chats do not take it. Your browser opens claude.ai
+                with a pre-filled prompt; the launcher window lets you pick the profile and edit the prompt.
               </Dialog.Description>
               <div className="mt-4 flex justify-end gap-2">
                 <Dialog.Close className={btn}>Cancel</Dialog.Close>
                 <button type="button" onClick={confirm} className={primary}>
-                  Open claude.ai
+                  Open launcher
                 </button>
               </div>
             </Dialog.Content>

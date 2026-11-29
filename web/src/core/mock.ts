@@ -132,7 +132,12 @@ export function mockReserve(cellId: string, who: string): ReserveResult {
   }
   if (cell.reservedBy && cell.reservedBy !== who) return { status: "taken", detail: `reserved by ${cell.reservedBy}` };
   reserved.set(cellId, who);
-  return { status: "reserved", detail: `${cellId} reserved for ${who} (600 s)` };
+  return { status: "reserved", detail: `${cellId} reserved for ${who} for 3 minutes` };
+}
+
+export function mockUnreserve(cellId: string): { ok: boolean; result: string } {
+  reserved.delete(cellId);
+  return { ok: true, result: `UNRESERVED ${cellId}` };
 }
 
 export function mockRelease(cellId: string): string {

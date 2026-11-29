@@ -1,4 +1,4 @@
-import { buildMockState, mockClearFeedback, mockRelease, mockReserve } from "./mock";
+import { buildMockState, mockClearFeedback, mockRelease, mockReserve, mockUnreserve } from "./mock";
 import type { PanelState, PanelStatus, ReserveResult, StewardReleaseBody, StewardReleaseResult } from "./types";
 
 // Typed client for the Worker. Same origin, cookie auth (bp_panel), no CORS. See docs/panel-contracts.md section 3.
@@ -113,6 +113,15 @@ export async function reserve(repo: string, cellId: string, who: string): Promis
   const { cell: _ignored, ...rest } = raw;
   void _ignored;
   return { ...(rest as ReserveResult), ...(cell ? { cell } : {}) };
+}
+
+/** Cancels a reservation with the panel cookie only (no admin key). NOT_RESERVED is an ok answer too. */
+export async function unreserve(repo: string, cellId: string): Promise<{ ok: boolean; result: string; cell?: ActionCell }> {
+  if (mock) return mockUnreserve(cellId);
+  const res = await post("/unreserve", { repo, cell_id: cellId });
+  const raw = (await res.json()) as { ok?: unknown; result?: unknown; cell?: unknown };
+  const cell = parseCell(raw.cell);
+  return { ok: raw.ok === true, result: typeof raw.result === "string" ? raw.result.slice(0, 200) : "", ...(cell ? { cell } : {}) };
 }
 
 /** Admin action: `adminKey` is typed by the user per action; never store it. */

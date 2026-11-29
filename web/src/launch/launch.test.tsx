@@ -199,14 +199,33 @@ describe("LaunchProvider", () => {
     expect(silent).toHaveBeenCalledWith(SYNC_ALL);
   });
 
-  it("reserved: shows the dialog first, navigates only after the click", async () => {
+  it("start shows the confirm dialog with the 3 minutes text and makes no reserve call", async () => {
+    window.localStorage.setItem("bp_who", "Ann");
+    registered.start!("C-010");
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("C-010 will be reserved for Ann for 3 minutes");
+    expect(reserve).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("Cancel in the confirm dialog makes no reserve call and opens nothing", async () => {
+    window.localStorage.setItem("bp_who", "Ann");
+    registered.start!("C-010");
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reserve).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("Open launcher reserves once, then fires one link", async () => {
     window.localStorage.setItem("bp_who", "Ann");
     vi.mocked(reserve).mockResolvedValue({ status: "reserved", detail: "ok" });
     registered.start!("C-010");
-    await screen.findByRole("dialog");
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(reserve).toHaveBeenCalledTimes(1);
     expect(reserve).toHaveBeenCalledWith(REPO, "C-010", "Ann");
-    expect(go).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Open claude.ai" }));
     expect(go).toHaveBeenCalledWith("blueprint://start?repo=abbashaji%2Fpanel&cell=C-010&who=Ann");
     expect(registered.owner!("C-010")).toBe("Ann");
   });
@@ -215,6 +234,7 @@ describe("LaunchProvider", () => {
     window.localStorage.setItem("bp_who", "Ann");
     vi.mocked(reserve).mockResolvedValue({ status: "taken", detail: "Held by Bob" });
     registered.start!("C-010");
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Held by Bob", "error"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(go).not.toHaveBeenCalled();
@@ -224,6 +244,7 @@ describe("LaunchProvider", () => {
     window.localStorage.setItem("bp_who", "Ann");
     vi.mocked(reserve).mockResolvedValue({ status: "not_ready", detail: "Not ready" });
     registered.start!("C-010");
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Not ready", "info"));
     expect(go).not.toHaveBeenCalled();
   });
@@ -237,6 +258,7 @@ describe("LaunchProvider", () => {
     expect(reserve).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: "Ann" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
     await waitFor(() => expect(reserve).toHaveBeenCalledWith(REPO, "C-010", "Ann"));
     expect(window.localStorage.getItem("bp_who")).toBe("Ann");
   });
@@ -380,19 +402,23 @@ describe("LaunchProvider refreshes after every start path", () => {
     expect(refreshAfterAction).not.toHaveBeenCalled();
   });
 
-  it("reserved: refreshes once, before the dialog is confirmed", async () => {
+  it("start: no refresh until Open launcher, then one refresh", async () => {
     mount();
     vi.mocked(reserve).mockResolvedValue({ status: "reserved", detail: "ok" });
     registered.start!("C-010");
     await screen.findByRole("dialog");
-    expect(refreshAfterAction).toHaveBeenCalledTimes(1);
+    expect(refreshAfterAction).not.toHaveBeenCalled();
     expect(go).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Open launcher" }));
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(refreshAfterAction).toHaveBeenCalledTimes(1);
   });
 
   it("taken: refreshes because the panel was wrong", async () => {
     mount();
     vi.mocked(reserve).mockResolvedValue({ status: "taken", detail: "Held by Bob" });
     registered.start!("C-010");
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Held by Bob", "error"));
     expect(refreshAfterAction).toHaveBeenCalledTimes(1);
   });
@@ -401,6 +427,7 @@ describe("LaunchProvider refreshes after every start path", () => {
     mount();
     vi.mocked(reserve).mockResolvedValue({ status: "not_ready", detail: "Not ready" });
     registered.start!("C-010");
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Not ready", "info"));
     expect(refreshAfterAction).toHaveBeenCalledTimes(1);
   });
@@ -437,6 +464,7 @@ describe("LaunchProvider refreshes after every start path", () => {
     mount({ ...panel, refreshAfterAction: undefined, refresh });
     vi.mocked(reserve).mockResolvedValue({ status: "taken", detail: "Held by Bob" });
     registered.start!("C-010");
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
@@ -447,7 +475,8 @@ describe("LaunchProvider refreshes after every start path", () => {
     mount();
     vi.mocked(reserve).mockResolvedValue({ status: "reserved", detail: "ok" });
     registered.start!("C-010");
-    await screen.findByRole("dialog");
+    fireEvent.click(await screen.findByRole("button", { name: "Open launcher" }));
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
   });
 });
 
@@ -799,7 +828,10 @@ describe("LaunchProvider sync and start links", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(silent).not.toHaveBeenCalled();
     expect(go).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Open claude.ai" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Open launcher" }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
     expect(go).toHaveBeenCalledTimes(1);
     expect(silent).not.toHaveBeenCalled();
   });

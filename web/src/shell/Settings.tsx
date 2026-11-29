@@ -9,7 +9,7 @@ const WHO_RE = /^[\w .-]{1,40}$/;
 
 const STEPS: [string, string][] = [
   ["Click Start in the panel", "On a card, in the inspector, or double-click. The panel sends only repo and cell id."],
-  ["Panel reserves the cell", "The Worker holds it for you for 10 minutes. It learns the cell id and your name, nothing from your browser."],
+  ["Panel reserves the cell", "After you confirm, the Worker holds it for you for 3 minutes. It learns the cell id and your name, nothing from your browser. You can cancel a reservation in the panel without the admin key."],
   ["Launcher window opens", "A small local Windows window lists your profiles, shows the prompt, and asks you to confirm."],
   ["Chrome opens your profile", "The chosen profile opens claude.ai/new with the prompt filled. You press Send."],
   ["Chat claims the cell", "next_cell with cell_id returns CLAIMED. The launcher already saved cell, profile and time on your PC."],
