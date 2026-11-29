@@ -273,6 +273,100 @@ On the Windows PC from step 12, for each browser you test (Chrome and Edge at le
 - [ ] `autosend-sends.json` has one time per real send.
 - [ ] Unticking Auto-send (or `autoSend` false in `settings.json`) gives a chat that is only pre-filled.
 
+## 12b. Reservation checklist
+
+On the panel and the Windows launcher, with a ready cell of the test repo.
+
+| Check | What to do | Expected |
+| --- | --- | --- |
+| Cancel in the dialog | Click Start, then Cancel in the launcher window. | Nothing stays reserved: the card is ready again and the header chip does not say Reserved by you. |
+| Cancel reservation without the admin key | Reserve a cell, then use Cancel reservation in the panel. | It works with only the panel login. No admin key is asked. The answer is `UNRESERVED <cell>`. |
+| Expiry | Reserve a cell and do nothing for 3 minutes. | After 3 minutes the reservation is gone and the card is ready for anyone. The launcher text says '3 minutes'. |
+| Reserve after confirm | Click Start, confirm in the launcher, wait before sending. | The cell stays reserved for you (180 s) until the chat claims it. |
+
+**Expected**
+
+- [ ] Every row above gives the result in its Expected column.
+- [ ] No git commit was written by any reservation or cancel.
+
+## 12c. Steward auto-send checklist
+
+On the Windows PC from step 12, with auto-send ticked.
+
+| Check | What to do | Expected |
+| --- | --- | --- |
+| Allowed repo | Tick Auto-send and the allow box for the repo, start the Steward. | A small status window, a 3 second countdown, the Steward prompt is sent. |
+| Countdown | Watch the countdown. | It counts 3, 2, 1 and shows a Cancel button. |
+| Cancel | Press Cancel during the countdown. | Nothing is sent. **Not sent, press Send yourself**, the prompt stays pre-filled. |
+| One press | Let it run to the end. | The prompt is sent exactly once. No second send. |
+| Repo not allowed | Start the Steward for a repo that is not allowed on this PC. | Nothing is sent. The prompt is pre-filled and you press Send yourself. |
+
+**Expected**
+
+- [ ] Every row above gives the result in its Expected column.
+- [ ] `autosend-sends.json` has one time per real send.
+
+## 12d. Edited prompt checklist
+
+| Check | What to do | Expected |
+| --- | --- | --- |
+| Edit | In the launcher window change a word in the prompt box and open the chat. | The chat is pre-filled with your edited text. The link carried no prompt text. |
+| Auto-send of the edit | Do the same with Auto-send and the allow box ticked. | After the countdown your edited prompt is sent once. |
+| Reset | Press Reset. | The prompt box shows the default template again. |
+| Saved default | Close and reopen the launcher window. | The default template is shown, not your last edit, unless you saved a new default. |
+
+**Expected**
+
+- [ ] Every row above gives the result in its Expected column.
+
+## 12e. Profile list checklist
+
+| Check | What to do | Expected |
+| --- | --- | --- |
+| Untick | Click Edit list, untick a profile, save. | The profile is no longer listed in the launcher window. |
+| New tag | Install or create a profile after the list was saved. | It is shown with the tag **New** until you save the list once. |
+| Not found | Remove a profile folder (or use a profile that was deleted). | It is shown as **Not found** and cannot be started. |
+| Last choice | Start a cell with one profile, then open the launcher window again. | That browser and profile is preselected. |
+| Start menu shortcut | Open 'Blueprint launcher - browsers and profiles' from the Start menu. | The list editor opens (`--profiles`) and nothing is started. |
+| New browsers | If installed: Vivaldi, Chrome Beta, Canary, Edge Beta, Edge Dev, Chromium. | Each is listed with its profiles and opens the chat in the chosen profile. |
+
+**Expected**
+
+- [ ] Every row above gives the result in its Expected column.
+
+## 12f. Freshness and sidebar checklist
+
+On the panel, run once with the hub on and once with the hub off (no webhook).
+
+| Check | What to do | Expected |
+| --- | --- | --- |
+| Covered window | Keep the panel open and visible and change a cell (for example release it). | The chip says **Live** and the change shows. |
+| Hidden tab | Switch to another tab for a minute, then return. | The panel refreshes at once on return and the chip says **Live**. |
+| Change with the hub | With the hub and the webhook on, push a commit to the test repo. | The change shows in about 3 seconds. |
+| Change with the hub off | Turn the hub off, push a commit. | The change shows within the 5 s safety poll plus a short delay. |
+| Slow and Not updating | Block the network for the panel for a while. | The chip goes to **Slow**, then **Not updating**, the last state stays visible marked stale, and it returns to Live when the network is back. |
+| Sidebar row at 0 | Merge or finish the only cell of one status (for example the last Ready cell). | That status row disappears from the sidebar, filtered or not. |
+
+**Expected**
+
+- [ ] Every row above gives the result in its Expected column.
+- [ ] The webhook delivery shows a green tick on GitHub (Settings, Webhooks, Recent Deliveries).
+
+## 12g. Token reuse checklist
+
+In real chats on the test repo.
+
+| Check | What to do | Expected |
+| --- | --- | --- |
+| Outline | Have a chat call `read_files` on a file with more than 400 lines. | The reply is an outline (headings and line ranges), not the whole file. |
+| READ BEFORE line | Have the same chat read a file it already read. | The reply carries a **READ BEFORE** line. |
+| know: after a release | Have a chat add a `know:` note, release the cell, start the next chat on it. | The next chat sees the `know:` note in its briefing and does not re-read what it covers. |
+| Hotspot in the Steward briefing | Start the Steward after a few cells ran. | The briefing lists the token hotspots (files read most often). |
+
+**Expected**
+
+- [ ] Every row above gives the result in its Expected column.
+
 ## 13. Clean up
 
 - [ ] After each run, read the panel text of every cell that is not merged and write it in the results sheet.
@@ -303,6 +397,12 @@ Copy this, fill it in, and keep it with the release notes.
 | 11 Steward | | |
 | 12 Launcher | | |
 | 12a Auto-send checklist | | |
+| 12b Reservation | | |
+| 12c Steward auto-send | | |
+| 12d Edited prompt | | |
+| 12e Profile list | | |
+| 12f Freshness and sidebar | | |
+| 12g Token reuse | | |
 | 13 Clean up | | |
 
 ## Run 2 results

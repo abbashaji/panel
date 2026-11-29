@@ -33,7 +33,7 @@ export default function AutoSendHelp() {
             <li>If anything is unexpected the launcher does not send and you press Send yourself.</li>
           </ol>
           <p className="mt-2" style={muted}>
-            Steward chats never auto-send.
+            Steward chats follow the same opt-in and the same per-repo allowance.
           </p>
           <div className="mt-3" style={{ borderTop: "1px solid var(--border, #1E2740)", paddingTop: 8 }}>
             <button

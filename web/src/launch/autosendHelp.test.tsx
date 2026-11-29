@@ -24,7 +24,7 @@ describe("AutoSendHelp", () => {
     expect(screen.getByText(/Allow auto-send for this repo on this PC/i)).toBeTruthy();
     expect(screen.getByText(/3 second countdown with Cancel/i)).toBeTruthy();
     expect(screen.getByText(/does not send and you press Send yourself/i)).toBeTruthy();
-    expect(screen.getByText(/Steward chats never auto-send/i)).toBeTruthy();
+    expect(screen.getByText(/Steward chats follow the same opt-in and the same per-repo allowance/i)).toBeTruthy();
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
   });
 
