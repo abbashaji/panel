@@ -156,7 +156,7 @@ internal sealed class StartForm : Form
         if (_savedTemplate.Length == 0) return _standardText;
         try
         {
-            return PromptBuilder.ExpandTemplate(_savedTemplate, _req.Repo, _req.Cell);
+            return PromptBuilder.ExpandTemplate(PromptKind.Cell, _savedTemplate, _req.Repo, _req.Cell, null);
         }
         catch (ArgumentException)
         {
