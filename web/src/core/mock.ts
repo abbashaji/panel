@@ -147,3 +147,14 @@ export function mockClearFeedback(cellId: string): string {
 export function resetMock(): void {
   reserved.clear();
 }
+
+/** Change counter of the mock hub: every mock action bumps it, getVersion reads it in mock mode. */
+let mockVersionCounter = 1;
+
+export function bumpMockVersion(): void {
+  mockVersionCounter += 1;
+}
+
+export function mockVersion(): { v: number; at: string } {
+  return { v: mockVersionCounter, at: new Date().toISOString() };
+}
