@@ -26,3 +26,14 @@ HISTORY_PAGES = "3"           # 3 x 100 merged-commit subjects per snapshot
 directory = "./web/dist"
 binding = "ASSETS"
 run_worker_first = true
+
+# Panel change hub (src/panel/hub.ts): one SQLite-backed Durable Object per repo holding a change counter.
+# Secret-free deploy: nothing to create or paste; `wrangler deploy` applies the migration below.
+# Without this binding the panel still works, it just polls instead of updating within about a second.
+[[durable_objects.bindings]]
+name = "PANEL_HUB"
+class_name = "PanelHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PanelHub"]

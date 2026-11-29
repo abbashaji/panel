@@ -66,3 +66,18 @@ or remove the registry key `HKCU\Software\Classes\blueprint` by hand:
 ```powershell
 Remove-Item -Path 'HKCU:\Software\Classes\blueprint' -Recurse -Force
 ```
+
+## Panel change hub
+
+The panel gets "something changed" within about a second from one Durable Object per repo (`PanelHub`, `src/panel/hub.ts`) that holds a counter. The Worker bumps it on every write; open panels read it about every 2 s and refetch state only when it moved.
+
+Deploy order:
+
+1. Merge the change; `npx wrangler deploy` applies the `[[migrations]]` entry (tag `v1`, SQLite-backed class `PanelHub`) and the `PANEL_HUB` binding in one step. No secret and no manual resource creation are needed.
+2. Optional: `GITHUB_WEBHOOK_SECRET` (`wrangler secret put GITHUB_WEBHOOK_SECRET`) is only used by the webhook cell.
+
+If the binding is missing (older deploy, or removed from `wrangler.toml`): `bumpRepo` does nothing, `readVersion` returns null, and the panel falls back to plain polling. Nothing breaks; updates just take a poll interval longer.
+
+Cost: Durable Object requests are billed per request. One counter read every 2 s per open panel is a small volume, but be aware of it.
+
+Not verified live: the migration, the binding name and the object round trip have not run on Cloudflare yet.
