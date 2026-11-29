@@ -17,8 +17,11 @@ public enum AutoSendReason
     Refused,
 }
 
-/// <summary>One auto-send attempt: the repo and cell of the launch and the exact prompt that was pre-filled.</summary>
-public sealed record AutoSendRequest(string Repo, string Cell, string ExpectedPrompt);
+/// <summary>
+/// One auto-send attempt: the repo and cell of the launch (Cell is empty for the Steward), the exact prompt that was
+/// pre-filled and its kind.
+/// </summary>
+public sealed record AutoSendRequest(string Repo, string Cell, string ExpectedPrompt, PromptKind Kind = PromptKind.Cell);
 
 /// <summary>Phase is one of waiting, countdown, sending, confirming.</summary>
 public sealed record AutoSendProgress(string Phase, int SecondsLeft);
