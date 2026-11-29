@@ -10,6 +10,7 @@ import { createGitHubApi } from "../github.ts";
 import { isFeedback, isRelease, parseTrailers } from "../trailers.ts";
 import { engineOptions, toolHandlers } from "../tools.ts";
 import { json, readBounded, requirePanelAuth, timingSafeEqual } from "./auth.ts";
+import { bumpRepo } from "./hub.ts";
 import { STEWARD_BRANCH, parseLease, readTip, releaseSteward, stewardStatus } from "../steward.ts";
 import { buildPanelState, clearPanelCache, toPanelSteward } from "./state.ts";
 import { STEWARD_CODE_TTL, mintStewardCode, type StewardCodeKv } from "../steward_code.ts";
@@ -182,6 +183,7 @@ export async function handlePanelAction(
       if (used >= CODE_RATE_MAX) return json(429, { error: "rate_limited" }, { "retry-after": "60" });
       await kv.put(rateKey, String(used + 1), { expirationTtl: 120 });
       const code = await mintStewardCode(kv, r.repo);
+      await bumpRepo(env, r.repo);
       return json(200, { ok: true, code, expires_in: STEWARD_CODE_TTL } satisfies StewardCodeResult);
     } catch {
       return json(503, { error: "kv_unavailable" });
@@ -192,6 +194,7 @@ export async function handlePanelAction(
       const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
       const out = await releaseStewardAsOwner(env, r.repo, deps, api);
       const steward = await stewardAfter(env, r.repo, deps, api);
+      if (out.ok) await bumpRepo(env, r.repo);
       return json(200, { ok: out.ok, result: String(out.text).replace(/\s+/g, " ").slice(0, 200), steward });
     } catch {
       return json(502, { error: "upstream_error" });
@@ -212,6 +215,7 @@ export async function handlePanelAction(
       }
       clearPanelCache();
       const info = await cellInfoOf(env, r.repo, cell, deps);
+      await bumpRepo(env, r.repo);
       return json(200, { ok: true, result: `UNRESERVED ${cell}`, ...(info ? { cell: info } : {}) });
     }
     if (isReserve) {
@@ -237,6 +241,7 @@ export async function handlePanelAction(
       }
       clearPanelCache();
       const info = await cellInfoOf(env, r.repo, cell, deps);
+      await bumpRepo(env, r.repo);
       return json(200, { status: "reserved", detail: `${cell} reserved for ${who} for ${RESERVE_TTL_SECONDS / 60} minutes`, ...(info ? { cell: info } : {}) });
     }
     const text = await (deps.takeover ?? defaultTakeover)(env, r.repo, cell, body.admin_key, path === "/panel/api/release" ? "release" : "clear");
@@ -264,6 +269,7 @@ export async function handlePanelAction(
     if (!ok && !held) return json(200, { ok, result });
     clearPanelCache();
     const info = await cellInfoOf(env, r.repo, cell, deps);
+    await bumpRepo(env, r.repo);
     if (!ok) return json(200, { ok: true, result: `UNRESERVED ${cell}`, cell: info ?? undefined });
     return json(200, { ok, result, ...(info ? { cell: info } : {}) });
   } catch {
