@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { isMock } from "../core/api";
 import { Icon } from "../core/Icon";
 import { readStore } from "../core/storage";
@@ -11,26 +11,31 @@ import StewardChip from "./StewardChip";
 /** localStorage key of the display name (written by the launch slot and the settings dialog). */
 export const WHO_KEY = "bp_who";
 
-function useNow(intervalMs = 1000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(t);
-  }, [intervalMs]);
-  return now;
-}
+/** The pulse of the freshness dot stops for people who asked for reduced motion. */
+const REDUCED_MOTION_CSS = "@media (prefers-reduced-motion: reduce){.fresh-dot{animation:none !important}}";
 
 const chip = { background: "var(--surface-2)", border: "1px solid var(--raised-border)", borderRadius: 8 } as const;
 
 export default function Header({ onSearch }: { onSearch: () => void }) {
-  const { state, lastUpdated, launcher } = usePanel();
+  const { state, lastUpdated, launcher, freshness, refreshNow } = usePanel();
   const [runOpen, setRunOpen] = useState(false);
-  const now = useNow();
+  const [refreshing, setRefreshing] = useState(false);
   const readyCount = (state?.cells ?? []).filter((c) => c.status === "ready").length;
   const p = progress(state?.cells ?? []);
   const who = (readStore(WHO_KEY) ?? "").trim();
   const name = who || "You";
-  const secs = lastUpdated ? Math.max(0, Math.round((now - lastUpdated) / 1000)) : null;
+  const secs = lastUpdated ? freshness.ageSec : null;
+  const dot =
+    freshness.status === "live" ? "var(--st-done)" : freshness.status === "slow" ? "var(--st-expired)" : "var(--danger)";
+  const label =
+    freshness.status === "live" ? "Live" : freshness.status === "slow" ? "Slow" : "Not updating";
+  const onRefresh = () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    Promise.resolve(refreshNow())
+      .catch(() => {})
+      .finally(() => setRefreshing(false));
+  };
 
   return (
     <header
@@ -106,13 +111,29 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
         </span>
       </button>
 
-      <span className="flex items-center gap-[7px]" style={{ font: "500 12px var(--font-sans)", color: "var(--muted)" }}>
+      <style>{REDUCED_MOTION_CSS}</style>
+      <button
+        type="button"
+        onClick={onRefresh}
+        title={freshness.error ?? undefined}
+        aria-live="polite"
+        data-status={freshness.status}
+        className="flex items-center gap-[7px]"
+        style={{ font: "500 12px var(--font-sans)", color: "var(--muted)", cursor: "pointer" }}
+      >
         <span
           aria-hidden="true"
-          style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--st-done)", animation: "pulse 2s infinite" }}
+          className="fresh-dot"
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: "50%",
+            background: dot,
+            animation: freshness.status === "live" ? "pulse 2s infinite" : undefined,
+          }}
         />
-        {secs === null ? "Connecting…" : `Live · ${secs}s`}
-      </span>
+        {refreshing ? "Refreshing…" : secs === null ? "Connecting…" : `${label} · ${secs}s`}
+      </button>
 
       <span
         className="flex items-center gap-2"
