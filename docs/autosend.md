@@ -15,7 +15,7 @@ After you click Open in the start window or the start-many window, the launcher:
 5. Presses Send, then checks that the pre-filled text left the chat box (up to 12 seconds).
 6. Puts the window back to its normal size, still without taking focus.
 
-Start-many runs one cell at a time. It only sends a cell prompt, only in the window it opened itself, and never presses Send twice. The Steward prompt is never sent. At most 12 sends per 10 minutes.
+Start-many runs one cell at a time. Auto-send only sends text you approved in the launcher window (equal to this launch's prompt and passing the prompt policy), only in the window it opened itself, and never presses Send twice. The Steward prompt is sent only for a repo allowed on this PC. The log never holds prompt text or the one-time code. At most 12 sends per 10 minutes.
 
 ## Turn it on
 
@@ -29,7 +29,7 @@ The status window shows a 3 second countdown with a **Cancel** button. If you pr
 
 ## When it does not send
 
-Every failure ends the same way: the launcher shows **Not sent, press Send yourself** and the prompt stays pre-filled, so you press Send by hand. Nothing is retried. This happens when the new window is not found within 8 seconds, the prompt or Send is not ready within 60 seconds, you press Cancel, the prompt text no longer matches the cell prompt (for example you edited it), or the text is still in the chat box 12 seconds after the press.
+Every failure ends the same way: the launcher shows **Not sent, press Send yourself** and the prompt stays pre-filled, so you press Send by hand. Nothing is retried. This happens when the new window is not found within 8 seconds, the prompt or Send is not ready within 60 seconds, you press Cancel, the approved text fails the prompt policy, the text in the chat is not equal to the approved text (for example you edited it in the chat), or the text is still in the chat box 12 seconds after the press.
 
 ## Check a browser
 
@@ -41,7 +41,7 @@ All in `%LOCALAPPDATA%\BlueprintLauncher`:
 
 - `settings.json`: `autoSend` (true or false), `autoSendEngine` (`native` by default, or `userscript`) and `allowedRepos` (the repos you allowed on this PC).
 - `autosend-sends.json`: the times of recent sends, for the rate cap.
-- `autosend.log`: diagnostics, 64 KB cap. It holds time, decision, browser id, window state and timings, never prompt text, URL, repo name or page text.
+- `autosend.log`: diagnostics, 64 KB cap. It holds time, decision, browser id, window state and timings, never prompt text, the one-time code, URL, repo name or page text.
 
 ## Connector tool approvals
 

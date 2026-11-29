@@ -26,13 +26,13 @@ One cell, step by step:
 
 ## 3. Safety rules
 
-1. Only a cell prompt: the page text must equal this launch's prompt and match the fixed cell template exactly (whitespace-insensitive). The Steward and admin-key prompts are never sent.
+1. Only text the person approved in the launcher window is sent: the page text must equal this launch's prompt (whitespace-insensitive) and that prompt must pass the prompt policy. The Steward is sent only for a repo allowed on this PC. The log never holds prompt text or the one-time code.
 2. Only for a repo the teammate allowed on this PC (settings allowedRepos). The allowance comes from an explicit tick in the launcher window, never from a link.
 3. Only in the NEW window this launch created (windows before and after, --new-window), never another window that happens to show claude.ai.
 4. Visible 3 second countdown with Cancel. The page is read again right before the press, and the adapter checks the text again inside the same read as the press.
 5. The only action is UI Automation Invoke on the Send button. No keystrokes, no mouse, no SendInput, no SetForegroundWindow, no clipboard.
 6. Never presses twice. At most 12 sends per 10 minutes, kept in a local file. One attempt per launched cell.
-7. No network. The log (autosend.log) holds time, decision, browser id, window state and timings; never prompt text, URL, repo name or page text.
+7. No network. The log (autosend.log) holds time, decision, browser id, window state and timings; never prompt text, the one-time code, URL, repo name or page text.
 8. Every failure ends as "Not sent, press Send yourself" with the prompt still pre-filled.
 
 ## 4. Measured evidence
