@@ -312,6 +312,13 @@ const IDS6 = ["C-101", "C-102", "C-103", "C-104", "C-105", "C-106"];
 
 function runningGh(ids: string[]) {
   const gh = new FakeGitHub();
+  // The Steward lease lookup may read a branch too; only the per-cell reads (cell/* branches) are the fan-out these tests count.
+  const branchCommits = gh.branchCommits.bind(gh);
+  gh.branchCommits = async (repo: string, branch: string, page: number, perPage: number) => {
+    const out = await branchCommits(repo, branch, page, perPage);
+    if (!branch.startsWith("cell/")) gh.callCounts.branchCommits--;
+    return out;
+  };
   const files: Record<string, string> = { "blueprint.yaml": "project: demo\nmain_branch: main\n" };
   for (const id of ids) files[`cells/${id}.yaml`] = cellYaml(id);
   gh.commit("main", files, "seed");
