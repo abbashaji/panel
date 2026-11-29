@@ -16,6 +16,8 @@ export { nextCell, reserveKey, getReservation, setReservation, clearReservation,
 export { takeoverCell } from "./takeover.ts";
 export { applyChanges, type Op } from "./apply.ts";
 import { bytes } from "./apply.ts";
+import { outlineOf } from "./outline.ts";
+import { footerFor, recordRead, type LedgerKv, type ReadRecord } from "./readledger.ts";
 
 // ---------------------------------------------------------------- init_blueprint (zero-setup per repo)
 const KIT_MARKER = ".github/blueprint-kit.version";
@@ -55,6 +57,11 @@ export async function initBlueprint(api: GitHubApi, repo: string, opts: EngineOp
 }
 
 // ---------------------------------------------------------------- read_files
+/** A file of at least this many lines, read without start/end and without full:true, is answered with its outline. */
+export const OUTLINE_MIN_LINES = 400;
+const OUTLINE_HINT = "[big file: ask read_files again with start/end for the part you need, or full:true]";
+const UTF8 = new TextEncoder();
+
 export interface ReadSpec {
   path: string;
   start?: number;
@@ -65,7 +72,8 @@ export async function readFiles(
   api: GitHubApi,
   repo: string,
   opts: EngineOptions,
-  args: { cell_id?: string; files: ReadSpec[]; max_lines?: number },
+  args: { cell_id?: string; files: ReadSpec[]; max_lines?: number; full?: boolean },
+  kv?: LedgerKv,
 ): Promise<string> {
   if (args.cell_id !== undefined && !ID_RE.test(args.cell_id)) return `BAD_CELL_ID ${args.cell_id}`;
   if (!args.files?.length) return "NOTHING_TO_READ";
@@ -104,6 +112,7 @@ export async function readFiles(
     out.push(names === null ? `NOT_FOUND dir ${d || "/"}` : `--- ${d || "/"} (${names.length} entries)\n${names.slice(0, 100).join("\n")}${names.length > 100 ? "\n..." : ""}`);
   }
   let left = budget;
+  const sent: ReadRecord[] = []; // what this answer actually sends, for the read ledger (never contents)
   for (const s of specs) {
     const text = content[s.path];
     if (text === null || text === undefined) {
@@ -113,6 +122,15 @@ export async function readFiles(
     const lines = text.split("\n");
     if (lines.length && lines[lines.length - 1] === "") lines.pop();
     const total = lines.length;
+    if (s.start == null && s.end == null && total >= OUTLINE_MIN_LINES && args.full !== true) {
+      const entries = outlineOf(s.path, lines);
+      if (entries) {
+        const outline = `--- ${s.path} (${total} lines) OUTLINE ONLY\n${entries.join("\n")}\n${OUTLINE_HINT}`;
+        out.push(outline);
+        sent.push({ path: s.path, bytes: UTF8.encode(outline).length });
+        continue;
+      }
+    }
     const start = Math.max(1, s.start ?? 1);
     const end = Math.min(total, s.end ?? total);
     if (start > total) {
@@ -126,8 +144,13 @@ export async function readFiles(
     let block = `--- ${s.path} (${total} lines${range})\n${slice.join("\n")}`;
     if (take < end - start + 1) block += `\n[TRUNCATED at line ${start + take - 1} of ${total}; ask again with start/end or a larger max_lines]`;
     out.push(block);
+    sent.push(take > 0 ? { path: s.path, bytes: UTF8.encode(block).length, start, end: start + take - 1 } : { path: s.path, bytes: UTF8.encode(block).length });
   }
-  return out.join("\n");
+  const answer = out.join("\n");
+  // Advisory read ledger: recordRead never throws; the footer appears only from 8 KB on.
+  if (!kv || !args.cell_id || !sent.length) return answer;
+  const footer = footerFor(await recordRead(kv, repo, args.cell_id, sent, opts.now()));
+  return footer ? `${answer}\n${footer}` : answer;
 }
 
 // ---------------------------------------------------------------- automatic main sync (submit_cell, preflight)
