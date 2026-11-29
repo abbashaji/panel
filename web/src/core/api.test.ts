@@ -180,3 +180,61 @@ describe("getVersion and retryAfter", () => {
     expect(((await getState("a/b").catch((x: unknown) => x)) as ApiError).retryAfter).toBeUndefined();
   });
 });
+
+// ---- C-121: unreserve ----
+import { unreserve as c121Unreserve } from "./api";
+
+describe("unreserve (C-121)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setMockMode(false);
+  });
+
+  it("posts repo and cell_id with the cookie only and parses ok, result and cell", async () => {
+    setMockMode(false);
+    const f = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ ok: true, result: "UNRESERVED C-008", cell: { id: "C-008", status: "ready" } }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", f);
+    const r = await c121Unreserve("a/b", "C-008");
+    expect(r).toEqual({ ok: true, result: "UNRESERVED C-008", cell: { id: "C-008", status: "ready", resumable: false } });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/panel/api/unreserve");
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("same-origin");
+    expect(JSON.parse(String(init.body))).toEqual({ repo: "a/b", cell_id: "C-008" });
+  });
+
+  it("NOT_RESERVED comes back without a cell", async () => {
+    setMockMode(false);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, result: "NOT_RESERVED C-008" }), { status: 200 })));
+    const r = await c121Unreserve("a/b", "C-008");
+    expect(r).toEqual({ ok: true, result: "NOT_RESERVED C-008" });
+    expect(r.cell).toBeUndefined();
+  });
+
+  it("an error status throws ApiError", async () => {
+    setMockMode(false);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("unauthorized", { status: 401 })));
+    const e = await c121Unreserve("a/b", "C-008").catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect((e as ApiError).status).toBe(401);
+  });
+
+  it("mock mode removes the reservation and the reserve detail says 3 minutes", async () => {
+    setMockMode(true);
+    resetMock();
+    const before = (await getState("o/r")).cells.find((c) => c.id === "C-008")!;
+    expect(before.reservedBy).toBe("Sara");
+    expect(typeof before.reservedAt).toBe("string");
+    expect(await c121Unreserve("o/r", "C-008")).toEqual({ ok: true, result: "UNRESERVED C-008" });
+    const after = (await getState("o/r")).cells.find((c) => c.id === "C-008")!;
+    expect(after.reservedBy).toBeNull();
+    expect(after.reservedAt).toBeNull();
+    const r = await reserve("o/r", "C-008", "Omar");
+    expect(r.status).toBe("reserved");
+    expect((r as { detail?: string }).detail).toContain("3 minutes");
+    resetMock();
+  });
+});
