@@ -18,6 +18,10 @@ internal sealed class StartForm : Form
     private readonly Label _footer;
     private readonly CheckBox? _autoSend;
     private readonly CheckBox? _allow;
+    private readonly PromptEditor _editor;
+    private readonly string _standardText;
+    private string _savedTemplate = "";
+    private bool _hasProfiles;
     private readonly CellRecords _records;
     private readonly FlowLayoutPanel _cards = new() { BackColor = Theme.Window, AutoScroll = true, WrapContents = true, FlowDirection = FlowDirection.LeftToRight };
     private readonly ToolTip _tip = new();
@@ -50,32 +54,27 @@ internal sealed class StartForm : Form
         if (!_steward) Controls.Add(pill);
 
         Controls.Add(Labels.Create(_steward ? "Start the Steward" : "Start " + req.Cell, Theme.Ui(22, FontStyle.Bold), Theme.Text, Pad, 64, ContentWidth, 32));
-        Controls.Add(Labels.Create(_steward ? req.Repo : req.Repo + " \u00B7 reserved for you for 10 minutes", Theme.Ui(13), Theme.Muted, Pad, 100, ContentWidth, 20));
+        Controls.Add(Labels.Create(_steward ? req.Repo : req.Repo + " \u00B7 reserved for you for 3 minutes", Theme.Ui(13), Theme.Muted, Pad, 100, ContentWidth, 20));
 
         Controls.Add(new StepCaption { Number = 1, Text = "OPEN IN WHICH BROWSER PROFILE?", Location = new Point(Pad, 142) });
         _cards.Bounds = new Rectangle(Pad, 176, ContentWidth, 172);
         Controls.Add(_cards);
 
         Controls.Add(new StepCaption { Number = 2, Text = "PROMPT THAT WILL BE PRE-FILLED (YOU REVIEW IT)", Location = new Point(Pad, 364) });
-        var promptBox = new MonoTextBox(true)
-        {
-            Bounds = new Rectangle(Pad, 398, ContentWidth, 100),
-            ReadOnly = true,
-            Text = (_steward ? StewardPromptShown(req) : PromptBuilder.BuildPrompt(req.Repo, req.Cell)).Replace("\r\n", "\n").Replace("\n", "\r\n"),
-        };
-        Controls.Add(promptBox);
+        _standardText = _steward ? StewardPromptShown(req) : PromptBuilder.BuildPrompt(req.Repo, req.Cell);
+        _savedTemplate = _steward ? "" : (_settings.PromptTemplateCell ?? "");
+        _editor = new PromptEditor(!_steward) { Location = new Point(Pad, 398) };
+        _editor.Value = DefaultText();
+        _editor.SetUseAsDefault(_savedTemplate.Length > 0);
+        Controls.Add(_editor);
+        _editor.TextEdited += (_, _) => OnPromptEdited();
+        _editor.ResetRequested += (_, _) => _editor.Value = DefaultText();
+        _editor.UseAsDefaultChanged += (_, _) => OnUseAsDefaultChanged();
 
         var btnY = 566;
-        if (_steward)
         {
-            // The Steward never shows the checkboxes and never auto-sends.
-            _footer = Labels.Create(StewardFooter(req), Theme.Ui(12.5f), Theme.Done, Pad, 512, ContentWidth, 36);
-            Controls.Add(_footer);
-        }
-        else
-        {
-            // Cell mode: the checkboxes sit above the footer so its text can point at them.
-            var y = 510;
+            // The checkboxes sit above the footer so its text can point at them (cell and Steward windows alike).
+            var y = 398 + _editor.Height + 12;
             var box = AutoSendOption.CreateCheckBox(_settings.AutoSend, new Rectangle(Pad, y, ContentWidth, 26));
             _autoSend = box;
             Controls.Add(box);
@@ -86,14 +85,14 @@ internal sealed class StartForm : Form
                 Controls.Add(_allow);
                 y += 30;
             }
-            _footer = Labels.Create(CellFooter(), Theme.Ui(12.5f), Theme.Done, Pad, y + 2, ContentWidth, 56);
+            _footer = Labels.Create(CurrentFooter(), Theme.Ui(12.5f), Theme.Done, Pad, y + 2, ContentWidth, 56);
             Controls.Add(_footer);
             box.CheckedChanged += (_, _) =>
             {
-                _footer.Text = CellFooter();
+                _footer.Text = CurrentFooter();
                 AutoSendOption.SaveQuietly(_settingsPath, box.Checked);
             };
-            if (_allow is not null) _allow.CheckedChanged += (_, _) => _footer.Text = CellFooter();
+            if (_allow is not null) _allow.CheckedChanged += (_, _) => _footer.Text = CurrentFooter();
             btnY = y + 2 + 56 + 10;
             ClientSize = new Size(780, btnY + 44 + 16);
         }
@@ -104,6 +103,7 @@ internal sealed class StartForm : Form
 
         if (_steward) _confirm.Text = "Open Steward chat";
         LoadProfiles();
+        RefreshValidity();
         _confirm.Click += (_, _) => Confirm();
     }
 
@@ -125,7 +125,122 @@ internal sealed class StartForm : Form
 
     private string CellFooter()
         => "Works offline. Reads only profile names and colors from your browsers. Sends nothing anywhere. "
-           + AutoSendOption.FooterText(_autoSend?.Checked ?? _settings.AutoSend, _settings, _req.Repo, _allow?.Checked == true);
+           + CellFooterTail();
+
+    private const string OfflineText = "Works offline. Reads only profile names and colors from your browsers. Sends nothing anywhere. ";
+    private const string EditedUserscriptNote = "Edited prompts are not auto-sent by the helper script; press Send yourself.";
+
+    /// <summary>Footer for the current mode. The Steward without a code keeps today's footer.</summary>
+    private string CurrentFooter()
+    {
+        if (!_steward) return CellFooter();
+        if (_req.Code.Length == 0) return StewardFooter(_req);
+        return OfflineText + AutoSendOption.StewardFooterText(_autoSend?.Checked ?? _settings.AutoSend, _settings, _req.Repo, _allow?.Checked == true);
+    }
+
+    /// <summary>The userscript helper marks only the standard prompt; an edited one is opened pre-filled and not marked.</summary>
+    private string CellFooterTail()
+    {
+        var on = _autoSend?.Checked ?? _settings.AutoSend;
+        if (on && !AutoSendOption.IsNative(_settings) && !SameText(_editor.Value, _standardText))
+            return EditedUserscriptNote;
+        return AutoSendOption.FooterText(on, _settings, _req.Repo, _allow?.Checked == true);
+    }
+
+    private static bool SameText(string a, string b)
+        => string.Equals(PromptEditor.Lf(a).TrimEnd(), PromptEditor.Lf(b).TrimEnd(), StringComparison.Ordinal);
+
+    /// <summary>The saved default (expanded for this repo and cell), else the standard prompt.</summary>
+    private string DefaultText()
+    {
+        if (_savedTemplate.Length == 0) return _standardText;
+        try
+        {
+            return PromptBuilder.ExpandTemplate(_savedTemplate, _req.Repo, _req.Cell);
+        }
+        catch (ArgumentException)
+        {
+            return _standardText;
+        }
+    }
+
+    /// <summary>Puts {repo} and {cell} back in place of this window's repo and cell.</summary>
+    private string ToTemplate(string text)
+    {
+        var t = text;
+        if (_req.Repo.Length > 0) t = t.Replace(_req.Repo, "{repo}");
+        if (_req.Cell.Length > 0) t = t.Replace(_req.Cell, "{cell}");
+        return t;
+    }
+
+    private void SaveTemplateQuietly(string template)
+    {
+        try
+        {
+            var settings = LauncherSettings.Load(_settingsPath);
+            settings.PromptTemplateCell = template;
+            settings.Save(_settingsPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+        }
+    }
+
+    private void OnPromptEdited()
+    {
+        _editor.ShowDefaultReason(null);
+        if (_editor.HasDefaultOption)
+            _editor.SetUseAsDefault(_savedTemplate.Length > 0 && SameText(_editor.Value, DefaultText()));
+        _footer.Text = CurrentFooter();
+        RefreshValidity();
+    }
+
+    /// <summary>Cell mode only. Ticking saves the text as a template; unticking clears the saved default.</summary>
+    private void OnUseAsDefaultChanged()
+    {
+        if (_steward) return;
+        if (!_editor.UseAsDefault)
+        {
+            _savedTemplate = "";
+            SaveTemplateQuietly("");
+            _editor.ShowDefaultReason(null);
+            return;
+        }
+        var template = ToTemplate(_editor.Value);
+        if (!LauncherSettings.ValidTemplate(PromptKind.Cell, template, out var reason))
+        {
+            _editor.SetUseAsDefault(false);
+            _editor.ShowDefaultReason(reason ?? "This text cannot be saved as a default.");
+            return;
+        }
+        _savedTemplate = template;
+        SaveTemplateQuietly(template);
+        _editor.ShowDefaultReason(null);
+    }
+
+    /// <summary>The text to send (the Steward code unmasked) and whether it may be sent.</summary>
+    private bool TryGetPrompt(out string text, out string? reason)
+    {
+        text = _editor.Value;
+        reason = null;
+        if (_steward && _req.Code.Length > 0)
+        {
+            if (!text.Contains(PromptBuilder.MaskCode(_req.Code), StringComparison.Ordinal))
+            {
+                reason = "The prompt must keep the one-time code.";
+                return false;
+            }
+            text = PromptBuilder.UnmaskCode(text, _req.Code);
+        }
+        return PromptPolicy.IsSendable(_steward ? PromptKind.Steward : PromptKind.Cell, _req.Repo, _req.Cell, text, out reason);
+    }
+
+    private void RefreshValidity()
+    {
+        var ok = TryGetPrompt(out _, out var reason);
+        _editor.SetWarning(ok ? null : reason);
+        _confirm.Enabled = _hasProfiles && ok;
+    }
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -144,6 +259,7 @@ internal sealed class StartForm : Form
             return;
         }
 
+        _hasProfiles = true;
         ProfileTile? pick = null;
         ProfileTile? first = null;
         foreach (var p in list)
@@ -204,19 +320,29 @@ internal sealed class StartForm : Form
             MessageBox.Show("The browser was not found.", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
-        if (!_steward && AutoSendOption.UseNative(_settings, _req.Repo, _autoSend?.Checked == true, _allow?.Checked == true))
+        if (!TryGetPrompt(out var text, out _)) return;
+        var auto = _autoSend?.Checked == true;
+        if (AutoSendOption.UseNative(_settings, _req.Repo, auto, _allow?.Checked == true))
         {
-            await RunNativeAsync(p, exe);
+            await RunNativeAsync(p, exe, text);
             return;
         }
         try
         {
-            var url = _steward
-                ? (_req.Code.Length > 0 ? PromptBuilder.BuildStewardUrl(_req.Repo, _req.Code) : PromptBuilder.BuildStewardUrl(_req.Repo))
-                : PromptBuilder.BuildUrl(_req.Repo, _req.Cell);
-            // The marker is only for the legacy userscript engine.
-            var marker = !_steward && _autoSend?.Checked == true && !AutoSendOption.IsNative(_settings);
-            url = AutoSendOption.Apply(url, marker, out var markError);
+            string? markError = null;
+            string url;
+            if (_steward || !SameText(text, _standardText))
+            {
+                // A Steward or edited prompt is opened pre-filled and never marked for the helper script.
+                url = PromptBuilder.BuildUrlFromText(text);
+            }
+            else
+            {
+                url = PromptBuilder.BuildUrl(_req.Repo, _req.Cell);
+                // The marker is only for the legacy userscript engine.
+                var marker = auto && !AutoSendOption.IsNative(_settings);
+                url = AutoSendOption.Apply(url, marker, out markError);
+            }
             var cmd = LaunchCommand.Build(exe, p.Browser, p.Folder, url);
             if (!_steward) _records.Upsert(_req.Repo, _req.Cell, p.Browser, p.Folder, p.Name);
             Program.SaveLastChoice(p.Browser, p.Folder);
@@ -232,11 +358,11 @@ internal sealed class StartForm : Form
     }
 
     /// <summary>Built-in auto-send for one cell: the record first, then the allowance, then one SendJob with this window hidden. The status window reports the outcome.</summary>
-    private async Task RunNativeAsync(Profile p, string exe)
+    private async Task RunNativeAsync(Profile p, string exe, string text)
     {
         try
         {
-            _records.Upsert(_req.Repo, _req.Cell, p.Browser, p.Folder, p.Name);
+            if (!_steward) _records.Upsert(_req.Repo, _req.Cell, p.Browser, p.Folder, p.Name);
             Program.SaveLastChoice(p.Browser, p.Folder);
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
@@ -250,7 +376,10 @@ internal sealed class StartForm : Form
         Hide();
         try
         {
-            var jobs = new[] { new SendJob(_req.Repo, _req.Cell, p.Browser, p.Folder, exe) };
+            var job = _steward
+                ? new SendJob(_req.Repo, _req.Cell, p.Browser, p.Folder, exe, Kind: PromptKind.Steward, PromptText: text)
+                : new SendJob(_req.Repo, _req.Cell, p.Browser, p.Folder, exe, Kind: PromptKind.Cell, PromptText: SameText(text, _standardText) ? null : text);
+            var jobs = new[] { job };
             await SendCoordinator.RunAsync(jobs, settings, Program.DataDirectory, default);
         }
         finally
