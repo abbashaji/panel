@@ -17,6 +17,7 @@ import type { ClaimOptions, ReserveKv } from "./claim.ts";
 import { authorizeSteward, consumeStewardCode, type StewardCodeKv } from "./steward_code.ts";
 import { bumpRepo } from "./panel/hub.ts";
 import type { PanelEnv } from "./panel/types.ts";
+import type { LedgerKv } from "./readledger.ts";
 
 export interface Env {
   OAUTH_KV: KVNamespace;
@@ -75,7 +76,7 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
       return nextCellWait(api, r, plain, a.wait_seconds ?? 0);
     }),
     ready_cells: run((api, r) => engine.nextCell(api, r, opts, "peek")),
-    read_files: run((api, r, a) => engine.readFiles(api, r, opts, a)),
+    read_files: run((api, r, a) => engine.readFiles(api, r, opts, a, env.OAUTH_KV as unknown as LedgerKv | undefined)),
     apply_changes: run((api, r, a) => engine.applyChanges(api, r, opts, a)),
     submit_cell: run((api, r, a) => engine.submitCell(api, r, opts, a)),
     preflight: run((api, r, a) => engine.preflight(api, r, opts, a.cell_id)),
@@ -285,6 +286,7 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi):
       cell_id: z.string().optional(),
       files: z.array(z.object({ path: z.string(), start: z.number().int().optional(), end: z.number().int().optional() })),
       max_lines: z.number().int().optional(),
+      full: z.boolean().optional().describe("send the whole file even if it is large"),
     },
   }, async (a) => text(await h.read_files(a)));
 
