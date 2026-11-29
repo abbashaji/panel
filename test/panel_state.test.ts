@@ -1,6 +1,8 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import type { GitHubApi, Snapshot } from "../src/api.ts";
+import { ApiError, type GitHubApi, type Snapshot } from "../src/api.ts";
+import { FakeGitHub } from "./fakegh.ts";
+import { handlePanelRequest } from "../src/panel/router.ts";
 import { clearPlanCache } from "../src/common.ts";
 import { claimsFromBranches, computeState, loadCells, loadConfig } from "../src/plan.ts";
 import { buildPanelState, clearPanelCache } from "../src/panel/state.ts";
@@ -303,4 +305,132 @@ test("a cell in feedback keeps needs_human and has no stalled field", async () =
   const c = await stalledOf("feedback(C-002): need a decision\n\nnext: wait", 10);
   assert.equal(c.status, "needs_human");
   assert.equal("stalled" in c, false);
+});
+
+// --- C-110: far fewer GitHub calls, stale state, rate limit ---
+const IDS6 = ["C-101", "C-102", "C-103", "C-104", "C-105", "C-106"];
+
+function runningGh(ids: string[]) {
+  const gh = new FakeGitHub();
+  const files: Record<string, string> = { "blueprint.yaml": "project: demo\nmain_branch: main\n" };
+  for (const id of ids) files[`cells/${id}.yaml`] = cellYaml(id);
+  gh.commit("main", files, "seed");
+  const claims: Record<string, string> = {};
+  for (const id of ids) {
+    claims[id] = gh.commit(`cell/${id}`, { [`src/${id}.ts`]: "x" }, `claim(${id}): lock`);
+    gh.commit(`cell/${id}`, { [`src/${id}.ts`]: "y" }, "cell: wip\n\nnext: go");
+  }
+  return { gh, claims, o: { ...opts, now: () => gh.clock } };
+}
+
+test("6 running cells, 20 polls with unchanged tips: no extra branchCommits or findPr calls", async () => {
+  const { gh, claims, o } = runningGh(IDS6);
+  const first = await buildPanelState(env, "o/r", { api: gh, opts: o });
+  assert.equal(first.cells.filter((c) => c.sha.lock !== null).length, 6);
+  assert.equal(first.cells.find((c) => c.id === "C-103")!.sha.lock, claims["C-103"].slice(0, 7));
+  const bc = gh.callCount("branchCommits");
+  const fp = gh.callCount("findPr");
+  assert.equal(bc, 6);
+  assert.equal(fp, 6);
+  for (let i = 0; i < 20; i++) {
+    gh.tick(1000);
+    await buildPanelState(env, "o/r", { api: gh, opts: o });
+  }
+  assert.equal(gh.callCount("branchCommits"), bc);
+  assert.equal(gh.callCount("findPr"), fp);
+  // past the 60 s state cache the lock memo still answers; only the 20 s PR memo has run out
+  gh.tick(70_000);
+  await buildPanelState(env, "o/r", { api: gh, opts: o });
+  assert.equal(gh.callCount("branchCommits"), bc);
+  assert.equal(gh.callCount("findPr"), fp + 6);
+});
+
+test("a moved tip makes exactly one page-1 branchCommits call per moved cell", async () => {
+  const { gh, claims, o } = runningGh(IDS6);
+  await buildPanelState(env, "o/r", { api: gh, opts: o });
+  const bc = gh.callCount("branchCommits");
+  const fp = gh.callCount("findPr");
+  gh.tick(1000);
+  gh.commit("cell/C-101", { "src/C-101.ts": "z" }, "cell: wip\n\nnext: more");
+  gh.commit("cell/C-104", { "src/C-104.ts": "z" }, "cell: wip\n\nnext: more");
+  const s = await buildPanelState(env, "o/r", { api: gh, opts: o });
+  assert.equal(gh.callCount("branchCommits") - bc, 2);
+  assert.equal(gh.callCount("findPr") - fp, 0);
+  assert.equal(s.cells.find((c) => c.id === "C-101")!.sha.lock, claims["C-101"].slice(0, 7));
+  assert.equal(s.cells.find((c) => c.id === "C-104")!.lastCommit?.next, "more");
+});
+
+test("the per-cell GitHub fan-out runs at most 6 cells at a time", async () => {
+  const ids = Array.from({ length: 12 }, (_, i) => `C-${200 + i}`);
+  const { gh, o } = runningGh(ids);
+  let live = 0;
+  let peak = 0;
+  const api = new Proxy(gh, {
+    get(t, p, r) {
+      if (p === "findPr") {
+        return async (...a: unknown[]) => {
+          live++;
+          peak = Math.max(peak, live);
+          await new Promise((res) => setTimeout(res, 5));
+          live--;
+          return (t as any).findPr(...a);
+        };
+      }
+      return Reflect.get(t, p, r);
+    },
+  }) as unknown as GitHubApi;
+  const s = await buildPanelState(env, "o/r", { api, opts: o });
+  assert.equal(s.cells.length, 12);
+  assert.equal(peak, 6);
+});
+
+test("a failing snapshot returns the earlier state with stale; a rate limit gets the rate limit reason", async () => {
+  const { gh, o } = runningGh(IDS6);
+  const first = await buildPanelState(env, "o/r", { api: gh, opts: o });
+  assert.equal(first.stale, undefined);
+  gh.tick(120_000);
+  gh.failNext.snapshot = new ApiError("snapshot: 403 API rate limit exceeded", 403);
+  const s = await buildPanelState(env, "o/r", { api: gh, opts: o });
+  assert.deepEqual(s.stale, { reason: "GitHub is rate limiting the Worker; retrying", since: first.generatedAt });
+  assert.equal(s.mainSha, first.mainSha);
+  assert.equal(s.cells.length, first.cells.length);
+  const ok = await buildPanelState(env, "o/r", { api: gh, opts: o });
+  assert.equal(ok.stale, undefined);
+  gh.failNext.snapshot = new ApiError("snapshot: 502 Bad Gateway", 502);
+  const s2 = await buildPanelState(env, "o/r", { api: gh, opts: o });
+  assert.equal(s2.stale?.since, ok.generatedAt);
+  assert.ok(s2.stale && s2.stale.reason.length > 0 && !s2.stale.reason.includes("rate limiting"));
+});
+
+test("without an earlier state, or with one older than 10 minutes, the snapshot error is thrown", async () => {
+  const { gh, o } = runningGh(IDS6);
+  gh.failNext.snapshot = new ApiError("snapshot: 403 API rate limit exceeded", 403);
+  await assert.rejects(buildPanelState(env, "o/r", { api: gh, opts: o }), (e: any) => e.status === 403);
+  await buildPanelState(env, "o/r", { api: gh, opts: o });
+  gh.tick(11 * 60_000);
+  gh.failNext.snapshot = new ApiError("snapshot: 500 boom", 500);
+  await assert.rejects(buildPanelState(env, "o/r", { api: gh, opts: o }), (e: any) => e.status === 500);
+});
+
+test("a GitHub rate limit answers 503 RATE_LIMITED with retry-after; other upstream failures stay 502", async () => {
+  const e = { OAUTH_KV: liveKv(), GITHUB_TOKEN: "t", PANEL_TOKEN: "pw", ADMIN_TOKEN: "adm", ALLOWED_REPOS: "o/r" } as any;
+  const get = async (err: Error) => {
+    const api = {
+      snapshot: async () => {
+        throw err;
+      },
+    } as unknown as GitHubApi;
+    const req = new Request("https://x.test/panel/api/state?repo=o/r", { headers: { cookie: `${COOKIE}=${await makeSession(e)}` } });
+    return handlePanelRequest(req, e, {} as any, { api, opts });
+  };
+  const a = await get(new ApiError("snapshot: 403 API rate limit exceeded", 403));
+  assert.equal(a!.status, 503);
+  assert.deepEqual(await a!.json(), { error: "RATE_LIMITED", retry_after: 30 });
+  assert.equal(a!.headers.get("retry-after"), "30");
+  const b = await get(Object.assign(new ApiError("snapshot: 429 too many requests", 429), { retryAfter: 12 }));
+  assert.equal(b!.status, 503);
+  assert.deepEqual(await b!.json(), { error: "RATE_LIMITED", retry_after: 12 });
+  assert.equal(b!.headers.get("retry-after"), "12");
+  const c = await get(new ApiError("snapshot: 502 Bad Gateway", 502));
+  assert.equal(c!.status, 502);
 });
