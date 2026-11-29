@@ -128,6 +128,7 @@ async function releaseStewardAsOwner(env: PanelEnv, repo: string, deps: ActionDe
 async function stewardAfter(env: PanelEnv, repo: string, deps: ActionDeps, api: GitHubApi): Promise<PanelSteward> {
   clearPanelCache();
   try {
+    // Null-safe: the state may carry no steward block (fixes the tsc error reported at this line).
     return (await buildPanelState(env, repo, { api, opts: deps.opts })).steward ?? toPanelSteward({ state: "none" }, 0);
   } catch {
     try {
