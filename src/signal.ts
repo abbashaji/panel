@@ -6,14 +6,14 @@
 import type { GitHubApi } from "./api.ts";
 import { ID_RE } from "./plan.ts";
 import { branchOf, errText, invalidText, loadPlan, notClaimed, oneLine, short, type EngineOptions } from "./common.ts";
-import { carry } from "./trailers.ts";
+import { carry, cleanKnow } from "./trailers.ts";
 import { CONFLICT_HINT, movedBySync } from "./apply.ts";
 
 export async function cellSignal(
   api: GitHubApi,
   repo: string,
   opts: EngineOptions,
-  a: { cell_id: string; base: string; kind: "heartbeat" | "release" | "feedback"; text?: string; next?: string },
+  a: { cell_id: string; base: string; kind: "heartbeat" | "release" | "feedback"; text?: string; next?: string; know?: string },
 ): Promise<string> {
   const id = a.cell_id;
   if (!ID_RE.test(id)) return `BAD_CELL_ID ${id}`;
@@ -21,6 +21,8 @@ export async function cellSignal(
 
   const text = oneLine(a.text ?? "", a.kind === "feedback" ? 300 : 200);
   const next = oneLine(a.next ?? "", 300);
+  // know: only for release and feedback; a heartbeat ignores it (carry still keeps the previous know:).
+  const know = a.kind === "heartbeat" ? "" : cleanKnow(a.know);
   if (a.kind === "release" && next.length < 3) return "MISSING_NEXT: say what the next step is (next:), it is how a fresh chat resumes";
   if (a.kind === "feedback" && text.length < 3) return "MISSING_TEXT: say what you need a human to decide (text:)";
 
@@ -45,7 +47,7 @@ export async function cellSignal(
   if (a.kind === "heartbeat") subject = `hb(${id}): alive`;
   else if (a.kind === "release") subject = `release(${id}): ${text || "yield"}`;
   else subject = `feedback(${id}): ${text}`;
-  const message = carry(branch.message, subject, { next: next.length >= 3 ? next : undefined });
+  const message = carry(branch.message, subject, { next: next.length >= 3 ? next : undefined, know: know || undefined });
 
   let oid: string;
   try {
