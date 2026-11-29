@@ -121,6 +121,8 @@ Do only that cell. Begin your next message with the CLAIMED line.
 
 Strip `<` and `>`; URL-encode; final URL `https://claude.ai/new?q=<encoded>`; the host is fixed, never from input.
 
+The prompt may be edited in the launcher window before the chat opens (a Reset button restores the saved default template). The `blueprint://` link still never carries prompt text: the edit happens only inside the local window.
+
 ### 4.3 Browsers and profiles
 
 - Chrome and Edge. Profiles from `%LOCALAPPDATA%\Google\Chrome\User Data\Local State` and `...\Microsoft\Edge\User Data\Local State`, key `profile.info_cache` -> `{folder: {name}}`. Read only folder and name (never email, cookies, history).
@@ -143,7 +145,8 @@ Chat link accepted only if it matches `^https://claude\.ai/chat/[0-9a-f-]{36}$`.
 ### 4.6 Auto-send (opt-in)
 
 - By default the prompt is pre-filled and the teammate presses Send. Auto-send is an opt-in helper; details in `docs/autosend.md`.
-- It applies to cell chats only (`start` and `startmany`). It never applies to the Steward: the Steward window has no checkbox and its URL is never marked.
+- It applies to cell chats (`start` and `startmany`) and also to the Steward, with the same opt-in and the same per-repo allowance (`allowedRepos`): the Steward is auto-sent only for a repo the person allowed on this PC. An edited prompt is auto-sent in the same way.
+- The launcher saves default prompt templates (cell and Steward) in its settings; Reset in the launcher window returns to them.
 - The setting is one bool, `autoSend` (default false), in `%LOCALAPPDATA%\BlueprintLauncher\settings.json`.
 - When on, the launcher appends `&autosend=1` through `PromptBuilder.WithAutoSend`, which accepts only a URL built for a valid repo and cell from the fixed template. The launcher itself stays offline; the click is done by a userscript in the browser after a 3 second cancel banner.
 
@@ -157,7 +160,8 @@ Chat link accepted only if it matches `^https://claude\.ai/chat/[0-9a-f-]{36}$`.
 - Interaction: click = select, double-click = primary action (Start if ready, Open chat if running or lease expired, else details), shift-click = multi-select, Esc clears, Ctrl+K search, arrow keys move selection, right-click menu.
 - Inspector: lease bar, attempts, branch, lock/tip sha, last commit, next step, holder, files; buttons Open chat / Release / Open branch on GitHub.
 - Merged cells: no Open chat badge; the panel asks the launcher to `sync` merged ids on every Start/Open.
-- Views: Graph (first), Table, Timeline. Live updates by polling every 5 s (SSE later). Respect reduced motion.
+- Views: Graph (first), Table, Timeline. Respect reduced motion.
+- Live updates: a version watcher asks the Worker for the repository version (the hub pushes a change at once when the hub is on; the optional GitHub webhook makes it immediate) and refetches the state only when the version changed. A 5 s safety poll runs as well, so the panel still updates when the hub or webhook is off. A freshness chip in the header shows Live, Slow, Not updating or Reserved by you. When GitHub cannot be reached the last state is shown marked stale.
 
 ## 6. Secrets
 
