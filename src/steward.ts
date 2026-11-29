@@ -523,3 +523,4 @@ export async function gatherBriefing(api: GitHubApi, repo: string, opts: EngineO
   const hotspots = extra.kv ? await hotFiles(extra.kv, repo) : [];
   return buildBriefing({ cells: plan.cells, cfg: plan.cfg, snap, merged: mergedOf(snap), now, ci, failedCi, mainAgeMinutes, repo, docs, secrets: extra.secrets, status: extra.status, hotspots });
 }
+
