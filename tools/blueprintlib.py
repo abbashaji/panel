@@ -325,6 +325,16 @@ def validate(cells, cfg):
         E.append("dependency cycle: " + " -> ".join(cyc))
         return E, W
 
+    # A dependency on a replaced cell really means waiting for the cells that replace it. Check that graph too,
+    # so a plan that can never finish is refused when it is published, not discovered when nothing can start.
+    sup0 = superseders(cells)
+    eff = {c: ([] if c in sup0 else sorted({x for d in deps for x in unmerged_blockers(d, sup0, set())} - {c}))
+           for c, deps in graph.items()}
+    ecyc = find_cycle(eff) if eff else None
+    if ecyc:
+        E.append("deadlock once replaced cells are resolved: " + " -> ".join(ecyc))
+        return E, W
+
     anc = ancestors(graph)
     order = sorted(cells)
     for ia, a in enumerate(order):
