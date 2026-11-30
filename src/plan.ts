@@ -497,7 +497,7 @@ export function validate(cells: Record<string, Cell>, cfg: Config): { errors: st
   const sup0 = superseders(cells);
   const eff: Record<string, string[]> = {};
   for (const [c, deps] of Object.entries(graph)) {
-    eff[c] = c in sup0 ? [] : [...new Set(deps.flatMap((d) => unmergedBlockers(d, sup0, new Set())))].filter((x) => x !== c);
+    eff[c] = c in sup0 ? [] : [...new Set(deps.flatMap((d) => unmergedBlockers(d, sup0, new Set())))].filter((x) => x !== c).sort();
   }
   const ecyc = findCycle(eff);
   if (ecyc) {
