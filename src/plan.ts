@@ -492,6 +492,19 @@ export function validate(cells: Record<string, Cell>, cfg: Config): { errors: st
     return { errors: E, warnings: W };
   }
 
+  // A dependency on a replaced cell really means waiting for the cells that replace it. Check that graph too,
+  // so a plan that can never finish is refused when it is published, not discovered when nothing can start.
+  const sup0 = superseders(cells);
+  const eff: Record<string, string[]> = {};
+  for (const [c, deps] of Object.entries(graph)) {
+    eff[c] = c in sup0 ? [] : [...new Set(deps.flatMap((d) => unmergedBlockers(d, sup0, new Set())))].filter((x) => x !== c).sort();
+  }
+  const ecyc = findCycle(eff);
+  if (ecyc) {
+    E.push("deadlock once replaced cells are resolved: " + ecyc.join(" -> "));
+    return { errors: E, warnings: W };
+  }
+
   const anc = ancestors(graph);
   const order = Object.keys(cells).sort();
   for (let ia = 0; ia < order.length; ia++) {
