@@ -771,3 +771,26 @@ internal sealed class PromptEditor : Panel
         if (_default is not null) _default.Bounds = new Rectangle(0, y, w, 26);
     }
 }
+
+/// <summary>Keeps the action buttons always visible: they live in a bar docked to the bottom, the rest scrolls if the screen is too small.</summary>
+internal static class ButtonBar
+{
+    public const int BarHeight = 72;
+
+    public static void Place(Form form, Button confirm, Button cancel, int contentBottom, int pad, int contentWidth, int width)
+    {
+        var bar = new Panel { Dock = DockStyle.Bottom, Height = BarHeight, BackColor = Theme.Window };
+        confirm.Bounds = new Rectangle(pad + contentWidth - 260, 14, 260, 44);
+        cancel.Bounds = new Rectangle(confirm.Left - 12 - 120, 14, 120, 44);
+        bar.Controls.Add(cancel);
+        bar.Controls.Add(confirm);
+        form.AutoScroll = true;
+        form.AutoScrollMinSize = new Size(0, contentBottom);
+        form.Controls.Add(bar);
+        var want = contentBottom + BarHeight;
+        var frame = form.Height - form.ClientSize.Height;
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        var max = Math.Max(420, area.Height - Math.Max(frame, 40) - 8);
+        form.ClientSize = new Size(width, Math.Min(want, max));
+    }
+}

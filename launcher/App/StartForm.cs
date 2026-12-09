@@ -97,12 +97,8 @@ internal sealed class StartForm : Form
             };
             if (_allow is not null) _allow.CheckedChanged += (_, _) => _footer.Text = CurrentFooter();
             btnY = y + 2 + 56 + 10;
-            ClientSize = new Size(780, btnY + 44 + 16);
         }
-        _confirm.Bounds = new Rectangle(Pad + ContentWidth - 260, btnY, 260, 44);
-        _cancel.Bounds = new Rectangle(_confirm.Left - 12 - 120, btnY, 120, 44);
-        Controls.Add(_cancel);
-        Controls.Add(_confirm);
+        ButtonBar.Place(this, _confirm, _cancel, btnY, Pad, ContentWidth, 780);
 
         if (_steward) _confirm.Text = "Open Steward chat";
         LoadProfiles();

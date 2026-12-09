@@ -110,11 +110,7 @@ internal sealed class StartManyForm : Form
         _editor.UseAsDefaultChanged += (_, _) => OnUseAsDefaultChanged();
 
         var btnY = y + 2 + 56 + 10;
-        ClientSize = new Size(780, btnY + 44 + 16);
-        _confirm.Bounds = new Rectangle(Pad + ContentWidth - 260, btnY, 260, 44);
-        _cancel.Bounds = new Rectangle(_confirm.Left - 12 - 120, btnY, 120, 44);
-        Controls.Add(_cancel);
-        Controls.Add(_confirm);
+        ButtonBar.Place(this, _confirm, _cancel, btnY, Pad, ContentWidth, 780);
 
         LoadProfiles();
         RefreshValidity();
