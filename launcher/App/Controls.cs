@@ -777,7 +777,7 @@ internal static class ButtonBar
 {
     public const int BarHeight = 72;
 
-    public static void Place(Form form, Button confirm, Button cancel, int contentBottom, int pad, int contentWidth, int width)
+    public static void Place(Form form, Control confirm, Control cancel, int contentBottom, int pad, int contentWidth, int width)
     {
         var bar = new Panel { Dock = DockStyle.Bottom, Height = BarHeight, BackColor = Theme.Window };
         confirm.Bounds = new Rectangle(pad + contentWidth - 260, 14, 260, 44);
