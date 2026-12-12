@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const GATE = fileURLToPath(new URL("../engine/gate.ts", import.meta.url));
+const GATE = join(dirname(fileURLToPath(import.meta.url)), "..", "engine", "gate.ts");
 const temps: string[] = [];
 
 after(() => {
