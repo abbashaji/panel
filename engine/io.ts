@@ -13,6 +13,14 @@ export function readConfig(root: string): Config {
   return loadConfig(text).cfg;
 }
 
+/** readConfig for the gate: throws where load_config crashes (broken or non-mapping blueprint.yaml), never silent defaults. */
+export function readConfigStrict(root: string): Config {
+  const p = join(root, "blueprint.yaml");
+  const { cfg, errors } = loadConfig(existsSync(p) ? readFileSync(p, "utf8") : null);
+  if (errors.length) throw new Error(errors.join("; "));
+  return cfg;
+}
+
 /** Reads the C-*.yaml files of cellsDir (sorted by name) like load_cells; problems are reported in errors. */
 export function readCells(cellsDir: string): { cells: Record<string, Cell>; errors: string[] } {
   let isDir = false;

@@ -5,7 +5,7 @@ import { constants } from "node:os";
 import { join } from "node:path";
 import { BRANCH_RE, hardDeps, matches, pyRepr, slist, superseders, unmergedBlockers, validate } from "../src/plan.ts";
 import type { Cell, Config } from "../src/plan.ts";
-import { changedFiles, git, mergedFromGit, readCells, readConfig } from "./io.ts";
+import { changedFiles, git, mergedFromGit, readCells, readConfigStrict } from "./io.ts";
 
 export const MAX_SUMMARY_LINES = 30;
 
@@ -53,7 +53,7 @@ export function staticCheck(
   baseRef: string,
   preflight = false,
 ): StaticResult {
-  const cfg = readConfig(trusted);
+  const cfg = readConfigStrict(trusted);
   const { cells, errors } = readCells(join(trusted, "cells"));
   const problems = [...errors];
   let cid: string | null = null;
