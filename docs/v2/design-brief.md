@@ -98,3 +98,46 @@ The launcher then needs one fixed prompt for every role and every project:
 
 > You work on `<repo>` as `<who>`. Call `next_work` with repo and who. Follow its instructions exactly. If nothing is ready, stop.
 
+### 4.7 Owner surface
+The panel gains an **Inbox**: everything waiting on a human judgment, each with one action.
+- Proposed intents, plans and decisions: **Approve**, **Reject** (with note) or **Ask for change** (note only). Plans show the cell graph, every allowed path and every acceptance command.
+- Feedback cells and triage findings.
+- A computed status view of where the project stands.
+- Start buttons per role, with a **Plan due** card when the queue says so. The launcher's opt-in auto-send makes this zero clicks.
+- **New project**: enter the idea once; the Worker installs the kit and creates the first work item.
+
+### 4.8 No privilege in chats
+- No connector tool accepts `admin_key`. `publish_plan`, privileged `takeover` and `init_blueprint` become owner actions in the panel.
+- Planner and genesis chats are unprivileged: they claim items and write inside the item's allowed paths.
+- Routine reclaim of dead cells already happens through `next_work`. Steward-only powers (force takeover, clear feedback) become Inbox actions; the Steward becomes the optional `triage` kind in phase 5, so the one-time-code mechanism can be deleted.
+
+### 4.9 Genesis
+The genesis item's instructions are a generic interview: purpose, users, hard constraints, non-goals, success test. The chat writes `intents/I-001.md` and the files named in `context:` (charter, architecture draft, glossary) and submits. The owner approves the intent. Nothing project-specific is in the engine: a project profile can pre-fill the interview, and `founder` supplies one.
+
+### 4.10 One implementation
+The gate becomes TypeScript under `engine/`, reusing `src/plan.ts`. There is no bundler: Node runs TypeScript directly (type stripping), as `node --test test/*.test.ts` already does in the panel's own CI. GitHub runners execute it with Node; the Worker imports the same rules. The Python tools and the parity tests are deleted at the owner's cutover. The rewrite touches the safety net, so it is done first, with the Python gate as the oracle and parity tests over at least 36 scenarios; `tools/next_cell.py` is not ported.
+
+### 4.11 Starting a chat without the launcher
+A teammate opens any new chat, types one short word, and the chat claims the highest-priority work she may do. She never writes, finds or updates a prompt. A chat does nothing before a first message, and the connector must be on in that chat, so literally zero input is not possible; one word is the floor.
+
+**The prompt is a constant.** Everything that varies (project, role, kind of work, context) is returned by `next_work`. The constant is one line: *Call `next_work` and follow it.* It never needs updating, so it can live where nobody looks again. The Worker holds it in one place and every route below reads it from there.
+
+| Route | Teammate does | Setup | Works on |
+|---|---|---|---|
+| Launcher auto-send (existing) | nothing | install the launcher | Windows |
+| Start link | opens a bookmark, presses Enter | none | any browser; phone to verify |
+| Project instructions | opens a new chat in the project, types 'go' | once per teammate | any |
+| Connector self-correction | opens any chat, says anything about work | none | any; model-dependent |
+
+- **Start link.** The Worker serves `/go/<repo>`, which redirects to `claude.ai/new?q=<constant prompt>`, the form the launcher already uses. Bookmark once; show a QR code for phones.
+- **Project instructions.** Anthropic's help states that projects exist on every plan (five on the free plan) and that their instructions apply to every chat inside. The panel's Team page shows the constant to paste once.
+- **Self-correction.** Tool descriptions name `next_work` as the first call, and any tool called without a claim answers `NO_CLAIM: call next_work`. Not deterministic, so it backs the other routes and never replaces them.
+
+Engine changes this needs:
+1. `next_work` with no arguments schedules across every repo the teammate may work on, by priority, skips items reserved for others, and returns one item. Today the Worker has one default repo and no cross-repo queue.
+2. Teammate identity comes from the connector grant, not a typed `who`. Today every grant carries the single identity `owner` with empty properties. The owner creates an invite per teammate in the panel; she enters it once on the connector's sign-in page, and her grant carries her name and repo scope.
+3. One active claim per person. A repeat call resumes it instead of taking a second item.
+4. The first reply starts with `CLAIMED <id>` and the panel shows the claim live, so a chat that silently did nothing is visible within one lease.
+
+Drill: for each route, open 20 fresh chats with the first message 'hi' or 'go'. A route counts only if the chat claims work on its first turn in at least 19.
+
