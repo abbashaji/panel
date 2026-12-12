@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const SCRIPT = fileURLToPath(new URL("../engine/validate_graph.ts", import.meta.url));
-const REPO = fileURLToPath(new URL("..", import.meta.url));
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
+const SCRIPT = join(REPO, "engine", "validate_graph.ts");
 
 function cell(id: string, path: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
