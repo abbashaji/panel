@@ -155,3 +155,82 @@ jobs:
           path: results/acc-${{ matrix.index }}.json
           if-no-files-found: ignore
 
+  verdict:
+    needs: [plan, accept]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # squash merge
+      pull-requests: write   # comment on failure
+      actions: write         # re-validate the plan on the default branch after a merge
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ inputs.pr_number }}
+      HEAD_SHA: ${{ inputs.sha }}
+    steps:
+      - name: Trusted checkout (engine only; the agent's code is never run in this job)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Engine dependencies (trusted checkout)
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: trusted
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate-check
+          path: check
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acc-*
+          path: results
+          merge-multiple: true
+      - name: Aggregate
+        id: agg
+        continue-on-error: true
+        run: |
+          node trusted/engine/gate.ts --mode aggregate \
+            --check-file check/check.json --results-dir results --summary summary/output.log
+      - name: Fallback summary if the pipeline itself broke
+        if: always()
+        run: |
+          mkdir -p summary
+          if [ ! -s summary/output.log ]; then
+            echo "FAIL (gate error): the check pipeline did not produce a result. See the workflow run logs." > summary/output.log
+          fi
+          cat summary/output.log
+      - name: Upload short result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: summary/output.log
+      - name: Comment failure on the PR
+        if: steps.agg.outcome != 'success' && inputs.pr_number != '0'
+        run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file summary/output.log || true
+      - name: Merge exactly the checked commit
+        if: steps.agg.outcome == 'success' && inputs.merge
+        run: |
+          # --match-head-commit: if the agent pushed again after the check, the merge is refused.
+          # Many cells merging at once make GitHub answer "base branch was modified": retry with a random
+          # back-off instead of failing (a failed merge used to leave a PASSED but unmerged PR).
+          merged=0
+          for attempt in 1 2 3 4 5 6; do
+            state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state || echo UNKNOWN)
+            if [ "$state" = "MERGED" ]; then merged=1; break; fi
+            if gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"; then
+              merged=1; break
+            fi
+            echo "merge attempt $attempt failed; retrying"
+            sleep $((5 + RANDOM % 15))
+          done
+          if [ "$merged" != "1" ]; then echo "merge failed after retries"; exit 1; fi
+          # Merges made with GITHUB_TOKEN do not trigger push workflows: re-validate the plan explicitly.
+          gh workflow run validate-plan.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" || true
+      - name: Fail the job when the gate failed
+        if: steps.agg.outcome != 'success'
+        run: exit 1
