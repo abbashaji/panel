@@ -1,0 +1,30 @@
+id: C-123
+title: Phase 0 engine I/O helpers (config, cells, git) in TypeScript
+priority: 18
+lease_minutes: 30
+goal: |
+  Phase 0 of docs/v2/design-brief.md: ONE implementation of the gate. This cell creates engine/io.ts, the Node-only file and git layer the TypeScript gate needs. The Worker never imports it. The pure rules already exist in src/plan.ts (loadConfig(text), loadCells(files), validate, matches, acceptanceCmds, superseders, unmergedBlockers, BRANCH_RE ...); do not duplicate them.
+  The oracle is tools/blueprintlib.py: read load_config, load_cells, git and merged_from_git first and match their behaviour exactly (defaults, error handling, files skipped, ordering).
+  Create engine/io.ts exporting: readConfig(root): Config (reads root/blueprint.yaml if present, via plan.ts loadConfig); readCells(cellsDir): {cells, errors} (reads the yaml files like load_cells, via plan.ts loadCells); git(root, args, check=true): string (child_process.spawnSync, throws with stderr when check and exit non-zero); mergedFromGit(root, ref): Set<string> (same rule as merged_from_git: squash merges whose subject starts with cell(C-NNN): ); changedFiles(root, baseRef): string[] (git diff --name-only --no-renames baseRef...HEAD). Use only Node built-ins plus src/plan.ts; import with explicit .ts extensions.
+  Add 'engine' to the include list of tsconfig.json so the type check covers it.
+  Tests in test/engine_io.test.ts build temporary git repositories (git init, commits whose subjects look like cell(C-001): x) and assert each function, including: missing blueprint.yaml gives defaults; a yaml error is reported not thrown; mergedFromGit ignores non-cell commits and counts a cell once.
+  Agents have no shell: run preflight to execute the acceptance commands in CI before you submit.
+after:
+  - C-122
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/design-brief.md
+  - tools/blueprintlib.py
+  - src/plan.ts
+  - tsconfig.json
+allowed_paths:
+  - engine/io.ts
+  - test/engine_io.test.ts
+  - tsconfig.json
+outputs:
+  - engine/io.ts
+  - test/engine_io.test.ts
+  - tsconfig.json
+acceptance:
+  - cmd: node --test test/engine_io.test.ts
+  - cmd: npx tsc --noEmit

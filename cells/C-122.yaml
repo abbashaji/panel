@@ -1,0 +1,30 @@
+id: C-122
+title: Panel v2 handoff docs - design brief, decisions, continue guide, owner steps, planner prompt
+type: skeleton
+priority: 20
+lease_minutes: 30
+goal: |
+  Durable memory for the Panel v2 programme (upstream architecture: genesis, planning, approvals, context delivery, one TypeScript engine). Written by the planner chat that holds the design; a replacement chat must NOT redo it: if you do not have the design brief in your context and the files below are missing, call cell_signal feedback 'planner context needed' and stop.
+  Files under docs/v2/: design-brief.md (the full design brief, section numbers 1 to 12, as corrected by decisions.md); decisions.md (OD-1..OD-7 decided, with reasons); CONTINUE.md (how any fresh chat continues the programme: read order, rules, phase table with how to see progress, how the next wave is planned); owner-steps.md (things only the owner can do, e.g. the phase 0 cutover commit and releases from tags); planner-prompt.md (the ready-made prompt for a planner chat run as Steward, until the panel can plan by itself in phase 3).
+read: []
+allowed_paths:
+  - docs/v2/design-brief.md
+  - docs/v2/decisions.md
+  - docs/v2/CONTINUE.md
+  - docs/v2/owner-steps.md
+  - docs/v2/planner-prompt.md
+outputs:
+  - docs/v2/design-brief.md
+  - docs/v2/decisions.md
+  - docs/v2/CONTINUE.md
+  - docs/v2/owner-steps.md
+  - docs/v2/planner-prompt.md
+acceptance:
+  - cmd: |
+      for f in design-brief decisions CONTINUE owner-steps planner-prompt; do test -s docs/v2/$f.md || { echo missing $f; exit 1; }; done
+      grep -q '^## 8. Build plan' docs/v2/design-brief.md
+      for o in OD-1 OD-2 OD-3 OD-4 OD-5 OD-6 OD-7; do grep -q $o docs/v2/decisions.md || { echo missing $o; exit 1; }; done
+  - cmd: |
+      test $(wc -l < docs/v2/CONTINUE.md) -le 90
+      grep -q 'next_cell' docs/v2/CONTINUE.md
+      grep -q 'steward_next' docs/v2/planner-prompt.md

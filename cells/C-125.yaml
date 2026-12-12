@@ -1,0 +1,25 @@
+id: C-125
+title: Phase 0 gate command line in TypeScript (modes all, check, run-one, aggregate)
+priority: 16
+lease_minutes: 30
+goal: |
+  Create engine/gate.ts: the command line of the gate, run as 'node engine/gate.ts <flags>'. Port main() of tools/cell_gate.py (oracle) using engine/gate_core.ts and engine/io.ts. Same flags: --mode all|check|run-one|aggregate (default all), --trusted, --work, --branch, --title, --base-ref (default origin/main), --run-acceptance, --preflight, --summary, --check-file, --github-output, --index, --result, --results-dir. Same required-flag errors, same exit codes, same stdout text.
+  Mode check: writes check.json {label, problems, cmds, timeout}, and with --github-output appends the lines matrix={'index': [...]} and runnable=true|false (index list empty unless runnable: no problems and at least one command); prints 'check <label>: N problem(s), M acceptance command(s)' then up to 10 '- problem' lines; exits 0. Mode run-one: runs command number --index inside --work, writes {index, cmd, rc, tail} to --result, prints '#<i> exit <rc>: <cmd>', exits 1 when rc is not 0. Mode aggregate: reads check.json and every *.json under --results-dir that has index and rc, prints and optionally writes the summary, exits 0 only on PASS. Mode all: static check, then with --run-acceptance each command in order stopping at the first failure.
+  JSON files may differ from Python in whitespace only: the parity cells compare parsed JSON. Everything printed must match the Python text exactly. Tests in test/engine_gate_cli.test.ts run the CLI through child_process in temporary git repositories for each mode and the missing-flag errors.
+  Agents have no shell: run preflight before you submit.
+after:
+  - C-124
+read:
+  - docs/v2/CONTINUE.md
+  - tools/cell_gate.py
+  - engine/gate_core.ts
+  - engine/io.ts
+allowed_paths:
+  - engine/gate.ts
+  - test/engine_gate_cli.test.ts
+outputs:
+  - engine/gate.ts
+  - test/engine_gate_cli.test.ts
+acceptance:
+  - cmd: node --test test/engine_gate_cli.test.ts
+  - cmd: npx tsc --noEmit

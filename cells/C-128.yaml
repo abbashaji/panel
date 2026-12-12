@@ -1,0 +1,24 @@
+id: C-128
+title: Phase 0 parity scenarios for acceptance modes and summaries
+priority: 14
+lease_minutes: 30
+goal: |
+  Extend the parity proof of C-127 to the acceptance side of the gate. Create test/engine_parity_accept.test.ts using test/engine_parity_lib.ts with at least 14 scenarios, each run with both implementations: mode run-one with a passing command, a failing command (tail of the last lines), a command that prints more than 40 lines, a timeout (acceptance_timeout_s 1 and a command that sleeps 3), an index out of range; mode aggregate with all results passing, one failure, three failures (per-failure tail sizing and the 30-line cap), a missing result file for a command, a non-JSON file in the results directory, no results at all, problems from the check file; mode all with --run-acceptance stopping at the first failing command; --summary and --result files written (compare parsed content).
+  Any difference is a bug in engine/*.ts: fix it there and list each fix in your submit summary. Never change tools/*.py. The acceptance runs 'pip install -q pyyaml && node --test ...'.
+  Agents have no shell: run preflight before you submit.
+after:
+  - C-127
+read:
+  - docs/v2/CONTINUE.md
+  - test/engine_parity_lib.ts
+  - tools/cell_gate.py
+  - engine/gate.ts
+allowed_paths:
+  - test/engine_parity_accept.test.ts
+  - engine/gate.ts
+  - engine/gate_core.ts
+outputs:
+  - test/engine_parity_accept.test.ts
+acceptance:
+  - cmd: pip install -q pyyaml && node --test test/engine_parity_accept.test.ts
+  - cmd: npx tsc --noEmit

@@ -1,0 +1,25 @@
+id: C-124
+title: Phase 0 gate core in TypeScript (static checks, run command, summary)
+priority: 17
+lease_minutes: 30
+goal: |
+  Port the logic of tools/cell_gate.py (oracle) into engine/gate_core.ts, as exported functions with no CLI: tail(text, n); unmergedDeps(cell, cells, merged); staticCheck(trusted, work, branch, title, baseRef, preflight) returning {cid, cell, problems, cfg}; runCmd(cmd, cwd, timeoutS) returning [rc, tail]; summarize(label, problems, results, nCmds, acceptanceRan) returning [lines, ok]; MAX_SUMMARY_LINES = 30.
+  Behaviour must match the Python line for line: branch must match BRANCH_RE (else problem 'branch ... must be cell/C-NNN'); unknown cell; PR title must start with cell(<id>): unless preflight; plan validation errors limited to the first 3 as 'plan invalid: ...'; already merged; dependencies not merged yet (superseded dependencies count as satisfied by their superseders, via plan.ts); changed files from git diff against baseRef...HEAD: protected file changed / outside allowed_paths; 'PR changes no files' unless preflight; missing output via git cat-file -e HEAD:<path> unless preflight. runCmd runs through the shell with a timeout and returns exit code 124 and 'timed out after Ns' on timeout, otherwise the last 40 lines of stdout+newline+stderr only when the exit code is not 0. summarize produces 'FAIL <label>' plus '- <problem>' lines (at most 10), per-failure tails sized as in Python, 'acceptance command #i produced no result' lines, capped at MAX_SUMMARY_LINES + 5 lines; or a single 'PASS <label> (acceptance n/m)' or '(acceptance not run)' line.
+  Use engine/io.ts for files and git; use src/plan.ts for every rule. Tests in test/engine_gate_core.test.ts cover each problem message, preflight skipping, superseded dependencies, summary truncation and the timeout path (timeout 1 second with a command that sleeps 3).
+  Agents have no shell: run preflight before you submit.
+after:
+  - C-123
+read:
+  - docs/v2/CONTINUE.md
+  - tools/cell_gate.py
+  - engine/io.ts
+  - src/plan.ts
+allowed_paths:
+  - engine/gate_core.ts
+  - test/engine_gate_core.test.ts
+outputs:
+  - engine/gate_core.ts
+  - test/engine_gate_core.test.ts
+acceptance:
+  - cmd: node --test test/engine_gate_core.test.ts
+  - cmd: npx tsc --noEmit

@@ -1,0 +1,29 @@
+id: C-127
+title: Phase 0 parity harness and static-check scenarios (Python versus TypeScript)
+priority: 15
+lease_minutes: 30
+goal: |
+  Prove the TypeScript gate equals the Python gate. Create test/engine_parity_lib.ts: helpers that build a scenario in temporary directories: a bare remote, a trusted clone of main (blueprint.yaml, cells/*.yaml, optional files) and a work clone checked out on a cell branch with the scenario's changes, so that origin/main exists; plus runPython(args) (python3 tools/cell_gate.py ...) and runTs(args) (node engine/gate.ts ...), and compare(py, ts) that asserts: equal exit code; equal stdout after replacing temporary paths with placeholders; equal parsed check.json; equal parsed --github-output lines (matrix parsed as JSON, runnable).
+  Create test/engine_parity_static.test.ts with at least 22 scenarios of --mode check and --mode all (no acceptance run), each run with both implementations: invalid branch name; branch of a cell not in the plan; wrong PR title; the same with --preflight; invalid plan (cycle); cell already merged; unmerged dependency; superseded dependency satisfied by its superseder; superseded dependency not yet satisfied; no files changed (and with --preflight); protected file changed (default list); protected_paths from blueprint.yaml; file outside allowed_paths; allowed_paths with glob and directory patterns; missing output (and with --preflight); several problems at once (summary line cap); a cell with no acceptance commands; yaml parse error in one cell file; blueprint.yaml absent; unusual config values (acceptance_timeout_s).
+  Any scenario where the implementations differ is a bug in engine/*.ts: fix it there (engine files are in your allowed paths for fixes of that kind only; list each fix in your submit summary). Never change tools/*.py. The acceptance runs 'pip install -q pyyaml && node --test ...'.
+  Agents have no shell: run preflight before you submit.
+after:
+  - C-125
+  - C-126
+read:
+  - docs/v2/CONTINUE.md
+  - tools/cell_gate.py
+  - engine/gate.ts
+  - engine/gate_core.ts
+allowed_paths:
+  - test/engine_parity_lib.ts
+  - test/engine_parity_static.test.ts
+  - engine/gate.ts
+  - engine/gate_core.ts
+  - engine/io.ts
+outputs:
+  - test/engine_parity_lib.ts
+  - test/engine_parity_static.test.ts
+acceptance:
+  - cmd: pip install -q pyyaml && node --test test/engine_parity_static.test.ts
+  - cmd: npx tsc --noEmit

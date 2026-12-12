@@ -1,0 +1,39 @@
+id: C-129
+title: Phase 0 cutover pack (workflow templates and owner instructions)
+priority: 13
+lease_minutes: 30
+goal: |
+  The cutover from the Python gate to the TypeScript gate edits protected files (.github/**, tools/**), so only the owner can do it. This cell prepares everything so the owner needs one commit. Read .github/workflows/*.yml, .github/blueprint-setup.sh and the parity tests, then create under engine/templates/ the replacement workflow files cell-checks.yml, cell-gate.yml, cell-preflight.yml and validate-plan.yml: identical behaviour and structure, but every 'python .../cell_gate.py' becomes 'node trusted/engine/gate.ts' (and validate_graph likewise), 'actions/setup-python' and 'pip install pyyaml' are replaced by 'actions/setup-node' (node-version 22) plus 'npm ci' in the trusted checkout, and no template calls any file under tools/. Keep the security properties exactly: trusted checkout for plan and engine, untrusted work checkout, read-only token and no secrets in acceptance jobs, merge only the checked sha.
+  Write docs/v2/cutover-phase0.md: preconditions (C-123..C-128 merged, parity tests green), the exact files to copy, the files to delete (tools/blueprintlib.py, cell_gate.py, next_cell.py, validate_graph.py, test/parity.test.ts, test/panel_parity.test.ts, test/gen_fixtures.py, fixtures if unused), what breaks if next_cell.py disappears and why that is accepted, a verification procedure (run a preflight on a trivial cell, then a real small cell through the new gate) and the rollback (revert the commit; tag v1.0.0 is the fallback).
+  Do not edit .github or tools. Note in the doc that src/kit.ts (what init_blueprint installs into other repos) still embeds the Python tools and is handled in a later wave.
+after:
+  - C-128
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/design-brief.md
+  - .github/workflows/cell-checks.yml
+  - .github/workflows/cell-gate.yml
+  - .github/workflows/cell-preflight.yml
+  - .github/workflows/validate-plan.yml
+  - .github/blueprint-setup.sh
+allowed_paths:
+  - engine/templates/cell-checks.yml
+  - engine/templates/cell-gate.yml
+  - engine/templates/cell-preflight.yml
+  - engine/templates/validate-plan.yml
+  - docs/v2/cutover-phase0.md
+outputs:
+  - engine/templates/cell-checks.yml
+  - engine/templates/cell-gate.yml
+  - engine/templates/cell-preflight.yml
+  - engine/templates/validate-plan.yml
+  - docs/v2/cutover-phase0.md
+acceptance:
+  - cmd: |
+      for f in cell-checks cell-gate cell-preflight validate-plan; do test -s engine/templates/$f.yml || { echo missing $f; exit 1; }; done
+      grep -q 'actions/setup-node' engine/templates/cell-checks.yml
+      grep -q 'trusted/engine/gate.ts' engine/templates/cell-checks.yml
+      ! grep -q 'tools/[a-z_]*[.]py' engine/templates/*.yml
+  - cmd: |
+      test -s docs/v2/cutover-phase0.md
+      for s in 'Preconditions' 'Files to copy' 'Files to delete' 'Verification' 'Rollback'; do grep -q "$s" docs/v2/cutover-phase0.md || { echo missing $s; exit 1; }; done

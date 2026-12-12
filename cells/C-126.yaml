@@ -1,0 +1,22 @@
+id: C-126
+title: Phase 0 graph validator command in TypeScript
+priority: 16
+lease_minutes: 30
+goal: |
+  Port tools/validate_graph.py (oracle) to engine/validate_graph.ts, run as 'node engine/validate_graph.ts [--root .] [--waves]'. Same output text: 'WARN  <warning>' lines, 'ERROR <error>' lines and 'INVALID: N error(s)' with exit 1; otherwise 'OK: N cells, M warning(s)' and with --waves one line per wave 'wave <level>: <ids separated by spaces>'. Use engine/io.ts (readConfig, readCells) and src/plan.ts (validate, waves). Tests in test/engine_validate_graph.test.ts run the command on temporary directories: valid plan, cycle, unknown reference, overlapping parallel paths, with and without --waves, and on this repository's own cells/ directory (must exit 0).
+  Agents have no shell: run preflight before you submit.
+after:
+  - C-123
+read:
+  - docs/v2/CONTINUE.md
+  - tools/validate_graph.py
+  - engine/io.ts
+allowed_paths:
+  - engine/validate_graph.ts
+  - test/engine_validate_graph.test.ts
+outputs:
+  - engine/validate_graph.ts
+  - test/engine_validate_graph.test.ts
+acceptance:
+  - cmd: node --test test/engine_validate_graph.test.ts
+  - cmd: npx tsc --noEmit
