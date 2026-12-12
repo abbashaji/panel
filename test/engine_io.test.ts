@@ -44,7 +44,7 @@ test("readConfig: reads known keys, ignores unknown ones, appends protected_path
   const dir = tmp();
   try {
     writeFileSync(join(dir, "blueprint.yaml"), "project: demo\nacceptance_timeout_s: 5\nbogus: 1\nprotected_paths:\n  - docs/**\n");
-    const cfg = readConfig(dir) as Record<string, unknown>;
+    const cfg = readConfig(dir) as unknown as Record<string, unknown>;
     assert.equal(cfg.project, "demo");
     assert.equal(cfg.acceptance_timeout_s, 5);
     assert.equal("bogus" in cfg, false);
