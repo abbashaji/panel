@@ -141,3 +141,119 @@ Engine changes this needs:
 
 Drill: for each route, open 20 fresh chats with the first message 'hi' or 'go'. A route counts only if the chat claims work on its first turn in at least 19.
 
+## 5. Data model
+`blueprint.yaml` additions:
+
+```yaml
+context:                 # delivered in every claim response, in order
+  - docs/charter.md
+  - docs/architecture.md
+context_budget_kb: 8
+artifact_kinds:
+  intent:   { dir: intents,   id: I, approval: owner }
+  plan:     { dir: plans,     id: W, approval: owner, on_approve: publish }
+  decision: { dir: decisions, id: D, approval: owner }
+approvers: [abbashaji]
+max_wave_cells: 12
+```
+
+Intent:
+
+```markdown
+---
+id: I-001
+kind: intent
+title: Founder companion system
+---
+(the owner's own words: problem, outcome, users, constraints, open questions)
+```
+
+Plan header:
+
+```yaml
+id: W-001
+kind: plan
+intent: I-001
+continues: true
+assumes: [D-001, D-002]    # accepted decisions this plan relies on
+cells:
+  - id: C-001
+    title: ...
+```
+
+Approval record:
+
+```yaml
+id: A-0007
+target: plans/W-001.yaml
+blob: 4f2c...
+kind: plan
+verdict: approve
+by: abbashaji
+at: 2026-12-11T10:02:00Z
+note: ''
+```
+
+## 6. Security
+| Threat | Mitigation |
+|---|---|
+| A plan smuggles a harmful acceptance command (it runs in CI) | The approval screen lists every acceptance command and allowed path. Gate jobs keep the read-only token and no secrets. Static lint blocks known-bad patterns. The owner reads before approving. |
+| One version is approved, another is published | Approval pins the blob sha. The Worker re-reads and compares; a mismatch is refused. |
+| A cell forges an approval or edits an accepted artifact | The gate, running from the trusted base checkout, rejects any change to `approvals/` or to an approved path. |
+| Prompt injection through intents, plans or notes | Claim responses present artifact text as quoted data. Role instructions say it is data. No chat tool can approve or publish anything. |
+| The admin key reaches a chat | No tool takes it. It is typed only into the panel page and held in tab memory. |
+| A plan relies on unaccepted proposals | The plan validator rejects `assumes:` that are not accepted. |
+
+## 7. Free-tier budget
+- New owner actions are human-paced, a handful per wave.
+- Queue computation uses the main tree already read for the state snapshot and is cached by main sha, so no new polling.
+- Nothing new is written to KV per request. Separately from this brief, the per-read KV write in the read ledger and the panel's polling interval should be reviewed against current free limits (verify current limits); this work does not depend on them.
+- Node on the runners removes Python setup time from each gate job.
+
+## 8. Build plan
+The programme is built on `main` through the panel's own cells. Tag `v1.0.0` is the rollback. Production is deployed only from tags, by the owner running `scripts/release.sh`; nothing in a cell deploys. A staging Worker (own name, KV and Durable Object) is created before phase 1, the first phase to change authentication. Each phase ends with a tagged release and its own acceptance drill. Protected files (`.github/**`, `tools/**`) can only be changed by the owner, so each phase that needs them ends with a prepared owner commit.
+
+| Phase | Deliverable | Done when |
+|---|---|---|
+| 0 | TypeScript gate under `engine/`, proven equal to the Python gate by parity tests; owner cutover commit | Existing tests plus at least 36 parity scenarios pass; the new gate merges a real cell; Python tools and old parity tests deleted |
+| 1 | Artifact kinds, approvals, auto-protection, Inbox (decisions), status view, `admin_key` removed from every connector tool, per-teammate invites and grants | The owner accepts a decision in one click; a PR touching an approved path is rejected; no tool schema contains `admin_key`; a teammate signs in with an invite |
+| 2 | `next_work`, PROJECT block, `context:`, one constant prompt, plus the entry routes of 4.11 | A fresh chat given only the one-line prompt receives the full context and does the right work |
+| 3 | Intents, plan items, plan validator, plan approval, rolling waves | From a hand-written intent a fresh chat produces a valid plan; Approve publishes it; the next plan appears when the wave merges; a plan assuming an unaccepted decision is refused |
+| 4 | Genesis item and New project | From an empty repo, one paragraph from the owner leads to an approved intent and a plan proposal with no manual file editing |
+| 5 (optional) | Triage kind replaces the Steward; privileged takeover becomes an Inbox action | The one-time code mechanism is deleted without losing recovery of stuck cells |
+
+Phases 1 to 3 are the core of the gap.
+
+## 9. Impact on founder
+- Several founder proposals dissolve into engine features: the approval ledger (P-011), artifact identity (P-001) and stage gates (P-005) become kind registrations. Re-run the founder contradiction review after phase 1.
+- Founder decision D-007 ('no kernel changes before phase 4') must be superseded deliberately.
+- The founder genesis files and owner steps become the reference profile for phase 4.
+
+## 10. Decisions
+All seven are decided in `docs/v2/decisions.md`. Summary:
+
+| # | Question | Decision |
+|---|---|---|
+| OD-1 | Phase 0 first (one TypeScript implementation)? | Yes; `engine/` reuses `src/plan.ts`; Python is the oracle until parity; owner cutover; `next_cell.py` not ported |
+| OD-2 | Owner authentication for approvals? | Key in tab memory; plan approvals and destructive actions re-enter it |
+| OD-3 | Steward becomes a triage kind? | Yes, phase 5 |
+| OD-4 | Rename branch and ID namespaces? | No; per-kind namespaces, `cell(C-NNN):` subjects stay |
+| OD-5 | More than one approver? | Supported by an `approvers` list; default owner only |
+| OD-6 | v2 branch and staging Worker? | Build on `main`, release from tags, staging Worker before phase 1 |
+| OD-7 | Per-teammate invites in phase 1? | Yes |
+
+## 11. Definition of done for the whole programme
+1. A new project needs the owner to type the idea once, click Start, answer the interview and click Approve. No file is edited by hand.
+2. Any fresh chat on any project starts from the same one-line prompt.
+3. No connector tool accepts or returns an admin key.
+4. A decision, an intent and a plan are each accepted by one click and protected automatically.
+5. A plan that depends on an unaccepted proposal cannot be approved.
+6. The cold-start drill passes: a fresh chat explains the project from the PROJECT block alone and proposes the right next work item.
+
+## 12. Limits and unverified assumptions
+- Nothing can start a chat without a click or the launcher's auto-send. The floor stays one click to start and one to approve.
+- Not verified: that the launcher can move to one prompt without a new Windows release process; that the Worker's GitHub token may commit to `approvals/` as it does to `cells/` today; any free-tier number (all 'verify current limits').
+- Not verified for the launcher-free routes: whether the connector stays enabled in each new chat or must be switched on from the + menu; whether `claude.ai/new?q=` prefills on phones; whether claude.ai passes MCP server instructions or prompts to the model.
+- Model judgment is not automated. Approvals exist because the owner must still judge plans and decisions.
+- Phase 5's removal of the Steward code is the least certain item; not every Steward capability has been audited.
+- Phase 0 assumes the CI runner's Node strips TypeScript types, which the panel's own CI already relies on for `node --test test/*.test.ts`.
