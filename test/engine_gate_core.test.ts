@@ -65,7 +65,7 @@ function setup(plan: Record<string, string>, merged: string[], branch: string, f
 }
 
 function check(plan: Record<string, string>, merged: string[], branch: string, files: Record<string, string>, title: string, preflight = false) {
-  const { trusted, work } = setup(plan, merged, branch.replace(/^cell\//, "cell/"), files);
+  const { trusted, work } = setup(plan, merged, branch, files);
   return staticCheck(trusted, work, branch, title, "main", preflight);
 }
 
@@ -134,4 +134,90 @@ test("summarize: output is capped at MAX_SUMMARY_LINES + 5 lines", () => {
   assert.equal(ok, false);
   assert.equal(MAX_SUMMARY_LINES, 30);
   assert.equal(lines.length, 35);
+});
+
+const OK_TITLE = "cell(C-001): work";
+const A = { "src/a.ts": "export {};\n" };
+
+test("static check: a clean PR has no problems", () => {
+  const r = check(PLAN, [], "cell/C-001", A, OK_TITLE);
+  assert.deepEqual(r.problems, []);
+  assert.equal(r.cid, "C-001");
+  assert.equal(r.cell?.id, "C-001");
+  assert.ok(r.cfg.protected_paths.length > 0);
+});
+
+test("static check: bad branch name", () => {
+  const r = check(PLAN, [], "feature/x", A, OK_TITLE);
+  assert.deepEqual(r.problems, ["branch 'feature/x' must be cell/C-NNN"]);
+  assert.equal(r.cid, null);
+  assert.equal(r.cell, null);
+});
+
+test("static check: cell not in the plan", () => {
+  const r = check(PLAN, [], "cell/C-777", A, "cell(C-777): x");
+  assert.deepEqual(r.problems, ["C-777 is not in the plan"]);
+  assert.equal(r.cid, null);
+  assert.equal(r.cell, null);
+});
+
+test("static check: PR title must start with cell(<id>):", () => {
+  const r = check(PLAN, [], "cell/C-001", A, "something else");
+  assert.deepEqual(r.problems, ["PR title must start with 'cell(C-001):'"]);
+});
+
+test("static check: plan errors are limited to the first 3", () => {
+  const bad = cellYaml("C-009", "src/z.ts", "x1: 1\nx2: 1\nx3: 1\nx4: 1\nx5: 1");
+  const r = check({ ...PLAN, "C-009.yaml": bad }, [], "cell/C-001", A, OK_TITLE);
+  const invalid = r.problems.filter((p) => p.startsWith("plan invalid: "));
+  assert.equal(invalid.length, 3);
+  assert.ok(invalid[0].startsWith("plan invalid: C-009: unknown key 'x1'"));
+  assert.ok(invalid[2].startsWith("plan invalid: C-009: unknown key 'x3'"));
+});
+
+test("static check: already merged", () => {
+  const r = check(PLAN, ["C-001"], "cell/C-001", A, OK_TITLE);
+  assert.deepEqual(r.problems, ["C-001 is already merged"]);
+});
+
+test("static check: dependencies not merged yet", () => {
+  const files = { "src/b.ts": "export {};\n" };
+  const r = check(PLAN, [], "cell/C-002", files, "cell(C-002): w");
+  assert.deepEqual(r.problems, ["dependencies not merged yet: C-001"]);
+  assert.deepEqual(check(PLAN, ["C-001"], "cell/C-002", files, "cell(C-002): w").problems, []);
+});
+
+test("static check: a superseded dependency is satisfied by its superseder", () => {
+  const files = { "src/b.ts": "export {};\n" };
+  const r = check(PLAN, ["C-004"], "cell/C-002", files, "cell(C-002): w");
+  assert.deepEqual(r.problems, []);
+});
+
+test("unmergedDeps follows supersession", () => {
+  const { cells } = loadCells(PLAN);
+  assert.deepEqual(unmergedDeps(cells["C-002"], cells, []), ["C-001"]);
+  assert.deepEqual(unmergedDeps(cells["C-002"], cells, ["C-004"]), []);
+  assert.deepEqual(unmergedDeps(cells["C-002"], cells, new Set(["C-001"])), []);
+  assert.deepEqual(unmergedDeps(cells["C-001"], cells, []), []);
+});
+
+test("static check: protected and out-of-scope files", () => {
+  const files = { ...A, "tools/x.py": "x\n", "src/zzz.ts": "x\n" };
+  const r = check(PLAN, [], "cell/C-001", files, OK_TITLE);
+  assert.deepEqual([...r.problems].sort(), ["outside allowed_paths: src/zzz.ts", "protected file changed: tools/x.py"]);
+});
+
+test("static check: no files and missing output", () => {
+  const none = check(PLAN, [], "cell/C-001", {}, OK_TITLE);
+  assert.deepEqual(none.problems, ["PR changes no files", "missing output: src/a.ts"]);
+  const other = check(PLAN, [], "cell/C-001", { "src/other.ts": "x\n" }, OK_TITLE);
+  assert.deepEqual(other.problems, ["outside allowed_paths: src/other.ts", "missing output: src/a.ts"]);
+});
+
+test("static check: preflight skips title, empty diff and missing outputs only", () => {
+  assert.deepEqual(check(PLAN, [], "cell/C-001", {}, "", true).problems, []);
+  const other = check(PLAN, [], "cell/C-001", { "src/other.ts": "x\n" }, "", true);
+  assert.deepEqual(other.problems, ["outside allowed_paths: src/other.ts"]);
+  const dep = check(PLAN, [], "cell/C-002", {}, "", true);
+  assert.deepEqual(dep.problems, ["dependencies not merged yet: C-001"]);
 });
