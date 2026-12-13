@@ -1,5 +1,15 @@
 # Phase 0 cutover: Python gate to TypeScript gate
 
+## Amendments (read first; they override the rest of this document)
+Found while rehearsing this cutover on a clean clone on 2026-12-11.
+
+1. **Do not protect the engine through `protected_paths`.** Merged cells C-123 to C-128 list `engine/*.ts` in their allowed paths, and cells are immutable, so protecting those paths makes the plan invalid (9 errors) and every later cell would fail the gate. Instead the gate code is **pinned by the git tag `gate`**: every workflow checks the engine out from `refs/tags/gate` and takes the plan and config from the default branch. Engine, `src/plan.ts`, `package.json` and `package-lock.json` can change on `main` through cells, but a change affects the gate only when the owner moves the tag. `blueprint.yaml` stays unchanged.
+2. **Promoting gate changes.** Review `git diff gate..main -- engine src/plan.ts package.json package-lock.json`, then `git tag -f gate <sha> && git push -f origin gate`. This is the owner's approval of changes to the safety net.
+3. **Push order matters.** Create and push the tag first, then `main`; the new `validate-plan` workflow runs on the push and needs the tag.
+4. **Keep the golden parity tests.** `test/parity.test.ts`, `test/panel_parity.test.ts` and `test/fixtures.json.gz` do not run Python; after cutover they are the only record of how the Python gate behaved. Delete only the tests that execute Python: `test/engine_parity_lib.ts`, `test/engine_parity_static.test.ts`, `test/engine_parity_accept.test.ts`, and the fixture generator `test/gen_fixtures.py`.
+5. **The kit shipped to other repos is unchanged.** `src/kit.ts` still embeds the Python gate and workflows, and `scripts/embed_kit.py` reads an external `blueprint-kit` folder, not this repository's `tools/`. Do not run `init_blueprint` on this repository after the cutover: its update mode would restore the Python workflows. Migrating the kit to the engine is a later wave.
+6. `src/common.ts` told users to run `tools/validate_graph.py`; it now says `node engine/validate_graph.ts`.
+
 Owner only. It edits protected files (`.github/**`, `tools/**`), so no cell can do it. It is one commit on `main`.
 
 ## Preconditions

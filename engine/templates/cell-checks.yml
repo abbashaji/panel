@@ -57,11 +57,17 @@ jobs:
       matrix: ${{ steps.check.outputs.matrix }}
       runnable: ${{ steps.check.outputs.runnable }}
     steps:
-      - name: Trusted checkout (plan, config, engine)
+      - name: Trusted checkout (plan and config from the default branch)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: trusted
+          persist-credentials: false
+      - name: Pinned gate code (tag gate, moved only by the owner)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/gate
+          path: gate
           persist-credentials: false
       - name: Work checkout (the agent's code, untrusted)
         uses: actions/checkout@v4
@@ -73,9 +79,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Engine dependencies (trusted checkout)
+      - name: Engine dependencies (pinned gate checkout)
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-        working-directory: trusted
+        working-directory: gate
       - name: Static checks
         id: check
         env:
@@ -83,7 +89,7 @@ jobs:
           TITLE: ${{ inputs.title }}
           PREFLIGHT_FLAG: ${{ inputs.preflight && '--preflight' || '' }}
         run: |
-          node trusted/engine/gate.ts --mode check \
+          node gate/engine/gate.ts --mode check \
             --trusted trusted --work work \
             --branch "$BRANCH" --title "$TITLE" \
             --base-ref "origin/$DEFAULT_BRANCH" $PREFLIGHT_FLAG \
@@ -105,11 +111,17 @@ jobs:
       max-parallel: 4       # per cell; keep total under your plan's concurrent-job limit
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - name: Trusted checkout (engine)
+      - name: Trusted checkout (plan and config from the default branch)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: trusted
+          persist-credentials: false
+      - name: Pinned gate code (tag gate, moved only by the owner)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/gate
+          path: gate
           persist-credentials: false
       - name: Work checkout (the agent's code, untrusted)
         uses: actions/checkout@v4
@@ -124,9 +136,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Engine dependencies (trusted checkout)
+      - name: Engine dependencies (pinned gate checkout)
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-        working-directory: trusted
+        working-directory: gate
       - name: Project setup (runs inside the work checkout)
         # A project can own this step with .github/blueprint-setup.sh on the default branch (any language).
         # Without it, a Python default applies, so a brand-new repo needs no setup at all.
@@ -144,7 +156,7 @@ jobs:
           fi
       - name: Acceptance command
         run: |
-          node trusted/engine/gate.ts --mode run-one \
+          node gate/engine/gate.ts --mode run-one \
             --check-file check/check.json --work work \
             --index ${{ matrix.index }} --result results/acc-${{ matrix.index }}.json
       - name: Upload result
@@ -168,18 +180,24 @@ jobs:
       PR_NUMBER: ${{ inputs.pr_number }}
       HEAD_SHA: ${{ inputs.sha }}
     steps:
-      - name: Trusted checkout (engine only; the agent's code is never run in this job)
+      - name: Trusted checkout (plan and config; the agent's code is never run in this job)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: trusted
           persist-credentials: false
+      - name: Pinned gate code (tag gate, moved only by the owner)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/gate
+          path: gate
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Engine dependencies (trusted checkout)
+      - name: Engine dependencies (pinned gate checkout)
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-        working-directory: trusted
+        working-directory: gate
       - uses: actions/download-artifact@v4
         with:
           name: gate-check
@@ -193,7 +211,7 @@ jobs:
         id: agg
         continue-on-error: true
         run: |
-          node trusted/engine/gate.ts --mode aggregate \
+          node gate/engine/gate.ts --mode aggregate \
             --check-file check/check.json --results-dir results --summary summary/output.log
       - name: Fallback summary if the pipeline itself broke
         if: always()

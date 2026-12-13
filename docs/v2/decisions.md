@@ -31,3 +31,10 @@ Why: the cell gate merges into the default branch, so a long-lived v2 branch wou
 ## OD-7 Per-teammate invites and identity in phase 1
 Decision: yes. The owner creates an invite per teammate in the panel; the teammate enters it once on the connector sign-in page and her grant carries a name and a repo scope. Every grant is the single identity `owner` today (`src/auth.ts`).
 Why: scheduling per person, per-person claim limits, approver lists and the launcher-free entry routes of the brief (section 4.11) all depend on it.
+
+## OD-8 The gate is pinned by a git tag (added 2026-12-11)
+Decision: the workflows run the engine from the tag `gate`, not from the default branch. The plan, the config and the protected-path data still come from the default branch. Gate changes reach the gate only when the owner moves the tag.
+Why: the first design (protect the engine by path) is impossible once cells that own those paths are merged, and it would also block every future change to the plan rules. A pinned tag protects the safety net without freezing it.
+
+## OD-1 amendment (2026-12-11)
+The Python tools in `tools/` and the tests that execute them are deleted at the cutover, but the golden-fixture tests (`parity.test.ts`, `panel_parity.test.ts`, `fixtures.json.gz`) are kept. The kit that `init_blueprint` installs into other repositories still ships the Python gate until a later wave migrates it.

@@ -48,7 +48,7 @@ export function loadPlan(repo: string, snap: Snapshot, opts: EngineOptions): Loa
 
 export function invalidText(plan: Loaded): string {
   const shown = plan.errors.slice(0, 5).map((e) => ` - ${e}`);
-  const more = plan.errors.length > 5 ? [` - (+${plan.errors.length - 5} more; run tools/validate_graph.py)`] : [];
+  const more = plan.errors.length > 5 ? [` - (+${plan.errors.length - 5} more; run node engine/validate_graph.ts)`] : [];
   return ["INVALID_PLAN: fix the plan before running cells", ...shown, ...more].join("\n");
 }
 

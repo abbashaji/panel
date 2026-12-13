@@ -20,6 +20,7 @@ Call `next_cell(repo=abbashaji/panel)`. Pass `repo` in every tool call. If you w
 - Never edit protected files: `cells/**`, `blueprint.yaml`, `BLUEPRINT.md`, `tools/**`, `.github/**`, `acceptance/**`, `docs/decisions.md`. The phase 0 cutover is an owner commit.
 - The Python tools in `tools/` are the oracle for phase 0. Match their behaviour and output text exactly. Never change them.
 - Agents have no shell. Use `preflight` to run acceptance in CI before you submit.
+- The gate runs from the git tag `gate`. Changes to `engine/`, `src/plan.ts` or the package files merge on main but take effect only when the owner moves the tag. Never expect a gate fix to work before that.
 - Production is deployed only from a tag, by the owner. Nothing in a cell deploys.
 - Never type, request or store an admin key. A key was exposed in an earlier chat; assume it is rotated.
 

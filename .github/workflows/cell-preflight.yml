@@ -5,7 +5,7 @@ name: cell-preflight
 # result later (artifact "test-results", file output.log). Same checks, same parallel matrix as the real gate,
 # except the title, empty-diff and missing-output checks, which only make sense for finished work.
 #
-# The run title carries the cell id, so next_cell --ci sees that the cell's chat is waiting for CI, not dead.
+# The run title carries the cell id, so next_cell sees that the cell's chat is waiting for CI, not dead.
 run-name: preflight ${{ inputs.cell_id }}
 
 on:
