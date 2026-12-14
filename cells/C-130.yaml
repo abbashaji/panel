@@ -1,0 +1,19 @@
+id: C-130
+title: Phase 0 completion report and follow-ups (first cell through the TypeScript gate)
+priority: 20
+lease_minutes: 30
+goal: |
+  Write docs/v2/phase0-report.md: the record that phase 0 of the Panel v2 programme is complete, so a fresh chat can see what changed and what is left. Sections, each as a level 2 heading: '## What was delivered' (the TypeScript gate under engine/: io.ts, gate_core.ts, gate.ts, validate_graph.ts; wave A cells C-122 to C-129; parity proof of 45 scenarios against the Python gate; cutover done on 2026-12-11 by the owner); '## How the gate runs now' (workflows run the engine from the git tag gate; plan and config come from the default branch; engine, src/plan.ts and package files can change on main but reach the gate only when the owner moves the tag; promote with a review of git diff gate..main and git tag -f gate <sha> then git push -f origin gate; this cell is the first to pass through it); '## Verification' (the cutover patch applied to a fresh clone; typecheck clean; 549 tests passed on Linux with 4 skipped as before; the real plan of 128 cells validated by the TypeScript tool from a tag checkout); '## Known issues' (on Windows a few tests fail because they run POSIX commands such as sleep or expect LF line endings; the Linux CI is the gate that counts; the Python gate no longer exists in this repository but src/kit.ts still ships it to other repositories, so init_blueprint must not be run on this repository); '## Follow-ups for wave B' (skip POSIX-only tests on win32; migrate the kit that init_blueprint installs to the TypeScript engine and the pinned tag; staging Worker before phase 1; a panel inbox item that shows pending gate changes between the tag and main). Plain Markdown, no marketing tone, under 80 lines.
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/cutover-phase0.md
+allowed_paths:
+  - docs/v2/phase0-report.md
+outputs:
+  - docs/v2/phase0-report.md
+acceptance:
+  - cmd: |
+      f=docs/v2/phase0-report.md
+      test -s $f
+      for s in 'What was delivered' 'How the gate runs now' 'Verification' 'Known issues' 'Follow-ups for wave B'; do grep -q "## $s" $f || { echo missing $s; exit 1; }; done
+      test $(wc -l < $f) -le 80
