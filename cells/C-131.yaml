@@ -1,0 +1,25 @@
+id: C-131
+title: Refresh CONTINUE.md after phase 0 (cold-start drill finding)
+priority: 20
+lease_minutes: 30
+goal: |
+  The first cold-start drill (a fresh chat asked to read docs/v2/CONTINUE.md) found the file stale after the phase 0 cutover. Edit docs/v2/CONTINUE.md only, with old to new edits: (1) in Rules, remove the bullet saying the Python tools are the oracle and replace it with: Phase 0 is complete, the TypeScript engine under engine/ is the only gate implementation and the Python gate no longer exists in this repository (src/kit.ts still ships it to other repositories); (2) change 'The phase 0 cutover is an owner commit.' to say changes to protected files are owner commits; (3) in the admin key bullet replace the sentence about assuming rotation with: planners and Stewards work through the Steward code, never a key; (4) the Phases heading becomes a status record note: each completed phase has a report in docs/v2/ and a shallow clone cannot show history, so read the reports; (5) the table header's last column becomes Status and the phase 0 row says: Complete on 2026-12-11, cells C-122 to C-130, see docs/v2/phase0-report.md; (6) replace the sentence about wave B being planned after the cutover with: the next wave to plan is wave B, phase 1 plus the follow-ups in docs/v2/phase0-report.md, and the last cell of every phase must update this table and add that phase's report; (7) in the cold-start drill replace 'Pass only if the answer matches this file.' with the expected answer: the phase in progress is the first row not complete (today phase 1, not planned yet), no cell is ready, the next step is to plan the wave with the planner prompt; pass only if the answer says so and names no cell to claim. Keep the file at 90 lines or fewer.
+after:
+  - C-122
+  - C-130
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/phase0-report.md
+allowed_paths:
+  - docs/v2/CONTINUE.md
+outputs:
+  - docs/v2/CONTINUE.md
+acceptance:
+  - cmd: |
+      f=docs/v2/CONTINUE.md
+      test $(wc -l < $f) -le 90
+      grep -q 'next_cell' $f
+      grep -q 'phase0-report.md' $f
+      ! grep -q 'oracle for phase 0' $f
+      ! grep -q 'owner has done the phase 0 cutover' $f
+      ! grep -q 'Pass only if the answer matches this file' $f
