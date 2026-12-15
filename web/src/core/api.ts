@@ -1,5 +1,5 @@
 import { buildMockState, bumpMockVersion, mockClearFeedback, mockRelease, mockReserve, mockUnreserve, mockVersion } from "./mock";
-import type { PanelState, PanelStatus, ReserveResult, StewardReleaseBody, StewardReleaseResult } from "./types";
+import type { PanelState, PanelStatus, ProposalView, ReserveResult, StewardReleaseBody, StewardReleaseResult } from "./types";
 
 // Typed client for the Worker. Same origin, cookie auth (bp_panel), no CORS. See docs/panel-contracts.md section 3.
 
@@ -109,11 +109,59 @@ export async function login(password: string): Promise<void> {
   await post("/login", { password });
 }
 
+const PROPOSAL_STATUSES = ["proposed", "published", "partial"] as const;
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
+/**
+ * Reads the optional `proposals` array of the state (snake_case on the wire). Absent or malformed means empty.
+ * An entry without a wave, a tree_sha or a known status is dropped (never guessed, so Publish cannot act on it); so is a cell without an id.
+ */
+export function parseProposals(v: unknown): ProposalView[] {
+  if (!Array.isArray(v)) return [];
+  const out: ProposalView[] = [];
+  for (const item of v) {
+    if (typeof item !== "object" || item === null) continue;
+    const p = item as Record<string, unknown>;
+    const status = PROPOSAL_STATUSES.find((s) => s === p.status);
+    if (typeof p.wave !== "string" || p.wave === "" || typeof p.tree_sha !== "string" || p.tree_sha === "" || !status) continue;
+    const cells: ProposalView["cells"] = [];
+    for (const c of Array.isArray(p.cells) ? p.cells : []) {
+      if (typeof c !== "object" || c === null) continue;
+      const r = c as Record<string, unknown>;
+      if (typeof r.id !== "string" || r.id === "") continue;
+      cells.push({
+        id: r.id,
+        title: typeof r.title === "string" ? r.title : "",
+        after: strings(r.after),
+        outputs: strings(r.outputs),
+        allowedPaths: strings(r.allowed_paths),
+        commands: strings(r.commands),
+      });
+    }
+    out.push({
+      wave: p.wave,
+      title: typeof p.title === "string" ? p.title : p.wave,
+      final: p.final === true,
+      status,
+      treeSha: p.tree_sha,
+      cells,
+    });
+  }
+  return out;
+}
+
 export async function getState(repo: string): Promise<PanelState> {
   if (!mock) {
     try {
       const res = await call(`/state?repo=${encodeURIComponent(repo)}`);
-      return (await res.json()) as PanelState;
+      const raw = (await res.json()) as (Omit<PanelState, "proposals"> & { proposals?: unknown }) | null;
+      if (typeof raw !== "object" || raw === null) return raw as unknown as PanelState;
+      const { proposals, ...rest } = raw;
+      const parsed = parseProposals(proposals);
+      return parsed.length > 0 ? { ...rest, proposals: parsed } : rest;
     } catch (e) {
       if (!fallBackToMock(e)) throw e;
     }
@@ -207,6 +255,13 @@ export async function stewardRelease(repo: string, adminKey: string): Promise<St
   const body: StewardReleaseBody = { repo, admin_key: adminKey };
   const res = await post("/steward-release", body);
   return (await res.json()) as StewardReleaseResult;
+}
+
+/** Admin action: publishes a proposed wave. `adminKey` is typed by the user per action; never store it. 403 gives ApiError status 403. Resolves to the text for a toast. */
+export async function publishProposal(repo: string, wave: string, treeSha: string, adminKey: string): Promise<string> {
+  if (mock) return `OK mock: published ${wave} (sample)`;
+  const res = await post("/proposals/publish", { repo, wave, tree_sha: treeSha, admin_key: adminKey });
+  return (await actionResult(res)).text;
 }
 
 /** Answer of POST /steward-code: a short-lived one-time code for the steward link. */

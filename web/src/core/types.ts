@@ -80,6 +80,25 @@ export interface PanelState {
   steward?: PanelSteward;
   stale?: boolean;
   healLog?: { cell: string; kind: string; at: string; note: string }[];
+  /** Absent when there are no proposals (docs/v2/proposals.md). */
+  proposals?: ProposalView[];
+}
+
+/** One proposed wave of cells, read from proposals/<wave>/ on main. status is computed from git. */
+export interface ProposalView {
+  wave: string;
+  title: string;
+  final: boolean;
+  status: "proposed" | "published" | "partial";
+  treeSha: string;
+  cells: {
+    id: string;
+    title: string;
+    after: string[];
+    outputs: string[];
+    allowedPaths: string[];
+    commands: string[];
+  }[];
 }
 
 export interface ReserveResult {
