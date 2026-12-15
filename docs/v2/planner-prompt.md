@@ -1,3 +1,5 @@
+Deprecated: use a planning cell and the Publish button (docs/v2/proposals.md). Kept as a fallback.
+
 # Planner prompt for Panel v2 (until the panel can plan by itself)
 
 Use this once per wave. The panel's Steward button mints the one-time code. Paste the text below into a fresh chat that has the kit connector, with the code filled in and the task line chosen.
