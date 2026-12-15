@@ -1,4 +1,4 @@
-id: C-150
+id: C-152
 title: Plan wave C (the rest of phase 1 and phase 2)
 goal: |
   This is a planning cell. Follow the section 'Planning protocol' of docs/v2/proposals.md exactly. Plan wave C of the Panel v2 programme as a proposal under proposals/wave-c/ (PROPOSAL.md and one yaml file per cell).
@@ -22,3 +22,4 @@ acceptance:
 after:
   - C-144
   - C-149
+  - C-151

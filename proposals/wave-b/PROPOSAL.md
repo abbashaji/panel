@@ -13,14 +13,14 @@ Final: no
 | C-147 | Wire the Worker routes, state fields and invite sign-in | C-145, C-146 | test/worker_routes.test.ts, docs/v2/api-wave-b.md |
 | C-148 | Remove admin_key from every connector tool | C-147 | test/no_admin_key.test.ts |
 | C-149 | Panel Inbox, status view, gate promote and Team page | C-148 | test/panel_inbox.test.ts |
-| C-150 | Plan wave C (rest of phase 1 and phase 2) | C-144, C-149 | proposals/wave-c/PROPOSAL.md |
+| C-152 | Plan wave C (rest of phase 1 and phase 2) | C-144, C-149, C-151 | proposals/wave-c/PROPOSAL.md |
 
 ## Scope
 Follow-ups from docs/v2/phase0-report.md: C-151 (Windows tests), C-141 (staging Worker), C-142 (kit migration), and the gate-pending part of C-145 and C-149 (the Inbox item with promote).
 
 Phase 1 of docs/v2/design-brief.md as decided in docs/v2/decisions.md: artifact kinds and content-addressed approvals (C-143), automatic protection (C-144), decisions inbox and computed status view (C-145, C-149), per-teammate invites and grants (C-146, C-147, C-149), removal of admin_key from every connector tool (C-148).
 
-## What remains of phase 1 (planned in wave C by C-150)
+## What remains of phase 1 (planned in wave C by C-152)
 - Registering artifact_kinds, context-free approvers and the first decisions in blueprint.yaml: blueprint.yaml is protected, so this is an owner commit prepared as owner steps.
 - Converting OD-1 to OD-8 into decision artifacts for the owner to approve in the panel, and retiring docs/decisions.md as the only log.
 - The phase 1 acceptance drill, docs/v2/phase1-report.md, the update of the phase table in docs/v2/CONTINUE.md, and the v1.1.0 release steps.
@@ -39,7 +39,7 @@ The plan validator treats a directory in allowed_paths as owning everything unde
 - OD-8: C-142, C-143, C-144 and C-145 change engine/ or src/ and reach the gate only when the owner moves the tag gate. C-144 writes an owner-steps file for that.
 
 ## Assumptions and unverified points
-- Ids: C-140 was taken by another cell while this wave was planned, so the wave uses C-141 to C-150 and the Windows tests cell was renumbered to C-151, ordered after every existing cell including C-140. The closing cell is therefore C-150, not the highest id. The validator is the check.
+- Ids: C-140 was taken by another cell while this wave was planned, so the wave uses C-141 to C-149 and C-151, the Windows tests cell, ordered after every existing cell including C-140. The closing cell is C-152 so that the last cell is the Plan wave cell the validator requires; C-150 is left unused. The validator is the check.
 - [UNVERIFIED] The names of the Worker, connector-tool and panel source files. Only src/auth.ts, src/kit.ts, src/plan.ts, engine/*.ts and the parity tests are named in the docs this cell read. C-147 to C-149 therefore own src/ as a directory and tell the agent where to start.
 - [UNVERIFIED] That the Worker's GitHub token may commit to approvals/ and move the tag gate. C-145 uses an injected client and falls back to printing the owner commands. The design brief lists the commit permission as unverified.
 - [UNVERIFIED] That wrangler accepts a .jsonc configuration in the owner's installed version. C-141 matches the format of the production configuration if it differs.
