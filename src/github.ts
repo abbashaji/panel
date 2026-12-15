@@ -11,6 +11,7 @@ import {
   type GitHubApi,
   type MergeResult,
   type PrRef,
+  type ProposalsTree,
   type RunRef,
   type Snapshot,
   type TreeEntry,
@@ -99,6 +100,20 @@ query($owner:String!,$name:String!,$after:String!){
       pageInfo{ hasNextPage endCursor }
       nodes{ name target{ ... on Commit{ oid message committedDate tree{ oid } } } }
     }
+  }
+}`;
+
+// proposals/ in one request: the tree sha, every wave directory (with its own tree sha) and the text of the files in it.
+const PROPOSALS_QUERY = `
+query($owner:String!,$name:String!,$e:String!){
+  repository(owner:$owner,name:$name){
+    o: object(expression:$e){ ... on Tree{
+      oid
+      entries{ name type object{ ... on Tree{
+        oid
+        entries{ name type object{ ... on Blob{ text isBinary isTruncated } } }
+      } } }
+    } }
   }
 }`;
 
@@ -282,6 +297,30 @@ export function createGitHubApi(token: string, fetchImpl: FetchLike = fetch as F
       const entries = d.repository?.o?.entries;
       if (!Array.isArray(entries)) return null;
       return entries.map((e: any) => (e.type === "tree" ? `${e.name}/` : e.name));
+    },
+
+    async proposalsTree(repo, ref): Promise<ProposalsTree | null> {
+      const [owner, name] = split(repo);
+      const d = await gql(PROPOSALS_QUERY, { owner, name, e: `${ref}:proposals` });
+      const root = d.repository?.o;
+      if (!root || !Array.isArray(root.entries)) return null;
+      const files: Record<string, string> = {};
+      const waveShas: Record<string, string> = {};
+      for (const w of root.entries) {
+        const wt = w?.object;
+        if (w?.type !== "tree" || !wt || !Array.isArray(wt.entries)) continue;
+        let any = false;
+        for (const f of wt.entries) {
+          const b = f?.object;
+          if (f?.type !== "blob" || !b || b.isBinary || typeof b.text !== "string") continue;
+          if (b.isTruncated) throw new ApiError(`proposals/${w.name}/${f.name} is too large to read through the API`);
+          files[`proposals/${w.name}/${f.name}`] = b.text;
+          any = true;
+        }
+        if (any) waveShas[w.name] = wt.oid;
+      }
+      if (!Object.keys(waveShas).length) return null;
+      return { treeSha: root.oid, files, waveShas };
     },
 
     async commitFiles(repo, parentOid, baseTreeOid, entries: TreeEntry[], message) {

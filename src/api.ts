@@ -56,6 +56,13 @@ export interface MergeResult {
   files?: string[]; // on conflict: the files changed on both sides (best effort, may be absent)
 }
 
+/** proposals/ at a ref (docs/v2/proposals.md): the files of every wave and the git tree sha of each wave directory. */
+export interface ProposalsTree {
+  treeSha: string; // git tree sha of proposals/
+  files: Record<string, string>; // proposals/<wave>/<file> -> text
+  waveShas: Record<string, string>; // wave -> git tree sha of proposals/<wave>
+}
+
 export interface GitHubApi {
   /** One round trip: main commit/tree, cells/*.yaml, blueprint.yaml, cell/* branches, merge history. */
   snapshot(repo: string, mainBranch: string, historyPages: number): Promise<Snapshot>;
@@ -63,6 +70,8 @@ export interface GitHubApi {
   readFiles(repo: string, ref: string, paths: string[]): Promise<Record<string, string | null>>;
   /** Names in a directory (suffix "/" for sub-directories); null if the path is not a directory. */
   listDir(repo: string, ref: string, path: string): Promise<string[] | null>;
+  /** Optional and additive. proposals/ at a ref in ONE round trip; null when proposals/ does not exist (or holds no wave with files). */
+  proposalsTree?(repo: string, ref: string): Promise<ProposalsTree | null>;
   /** New commit with the given file changes on top of parent. Does not move any branch. */
   commitFiles(repo: string, parentOid: string, baseTreeOid: string, entries: TreeEntry[], message: string): Promise<string>;
   /** New commit that reuses an existing tree (a lock / heartbeat commit). Does not move any branch. */

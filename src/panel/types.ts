@@ -95,6 +95,30 @@ export interface PanelSteward {
   problems: number;
 }
 
+export type PanelProposalStatus = "proposed" | "published" | "partial";
+
+/** One proposed cell as the publish dialog shows it before the owner is asked for the key (docs/v2/proposals.md, State field). */
+export interface PanelProposalCell {
+  id: string;
+  title: string;
+  after: string[];
+  outputs: string[];
+  allowed_paths: string[];
+  commands: string[];
+}
+
+export interface PanelProposal {
+  /** slug of the directory proposals/<wave> */
+  wave: string;
+  title: string;
+  final: boolean;
+  /** computed from git, never stored: none / all / some of the cell ids exist in cells/ on main */
+  status: PanelProposalStatus;
+  /** git tree sha of proposals/<wave> on main */
+  tree_sha: string;
+  cells: PanelProposalCell[];
+}
+
 export interface PanelState {
   /** owner/name */
   repo: string;
@@ -113,6 +137,8 @@ export interface PanelState {
   healLog?: { cell: string; kind: string; at: string; note: string }[];
   /** set only when GitHub could not be read and this is an earlier state (at most 10 minutes old); since = ISO time of that state */
   stale?: { reason: string; since: string };
+  /** proposals/<wave> on main, sorted by wave (docs/v2/proposals.md); absent when there are none or they could not be read */
+  proposals?: PanelProposal[];
 }
 
 export interface ReserveResult {

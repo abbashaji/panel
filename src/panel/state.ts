@@ -4,6 +4,7 @@ import type { GitHubApi, Snapshot } from "../api.ts";
 import { getReservation, type ReserveKv } from "../claim.ts";
 import { branchOf, loadPlan, mergedOf, short, type EngineOptions } from "../common.ts";
 import { createGitHubApi } from "../github.ts";
+import { PROPOSAL_DIR, parseProposal, proposalStatus, summarizeProposal } from "../proposals.ts";
 import {
   claimsFromBranches,
   computeState,
@@ -19,7 +20,7 @@ import {
 } from "../plan.ts";
 import { STEWARD_BRANCH, isStalled, readTip, stewardStatus, type LeaseTip, type StewardStatus } from "../steward.ts";
 import { isFeedback, isRelease, parseTrailers, subjectOf } from "../trailers.ts";
-import type { CellType, PanelCell, PanelCounts, PanelDepend, PanelEnv, PanelState, PanelSteward, PanelStatus } from "./types.ts";
+import type { CellType, PanelCell, PanelCounts, PanelDepend, PanelEnv, PanelProposal, PanelState, PanelSteward, PanelStatus } from "./types.ts";
 
 export interface PanelDeps {
   api?: GitHubApi;
@@ -237,6 +238,37 @@ async function stewardOf(api: GitHubApi, repo: string, snap: { branches: Record<
 }
 
 /** The reservation fields and the Steward lease age change without any git change, so they are never served from the cache. */
+/**
+ * The proposals field (docs/v2/proposals.md): ONE proposalsTree call per state build, kept with the cached state (so no new polling).
+ * An api without the method, no proposals/ directory or any failure leaves the field out; it never breaks the state.
+ */
+async function proposalsOf(api: GitHubApi, repo: string, ref: string, cellFileNames: string[]): Promise<PanelProposal[] | undefined> {
+  try {
+    const tree = await api.proposalsTree?.(repo, ref);
+    if (!tree) return undefined;
+    const onMain = cellFileNames.map((n) => /^(C-\d{3,})\.yaml$/.exec(n)?.[1]).filter((x): x is string => !!x);
+    const prefix = `${PROPOSAL_DIR}/`;
+    const out: PanelProposal[] = [];
+    for (const wave of Object.keys(tree.waveShas).sort()) {
+      const dir = `${prefix}${wave}/`;
+      const files: Record<string, string> = {};
+      for (const [path, text] of Object.entries(tree.files)) if (path.startsWith(dir)) files[path.slice(dir.length)] = text;
+      const proposal = parseProposal(wave, files);
+      out.push({
+        wave,
+        title: proposal.title,
+        final: proposal.final,
+        status: proposalStatus(proposal.cells.map((c) => c.id), onMain),
+        tree_sha: tree.waveShas[wave],
+        cells: summarizeProposal(proposal),
+      });
+    }
+    return out.length ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function withReservations(env: PanelEnv, repo: string, state: PanelState, steward?: PanelSteward): Promise<PanelState> {
   const cells = await Promise.all(
     state.cells.map(async (c) => ({ ...c, ...(c.status === "done" ? UNRESERVED : await reservationOf(env, repo, c.id)) })),
@@ -439,6 +471,7 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
   }
 
   const healLog = buildHealLog(ids.flatMap((id) => healsByCell[id] ?? []));
+  const proposals = await proposalsOf(api, repo, opts.mainBranch, Object.keys(snap.cellFiles));
   const out: PanelState = {
     repo,
     project: String(cfg.project ?? repo.split("/")[1] ?? repo),
@@ -449,6 +482,7 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
     bottleneck,
     steward: await stewardOf(api, repo, snap, leaseMinutes, now, human.size + split.size),
     ...(healLog.length ? { healLog } : {}),
+    ...(proposals ? { proposals } : {}),
   };
   cache.set(ck, { key, at: now, state: out });
   return out;

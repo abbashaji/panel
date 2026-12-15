@@ -5,7 +5,8 @@ import { RESERVE_TTL_SECONDS, clearReservation, getReservation, setReservation, 
 import type { GitHubApi } from "../api.ts";
 import { claimsFromBranches, computeState, parseRuns } from "../plan.ts";
 import { loadPlan, mergedOf, type EngineOptions } from "../common.ts";
-import { resolveRepo } from "../engine.ts";
+import { publishPlan, resolveRepo } from "../engine.ts";
+import { PROPOSAL_DIR, parseProposal, proposalStatus, validateProposal } from "../proposals.ts";
 import { createGitHubApi } from "../github.ts";
 import { isFeedback, isRelease, parseTrailers } from "../trailers.ts";
 import { engineOptions, toolHandlers } from "../tools.ts";
@@ -18,7 +19,7 @@ import type { PanelEnv, PanelStatus, PanelSteward, ReserveResult, StewardCodeRes
 
 const CELL_RE = /^C-\d{3,5}$/;
 const WHO_RE = /^[\w .-]{1,40}$/;
-const OWNED = new Set(["/panel/api/reserve", "/panel/api/unreserve", "/panel/api/release", "/panel/api/clear-feedback", "/panel/api/steward-release", "/panel/api/steward-code"]);
+const OWNED = new Set(["/panel/api/reserve", "/panel/api/unreserve", "/panel/api/release", "/panel/api/clear-feedback", "/panel/api/steward-release", "/panel/api/steward-code", "/panel/api/proposals/publish"]);
 const CODE_RATE_MAX = 5; // codes per minute per repo
 
 /** The cell after the write, computed by the same logic as GET /panel/api/state. */
@@ -140,6 +141,63 @@ async function stewardAfter(env: PanelEnv, repo: string, deps: ActionDeps, api: 
   }
 }
 
+const WAVE_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/;
+const TREE_SHA_RE = /^[0-9a-f]{40,64}$/i;
+const PUBLISH_RATE_MAX = 5; // publish attempts per minute per repo
+
+function refuse(status: number, text: string): Response {
+  return json(status, { ok: false, result: text.slice(0, 2000) });
+}
+
+/**
+ * POST /panel/api/proposals/publish (docs/v2/proposals.md, Publish action). The admin gate in handlePanelAction already ran.
+ * The key is never read here, stored, logged or echoed; errors from GitHub are never passed on.
+ */
+async function publishProposalAction(env: PanelEnv, repo: string, body: any, deps: ActionDeps): Promise<Response> {
+  const wave = body.wave;
+  if (typeof wave !== "string" || !WAVE_RE.test(wave)) return json(400, { error: "bad_wave" });
+  const treeSha = body.tree_sha;
+  if (typeof treeSha !== "string" || !TREE_SHA_RE.test(treeSha)) return json(400, { error: "bad_tree_sha" });
+  const kv = env.OAUTH_KV as unknown as StewardCodeKv | undefined;
+  if (!kv) return json(503, { error: "kv_unavailable" });
+  try {
+    const rateKey = `proposalpublish-rate:${repo}:${Math.floor(Date.now() / 60000)}`;
+    const used = Number.parseInt((await kv.get(rateKey)) ?? "0", 10) || 0;
+    if (used >= PUBLISH_RATE_MAX) return json(429, { error: "rate_limited" }, { "retry-after": "60" });
+    await kv.put(rateKey, String(used + 1), { expirationTtl: 120 });
+  } catch {
+    return json(503, { error: "kv_unavailable" });
+  }
+  try {
+    const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
+    const opts = deps.opts ?? engineOptions(env);
+    const pt = (await api.proposalsTree?.(repo, opts.mainBranch)) ?? null;
+    const current = pt?.waveShas[wave];
+    if (!pt || !current) return refuse(404, `NO_PROPOSAL ${wave}: there is no proposals/${wave}/ on ${opts.mainBranch}`);
+    if (current !== treeSha.toLowerCase()) return refuse(409, "proposal changed, reload and review again");
+    const prefix = `${PROPOSAL_DIR}/${wave}/`;
+    const files: Record<string, string> = {};
+    for (const [p, c] of Object.entries(pt.files)) if (p.startsWith(prefix)) files[p.slice(prefix.length)] = c;
+    const proposal = parseProposal(wave, files);
+    const snap = await api.snapshot(repo, opts.mainBranch, 0);
+    const existing = Object.keys(snap.cellFiles)
+      .map((n) => /^(C-\d{3,})\.yaml$/.exec(n)?.[1])
+      .filter((x): x is string => !!x);
+    if (proposal.cells.length > 0 && proposalStatus(proposal.cells.map((c) => c.id), existing) === "published") {
+      return refuse(409, `ALREADY_PUBLISHED ${wave}: all its cells are already in cells/`);
+    }
+    const v = validateProposal({ blueprint: snap.blueprint, cellFiles: snap.cellFiles, proposal });
+    if (v.errors.length) return refuse(422, ["REJECTED (nothing committed): the proposal is invalid", ...v.errors.slice(0, 12).map((e) => ` - ${e}`)].join("\n"));
+    const text = await publishPlan(api, repo, opts, { cells: proposal.cells, message: `publish ${wave}` });
+    if (!/^OK\b/.test(text)) return refuse(409, text);
+    clearPanelCache();
+    await bumpRepo(env, repo);
+    return json(200, { ok: true, result: text.slice(0, 2000) });
+  } catch {
+    return json(502, { error: "upstream_error" });
+  }
+}
+
 export async function handlePanelAction(
   req: Request,
   env: PanelEnv,
@@ -189,6 +247,7 @@ export async function handlePanelAction(
       return json(503, { error: "kv_unavailable" });
     }
   }
+  if (path === "/panel/api/proposals/publish") return publishProposalAction(env, r.repo, body, deps);
   if (path === "/panel/api/steward-release") {
     try {
       const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);

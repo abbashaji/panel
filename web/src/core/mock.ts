@@ -126,6 +126,33 @@ export function buildMockState(now: number = Date.now()): PanelState {
     counts,
     cells,
     bottleneck,
+    proposals: [
+      {
+        wave: "wave-b",
+        title: "Wave B: proposals in the panel",
+        final: false,
+        status: "proposed",
+        treeSha: "0f1e2d3c4b5a69788796a5b4c3d2e1f001122334",
+        cells: [
+          {
+            id: "C-020",
+            title: "Proposal list view",
+            after: ["C-004"],
+            outputs: ["web/src/views/Proposals.tsx"],
+            allowedPaths: ["web/src/views/Proposals.tsx"],
+            commands: ["npm --prefix web test", "npm --prefix web run build"],
+          },
+          {
+            id: "C-021",
+            title: "Plan wave C",
+            after: ["C-020"],
+            outputs: ["proposals/wave-c/PROPOSAL.md"],
+            allowedPaths: ["proposals/wave-c/**"],
+            commands: ["npm test"],
+          },
+        ],
+      },
+    ],
   };
 }
 
