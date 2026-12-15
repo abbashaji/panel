@@ -1,0 +1,41 @@
+// Staging Worker for the panel. Mirrors the production wrangler.toml at the repo root,
+// with its own name, its own KV namespace and its own Durable Object (decision OD-6).
+// Paths resolve relative to THIS file, so they point two levels up.
+// Keep comments on their own lines: scripts/deploy-staging.sh strips full-line comments before parsing.
+{
+  "name": "blueprint-mcp-staging",
+  "main": "../../src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      // Owner: replace with the id of the STAGING namespace (see OWNER-STEPS.md). Never use the production id.
+      "id": "REPLACE_WITH_STAGING_KV_ID"
+    }
+  ],
+
+  "vars": {
+    "ALLOWED_REPOS": "abbashaji/*",
+    "MAIN_BRANCH": "main",
+    "HISTORY_PAGES": "3"
+  },
+
+  "assets": {
+    "directory": "../../web/dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+
+  // A Durable Object namespace belongs to one Worker name, so this one is separate from production.
+  "durable_objects": {
+    "bindings": [
+      { "name": "PANEL_HUB", "class_name": "PanelHub" }
+    ]
+  },
+
+  "migrations": [
+    { "tag": "staging-v1", "new_sqlite_classes": ["PanelHub"] }
+  ]
+}
