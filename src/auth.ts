@@ -3,6 +3,32 @@
 import { extFetch } from "./ext.ts";
 import type { Env } from "./index.ts";
 
+/** What a connector grant carries: who it is and which repositories (owner/name) it may work on. "*" = all. */
+export type Grant = { name: string; repos: string[] };
+
+export const OWNER_GRANT: Grant = { name: "owner", repos: ["*"] };
+
+/** Grants issued before invites existed have empty props and are the owner. Anything else must be well formed. */
+function grantOf(grant: unknown): Grant | null {
+  if (typeof grant !== "object" || grant === null || Array.isArray(grant)) return null;
+  if (Object.keys(grant).length === 0) return OWNER_GRANT;
+  const { name, repos } = grant as Record<string, unknown>;
+  if (typeof name !== "string" || !name || !Array.isArray(repos) || !repos.every((r) => typeof r === "string")) return null;
+  return { name, repos: repos as string[] };
+}
+
+export function identityOf(grant: unknown): string {
+  const g = grantOf(grant);
+  if (!g) throw new Error("malformed grant");
+  return g.name;
+}
+
+export function canWork(grant: unknown, repo: string): boolean {
+  const g = grantOf(grant);
+  if (!g || !repo) return false;
+  return g.repos.some((r) => (r === "*" && g.name === OWNER_GRANT.name) || (r !== "*" && r.toLowerCase() === repo.toLowerCase()));
+}
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 function page(body: string, status = 200): Response {
@@ -67,7 +93,7 @@ export const AuthHandler = {
         userId: "owner",
         metadata: { label: "blueprint-mcp" },
         scope: info.scope,
-        props: {},
+        props: { ...OWNER_GRANT },
       });
       return Response.redirect(redirectTo, 302);
     }
