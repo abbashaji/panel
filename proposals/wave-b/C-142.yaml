@@ -22,3 +22,13 @@ acceptance:
   - cmd: '! grep -q cell_gate.py src/kit.ts'
 after:
   - C-140
+  - C-117
+  - C-123
+  - C-124
+  - C-125
+  - C-126
+  - C-127
+  - C-128
+  - C-134
+  - C-135
+  - C-136

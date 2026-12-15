@@ -30,3 +30,8 @@ acceptance:
   - cmd: test -s docs/v2/owner-steps-gate-protection.md
 after:
   - C-143
+  - C-123
+  - C-124
+  - C-125
+  - C-127
+  - C-128
