@@ -41,55 +41,64 @@ const WRITE_CALLS = new Set(["commitFiles", "commitEmpty", "createBranch", "fast
 const state = (fx: FakeGitHub) => JSON.stringify({ refs: [...fx.refs].sort(), commits: fx.commits.size, prs: fx.prs.length, dispatched: fx.dispatched.length });
 const writes = (fx: FakeGitHub) => fx.calls.filter((c) => WRITE_CALLS.has(c));
 
+/** Env with a code store, the Steward handlers, and start(): steward_next with a fresh one-time code. */
+function rig(fx: FakeGitHub, over: Partial<Env> = {}) {
+  const kv = fakeKv(() => fx.clock);
+  const env = envOf({ ADMIN_TOKEN: KEY, OAUTH_KV: kv as any, ...over });
+  const h = steward(fx, env);
+  const start = async (args: Record<string, unknown> = {}) => h.steward_next({ ...args, code: await mintStewardCode(kv, "o/r") });
+  return { env, h, start };
+}
+
 test("the Steward handlers are exactly three, and the cell tools stay at 11", () => {
   const fx = seed();
   assert.deepEqual(Object.keys(steward(fx, envOf())).sort(), ["steward_next", "steward_note", "steward_release"]);
   assert.equal(Object.keys(toolHandlers(envOf(), opts(fx), () => fx)).length, 11);
 });
 
-test("ADMIN_TOKEN unset: all three Steward tools are off and write nothing", async () => {
+test("ADMIN_TOKEN unset or not: without a code or session all three Steward tools write nothing", async () => {
   const fx = seed();
   const h = steward(fx, envOf());
   fx.calls.length = 0;
   const before = state(fx);
   for (const key of [undefined, KEY]) {
-    assert.ok((await h.steward_next({ admin_key: key })).startsWith("ADMIN_NOT_CONFIGURED"));
-    assert.ok((await h.steward_note({ cell_id: "C-000", note: "hi", admin_key: key })).startsWith("ADMIN_NOT_CONFIGURED"));
-    assert.ok((await h.steward_release({ session: "steward-u1", handoff: true, admin_key: key })).startsWith("ADMIN_NOT_CONFIGURED"));
+    assert.ok((await h.steward_next({ admin_key: key })).startsWith("NOT_STEWARD"));
+    assert.ok((await h.steward_note({ cell_id: "C-000", note: "hi", admin_key: key })).startsWith("NOT_STEWARD"));
+    assert.ok((await h.steward_release({ session: "steward-u1", handoff: true, admin_key: key })).startsWith("NOT_STEWARD"));
   }
   assert.equal(state(fx), before);
   assert.deepEqual(writes(fx), []);
   assert.ok(!fx.refs.has("steward/lease"));
 });
 
-test("wrong or missing key: ADMIN_ONLY text, no lease, and an existing lease does not move", async () => {
+test("no session: NOT_STEWARD with any key, no lease, and an existing lease does not move", async () => {
   const fx = seed();
-  const h = steward(fx, envOf({ ADMIN_TOKEN: KEY }));
+  const { h, start } = rig(fx);
   fx.calls.length = 0;
   const before = state(fx);
-  const bad = [undefined, "", "wrong", KEY + "x"];
+  const bad = [undefined, "", "wrong", KEY];
   for (const key of bad) {
-    assert.ok((await h.steward_next({ admin_key: key })).startsWith("ADMIN_ONLY"));
-    assert.ok((await h.steward_note({ cell_id: "C-000", note: "hi", admin_key: key })).startsWith("ADMIN_ONLY"));
-    assert.ok((await h.steward_release({ session: "steward-u1", handoff: true, admin_key: key })).startsWith("ADMIN_ONLY"));
+    assert.ok((await h.steward_next({ admin_key: key })).startsWith("NOT_STEWARD"));
+    assert.ok((await h.steward_note({ cell_id: "C-000", note: "hi", admin_key: key })).startsWith("NOT_STEWARD"));
+    assert.ok((await h.steward_release({ session: "steward-u1", handoff: true, admin_key: key })).startsWith("NOT_STEWARD"));
   }
   assert.equal(state(fx), before);
   assert.deepEqual(writes(fx), []);
   assert.ok(!fx.refs.has("steward/lease"));
-  const started = await h.steward_next({ admin_key: KEY });
+  const started = await start();
   const session = sessionOf(started);
   const tip = fx.refs.get("steward/lease");
   for (const key of bad) {
-    assert.ok((await h.steward_next({ admin_key: key, session })).startsWith("ADMIN_ONLY"));
-    assert.ok((await h.steward_release({ session, handoff: true, admin_key: key })).startsWith("ADMIN_ONLY"));
+    assert.ok((await h.steward_next({ admin_key: key, session })).startsWith("NOT_STEWARD"));
+    assert.ok((await h.steward_release({ session, handoff: true, admin_key: key })).startsWith("NOT_STEWARD"));
   }
   assert.equal(fx.refs.get("steward/lease"), tip);
 });
 
 test("start, refresh, release, resume", async () => {
   const fx = seed();
-  const h = steward(fx, envOf({ ADMIN_TOKEN: KEY }));
-  const a = await h.steward_next({ admin_key: KEY, who: "alice" });
+  const { h, start } = rig(fx);
+  const a = await start({ who: "alice" });
   assert.ok(a.startsWith("STEWARD_STARTED session=steward-"), a);
   assert.ok(a.includes("repo=o/r"));
   assert.ok(a.includes("STEWARD BRIEFING for"));
@@ -97,13 +106,13 @@ test("start, refresh, release, resume", async () => {
   const session = sessionOf(a);
   assert.ok(fx.refs.has("steward/lease"));
   const tip1 = fx.refs.get("steward/lease");
-  const b = await h.steward_next({ admin_key: KEY, session });
+  const b = await h.steward_next({ steward_session: session });
   assert.ok(b.startsWith("STEWARD_REFRESHED session=" + session), b);
   assert.ok(b.includes("STEWARD BRIEFING for"));
   assert.notEqual(fx.refs.get("steward/lease"), tip1);
-  const rel = await h.steward_release({ admin_key: KEY, session, handoff: true });
+  const rel = await h.steward_release({ steward_session: session, handoff: true });
   assert.ok(rel.startsWith("STEWARD_RELEASED: handed off"), rel);
-  const c = await h.steward_next({ admin_key: KEY, who: "bob" });
+  const c = await start({ who: "bob" });
   assert.ok(c.startsWith("STEWARD_RESUMED session="), c);
   assert.notEqual(sessionOf(c), session);
   assert.ok(c.includes("STEWARD BRIEFING for"));
@@ -111,63 +120,64 @@ test("start, refresh, release, resume", async () => {
 
 test("a dead Steward (lease expired) is resumed by a fresh chat", async () => {
   const fx = seed();
-  const h = steward(fx, envOf({ ADMIN_TOKEN: KEY }));
-  const first = sessionOf(await h.steward_next({ admin_key: KEY }));
+  const { start } = rig(fx);
+  const first = sessionOf(await start());
   fx.tick(DAY);
-  const out = await h.steward_next({ admin_key: KEY, who: "carol" });
+  const out = await start({ who: "carol" });
   assert.ok(out.startsWith("STEWARD_RESUMED session="), out);
   assert.notEqual(sessionOf(out), first);
 });
 
 test("another live Steward: STEWARD_BUSY, and the lease does not move", async () => {
   const fx = seed();
-  const h = steward(fx, envOf({ ADMIN_TOKEN: KEY }));
-  await h.steward_next({ admin_key: KEY, who: "alice" });
+  const { h, start } = rig(fx);
+  await start({ who: "alice" });
   const tip = fx.refs.get("steward/lease");
   for (const session of [undefined, "steward-other"]) {
-    const out = await h.steward_next({ admin_key: KEY, session, who: "mallory" });
+    const out = await start({ session, who: "mallory" });
     assert.ok(out.startsWith("STEWARD_BUSY"), out);
     assert.ok(!out.includes("STEWARD BRIEFING"));
   }
   assert.equal(fx.refs.get("steward/lease"), tip);
-  const rel = await h.steward_release({ admin_key: KEY, session: "steward-other", handoff: true });
+  const rel = await h.steward_release({ steward_session: "steward-other", handoff: true });
   assert.ok(rel.startsWith("NOT_STEWARD"), rel);
-  assert.ok((await h.steward_release({ admin_key: KEY, handoff: true })).startsWith("NOT_STEWARD"));
+  assert.ok((await h.steward_release({ handoff: true })).startsWith("NOT_STEWARD"));
   assert.equal(fx.refs.get("steward/lease"), tip);
 });
 
 test("steward_note writes on a cell with a branch and refuses the rest", async () => {
   const fx = seed();
   await engine.nextCell(fx, "o/r", opts(fx), "claim"); // C-000 has a branch
-  const h = steward(fx, envOf({ ADMIN_TOKEN: KEY }));
+  const { h, start } = rig(fx);
+  const steward_session = sessionOf(await start());
   const tip = fx.refs.get("cell/C-000");
-  const out = await h.steward_note({ admin_key: KEY, cell_id: "C-000", note: "the last chat got stuck on the import; start with the types" });
+  const out = await h.steward_note({ steward_session, cell_id: "C-000", note: "the last chat got stuck on the import; start with the types" });
   assert.ok(out.startsWith("NOTED C-000"), out);
   assert.notEqual(fx.refs.get("cell/C-000"), tip);
   const tip2 = fx.refs.get("cell/C-000");
-  assert.ok((await h.steward_note({ admin_key: KEY, cell_id: "C-900", note: "x" })).startsWith("NOT_RUNNING C-900"));
-  assert.ok((await h.steward_note({ admin_key: KEY, cell_id: "not-a-cell", note: "x" })).startsWith("UNKNOWN_CELL"));
-  assert.ok((await h.steward_note({ admin_key: KEY, cell_id: "C-000", note: "   " })).startsWith("EMPTY_NOTE C-000"));
-  assert.ok((await h.steward_note({ admin_key: KEY, cell_id: "C-000" })).startsWith("BAD_ARGS"));
+  assert.ok((await h.steward_note({ steward_session, cell_id: "C-900", note: "x" })).startsWith("NOT_RUNNING C-900"));
+  assert.ok((await h.steward_note({ steward_session, cell_id: "not-a-cell", note: "x" })).startsWith("UNKNOWN_CELL"));
+  assert.ok((await h.steward_note({ steward_session, cell_id: "C-000", note: "   " })).startsWith("EMPTY_NOTE C-000"));
+  assert.ok((await h.steward_note({ steward_session, cell_id: "C-000" })).startsWith("BAD_ARGS"));
   assert.equal(fx.refs.get("cell/C-000"), tip2);
 });
 
 test("the admin key never appears in any answer", async () => {
   const fx = seed();
   await engine.nextCell(fx, "o/r", opts(fx), "claim");
-  const h = steward(fx, envOf({ ADMIN_TOKEN: KEY }));
+  const { h, start } = rig(fx);
   const outs: string[] = [];
-  const first = await h.steward_next({ admin_key: KEY });
+  const first = await start({ admin_key: KEY });
   outs.push(first);
   const session = sessionOf(first);
-  outs.push(await h.steward_next({ admin_key: KEY, session }));
+  outs.push(await h.steward_next({ admin_key: KEY, steward_session: session }));
   outs.push(await h.steward_next({ admin_key: "guess-" + KEY }));
-  outs.push(await h.steward_next({ admin_key: KEY, session: "steward-other" }));
-  outs.push(await h.steward_note({ admin_key: KEY, cell_id: "C-000", note: "the key is " + KEY }));
-  outs.push(await h.steward_note({ admin_key: KEY, cell_id: "C-900", note: "x" }));
+  outs.push(await start({ admin_key: KEY, session: "steward-other" }));
+  outs.push(await h.steward_note({ steward_session: session, cell_id: "C-000", note: "the key is " + KEY }));
+  outs.push(await h.steward_note({ steward_session: session, cell_id: "C-900", note: "x" }));
   outs.push(await h.steward_note({ admin_key: "nope-" + KEY, cell_id: "C-000", note: "x" }));
-  outs.push(await h.steward_release({ admin_key: KEY, session: "steward-other" }));
-  outs.push(await h.steward_release({ admin_key: KEY, session, handoff: true }));
+  outs.push(await h.steward_release({ admin_key: KEY, steward_session: "steward-other" }));
+  outs.push(await h.steward_release({ steward_session: session, handoff: true }));
   outs.push(await steward(fx, envOf()).steward_next({ admin_key: KEY }));
   // the project's own BLUEPRINT.md contains the key: the briefing must hide it
   assert.ok(first.includes("[redacted]"));
@@ -175,7 +185,7 @@ test("the admin key never appears in any answer", async () => {
   const boom = stewardToolHandlers(envOf({ ADMIN_TOKEN: KEY }), opts(fx), () => {
     throw new Error("boom " + KEY);
   });
-  const err = await boom.steward_next({ admin_key: KEY });
+  const err = await boom.steward_next({ steward_session: "steward-other" });
   assert.ok(err.startsWith("ERROR:") && err.includes("[redacted]"), err);
   outs.push(err);
   for (const o of outs) assert.ok(!o.includes(KEY), o);
@@ -195,13 +205,13 @@ test("a refresh tells what changed since the last call (advisory KV)", async () 
       store.delete(k);
     },
   };
-  const env = envOf({ ADMIN_TOKEN: KEY, OAUTH_KV: kv as any });
-  const h = steward(fx, env);
-  const first = await h.steward_next({ admin_key: KEY });
+  const { env, h, start } = rig(fx, { OAUTH_KV: kv as any });
+  const codes = fakeKv(() => fx.clock); // the advisory store under test stays separate from the code store
+  const first = await steward(fx, { ...env, OAUTH_KV: { ...kv, get: async (k: string) => (k.startsWith("stewardcode:") ? "1" : kv.get(k)) } as any }).steward_next({ code: await mintStewardCode(codes, "o/r") });
   assert.ok(!first.includes("CHANGES since"));
   const session = sessionOf(first);
   await toolHandlers(env, opts(fx), () => fx).cell_signal({ cell_id: "C-000", base, kind: "feedback", text: "I need a decision on the schema" });
-  const second = await h.steward_next({ admin_key: KEY, session });
+  const second = await h.steward_next({ steward_session: session });
   assert.ok(second.startsWith("STEWARD_REFRESHED"), second);
   assert.ok(second.includes("CHANGES since your last steward_next: new problems: C-000"), second);
 });
@@ -300,7 +310,7 @@ test("steward_session replaces the admin key for next, note, release, takeover a
   assert.ok((await h.steward_release({ steward_session: "steward-other" })).startsWith("NOT_STEWARD"));
   assert.ok((await cells.publish_plan({ steward_session: "steward-other", cells: [] })).startsWith("NOT_STEWARD"));
   assert.ok((await cells.takeover({ steward_session: "steward-other", cell_id: "C-000", force: true })).startsWith("NOT_STEWARD"));
-  assert.ok((await h.steward_note({ cell_id: "C-000", note: "x" })).startsWith("ADMIN_NOT_CONFIGURED"));
+  assert.ok((await h.steward_note({ cell_id: "C-000", note: "x" })).startsWith("NOT_STEWARD"));
   assert.equal(state(fx), before);
   assert.deepEqual(writes(fx), []);
 
@@ -312,7 +322,7 @@ test("steward_session replaces the admin key for next, note, release, takeover a
   assert.ok((await cells.takeover({ steward_session: session, cell_id: "C-000" })).startsWith("NOT_STEWARD"));
 });
 
-test("an expired steward_session opens nothing; the admin key still works as before", async () => {
+test("an expired steward_session opens nothing, and the admin key opens nothing either", async () => {
   const fx = seed();
   const kv = fakeKv(() => fx.clock);
   const env = envOf({ ADMIN_TOKEN: KEY, OAUTH_KV: kv as any });
@@ -322,8 +332,8 @@ test("an expired steward_session opens nothing; the admin key still works as bef
   fx.tick(DAY);
   assert.ok((await h.steward_note({ steward_session: session, cell_id: "C-000", note: "x" })).startsWith("NOT_STEWARD"));
   assert.ok((await cells.publish_plan({ steward_session: session, cells: [] })).startsWith("NOT_STEWARD"));
-  assert.ok((await cells.publish_plan({ admin_key: KEY, cells: [] })).startsWith("NOTHING_TO_PUBLISH"));
-  assert.ok((await cells.publish_plan({ cells: [] })).startsWith("ADMIN_ONLY"));
+  assert.ok((await cells.publish_plan({ admin_key: KEY, cells: [] })).startsWith("NOT_STEWARD"));
+  assert.ok((await cells.publish_plan({ cells: [] })).startsWith("NOT_STEWARD"));
 });
 
 test("neither the code nor the admin key appears in any answer of the code flow", async () => {
