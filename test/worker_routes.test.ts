@@ -229,3 +229,116 @@ test("publish-plan, takeover and init-blueprint reuse the connector handlers", a
   const other = await call(env, "/panel/api/init-blueprint", { repo: "x/y", admin_key: KEY }, { handlers });
   assert.equal(other.status, 400, "a repo outside the allow-list is refused");
 });
+
+test("invites: create returns the token once, list never does, revoke stops redemption", async () => {
+  const env = makeEnv();
+  const created = await call(env, "/panel/api/invites", { action: "create", name: "Alice", repos: [REPO], admin_key: KEY });
+  assert.equal(created.status, 200);
+  assert.match(created.json.token, /^[0-9a-f]{64}$/);
+  const listed = await call(env, "/panel/api/invites", { action: "list", admin_key: KEY });
+  assert.equal(listed.json.invites.length, 1);
+  assert.equal(listed.json.invites[0].state, "open");
+  assert.ok(!listed.text.includes(created.json.token));
+  assert.ok(!created.text.includes(KEY));
+
+  const bad = await call(env, "/panel/api/invites", { action: "create", name: "owner", repos: [REPO], admin_key: KEY });
+  assert.equal(bad.status, 400);
+  const noRepos = await call(env, "/panel/api/invites", { action: "create", name: "Bob", repos: [], admin_key: KEY });
+  assert.equal(noRepos.status, 400);
+  assert.equal((await call(env, "/panel/api/invites", { action: "zap", admin_key: KEY })).status, 400);
+
+  const id = listed.json.invites[0].id;
+  assert.equal((await call(env, "/panel/api/invites", { action: "revoke", id: "short", admin_key: KEY })).status, 400);
+  assert.equal((await call(env, "/panel/api/invites", { action: "revoke", id, admin_key: KEY })).status, 200);
+  assert.equal((await call(env, "/panel/api/invites", { action: "revoke", id, admin_key: KEY })).status, 404);
+  await assert.rejects(createInvites(env.OAUTH_KV).redeemInvite(created.json.token), /revoked/);
+});
+
+function authorizeRequest(fields: Record<string, string>): Request {
+  return new Request("https://w.example/authorize", {
+    method: "POST",
+    body: new URLSearchParams({ oauth_req: JSON.stringify({ scope: ["mcp"] }), ...fields }),
+  });
+}
+
+function providerOf(env: any) {
+  const seen: any[] = [];
+  env.OAUTH_PROVIDER = {
+    async completeAuthorization(a: any) {
+      seen.push(a);
+      return { redirectTo: "https://client.example/cb?code=1" };
+    },
+  };
+  return seen;
+}
+
+test("the connector sign-in page mints a grant from an invite, once", async () => {
+  const env = makeEnv();
+  const seen = providerOf(env);
+  const created = await call(env, "/panel/api/invites", { action: "create", name: "Alice", repos: [REPO], admin_key: KEY });
+  const token = created.json.token;
+
+  const res = await AuthHandler.fetch(authorizeRequest({ invite: token }), env);
+  assert.equal(res.status, 302);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].userId, "Alice");
+  assert.deepEqual(seen[0].props, { name: "Alice", repos: [REPO] });
+
+  const again = await AuthHandler.fetch(authorizeRequest({ invite: token }), env);
+  assert.equal(again.status, 401, "an invite works once");
+  const unknown = await AuthHandler.fetch(authorizeRequest({ invite: "f".repeat(64) }), env);
+  assert.equal(unknown.status, 401);
+  assert.equal(seen.length, 1);
+});
+
+test("the owner password path of the sign-in page is unchanged", async () => {
+  const env = makeEnv();
+  const seen = providerOf(env);
+  const ok = await AuthHandler.fetch(authorizeRequest({ password: "mcp-pass" }), env);
+  assert.equal(ok.status, 302);
+  assert.equal(seen[0].userId, "owner");
+  assert.deepEqual(seen[0].props, { name: "owner", repos: ["*"] });
+  const wrong = await AuthHandler.fetch(authorizeRequest({ password: "nope" }), env);
+  assert.equal(wrong.status, 401);
+  const neither = await AuthHandler.fetch(authorizeRequest({}), env);
+  assert.equal(neither.status, 401);
+  // a wrong password is not rescued by a valid invite
+  const created = await call(env, "/panel/api/invites", { action: "create", name: "Cy", repos: [REPO], admin_key: KEY });
+  const mixed = await AuthHandler.fetch(authorizeRequest({ password: "nope", invite: created.json.token }), env);
+  assert.equal(mixed.status, 401);
+  assert.equal(seen.length, 1);
+});
+
+test("the owner view lists proposed artifacts, decisions in force and pending gate changes", async () => {
+  const { api, files } = fakeRepo({ ...BASE_FILES(), "decisions/D-001.md": DECISION });
+  const gate = gateApi();
+  Object.assign(api, { refSha: gate.api.refSha, compare: gate.api.compare });
+  const before = await ownerViewOf(api, REPO, "main", files["blueprint.yaml"], { "C-001": "done" });
+  assert.equal(before.inbox?.artifacts?.intent?.length, 1);
+  assert.equal(before.inbox?.artifacts?.intent?.[0].title, "First intent");
+  assert.equal(before.inbox?.artifacts?.intent?.[0].blob, await blobSha(INTENT));
+  assert.equal(before.inbox?.artifacts?.decision?.[0].id, "D-001");
+  assert.equal(before.inbox?.decisions_in_force, undefined);
+  assert.deepEqual(before.inbox?.pending_gate?.changed_files, ["engine/a.ts"]);
+  assert.equal(before.status?.pending_gate, 1);
+  assert.equal(before.status?.cells.total, 1);
+
+  const env = makeEnv();
+  const decided = await call(env, "/panel/api/approvals", { repo: REPO, target: "decisions/D-001.md", blob: await blobSha(DECISION), verdict: "approve", admin_key: KEY }, { api });
+  assert.equal(decided.status, 200);
+  const after = await ownerViewOf(api, REPO, "main", files["blueprint.yaml"], {});
+  assert.deepEqual(after.inbox?.decisions_in_force, [{ id: "D-001", rule: "Deploy only from tags" }]);
+  assert.equal(after.inbox?.artifacts?.decision, undefined);
+  assert.equal(after.inbox?.artifacts?.intent?.length, 1);
+  assert.equal(after.status?.artifacts.accepted, 1);
+});
+
+test("the owner view leaves absent what it cannot read", async () => {
+  assert.deepEqual(await ownerViewOf({} as any, REPO, "main", null, {}), {});
+  const broken: any = { async listTree() { throw new Error("boom"); } };
+  assert.deepEqual(await ownerViewOf(broken, REPO, "main", null, {}), {});
+  const quiet = fakeRepo({ "blueprint.yaml": "project: demo\n" });
+  const view = await ownerViewOf(quiet.api, REPO, "main", "project: demo\n", {});
+  assert.equal(view.inbox, undefined, "nothing waits for the owner");
+  assert.equal(view.status?.artifacts.total, 0);
+});
