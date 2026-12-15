@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { loadCells } from "../src/plan.ts";
+import { posixOnly } from "./support/platform.ts";
 import { MAX_SUMMARY_LINES, runCmd, staticCheck, summarize, tail, unmergedDeps } from "../engine/gate_core.ts";
 
 function cellYaml(id: string, file: string, extra = ""): string {
@@ -76,7 +77,7 @@ test("tail keeps the last n lines of the stripped text", () => {
   assert.equal(tail("", 5), "");
 });
 
-test("runCmd: success returns no tail, failure the last 40 lines, timeout 124", () => {
+test("runCmd: success returns no tail, failure the last 40 lines, timeout 124", posixOnly, () => {
   const cwd = tmpdir();
   assert.deepEqual(runCmd("echo fine", cwd, 5), [0, ""]);
   const [rc, out] = runCmd("echo out; echo err 1>&2; exit 3", cwd, 5);
@@ -88,7 +89,7 @@ test("runCmd: success returns no tail, failure the last 40 lines, timeout 124", 
   assert.ok(out2.endsWith("100"));
 });
 
-test("runCmd times out", () => {
+test("runCmd times out", posixOnly, () => {
   assert.deepEqual(runCmd("sleep 3", tmpdir(), 1), [124, "timed out after 1s"]);
 });
 
