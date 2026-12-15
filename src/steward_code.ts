@@ -82,15 +82,32 @@ export async function authorizeSteward(
     if (denied === null) return null;
   }
   if (!session) return denied ?? (await checkAdmin(env.ADMIN_TOKEN, undefined));
-  try {
-    const tip = await readTip(api, repo, STEWARD_BRANCH);
-    if (tip) {
-      const lm = await leaseMinutesOf(api, repo, o.mainBranch ?? (env.MAIN_BRANCH || "main"));
-      const st = stewardStatus(tip, (o.now ?? (() => Date.now()))(), lm);
-      if (st.state === "active" && st.session && (await sameSecret(st.session, session))) return null;
+  return authorizeStewardSession(env, api, repo, session, o);
+}
+
+/**
+ * The authorization of every connector tool the Steward uses: null = allowed, only for a steward_session equal to the session of
+ * the live lease of THIS repo (active, not expired, not released). No key of any kind is read; fails closed.
+ */
+export async function authorizeStewardSession(
+  env: { MAIN_BRANCH?: string },
+  api: GitHubApi,
+  repo: string,
+  sessionRaw: unknown,
+  o: Partial<Pick<StewardOptions, "mainBranch" | "now">> = {},
+): Promise<string | null> {
+  const session = typeof sessionRaw === "string" ? sessionRaw.trim() : "";
+  if (session) {
+    try {
+      const tip = await readTip(api, repo, STEWARD_BRANCH);
+      if (tip) {
+        const lm = await leaseMinutesOf(api, repo, o.mainBranch ?? (env.MAIN_BRANCH || "main"));
+        const st = stewardStatus(tip, (o.now ?? (() => Date.now()))(), lm);
+        if (st.state === "active" && st.session && (await sameSecret(st.session, session))) return null;
+      }
+    } catch {
+      /* fail closed */
     }
-  } catch {
-    /* fail closed */
   }
   return "NOT_STEWARD: this session does not hold a live Steward lease of this repo (expired, released or unknown). Ask the owner for a new one-time code.";
 }

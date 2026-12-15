@@ -14,7 +14,7 @@ import { cellClear, cellHelp, cellNote, cellSync, type HealOptions } from "./sel
 import { cellFix } from "./selfheal_fix.ts";
 import { claimSteward, gatherBriefing, leaseMinutesOf, noteCell, redact, releaseSteward } from "./steward.ts";
 import type { ClaimOptions, ReserveKv } from "./claim.ts";
-import { authorizeSteward, consumeStewardCode, type StewardCodeKv } from "./steward_code.ts";
+import { authorizeStewardSession, consumeStewardCode, type StewardCodeKv } from "./steward_code.ts";
 import { bumpRepo } from "./panel/hub.ts";
 import type { PanelEnv } from "./panel/types.ts";
 import type { LedgerKv } from "./readledger.ts";
@@ -23,7 +23,7 @@ export interface Env {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: any;
   MCP_AUTH_TOKEN: string;
-  ADMIN_TOKEN?: string; // owner key for takeover / publish_plan; unset = those tools are off
+  ADMIN_TOKEN?: string; // owner key of the panel's owner routes only; no connector tool reads it
   GITHUB_TOKEN: string;
   DEFAULT_REPO?: string;
   ALLOWED_REPOS?: string;
@@ -82,8 +82,8 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
     preflight: run((api, r, a) => engine.preflight(api, r, opts, a.cell_id)),
     ci_result: run((api, r, a) => engine.ciResult(api, r, opts, a)),
     init_blueprint: run((api, r, a) => engine.initBlueprint(api, r, opts, a)),
-    publish_plan: run(async (api, r, a) => (await authorizeSteward(env, api, r, { admin_key: a.admin_key, steward_session: sessionOf(a.steward_session) }, opts)) ?? engine.publishPlan(api, r, opts, a)),
-    takeover: run(async (api, r, a) => (await authorizeSteward(env, api, r, { admin_key: a.admin_key, steward_session: sessionOf(a.steward_session) }, opts)) ?? engine.takeoverCell(api, r, opts, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback })),
+    publish_plan: run(async (api, r, a) => (await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts)) ?? engine.publishPlan(api, r, opts, a)),
+    takeover: run(async (api, r, a) => (await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts)) ?? engine.takeoverCell(api, r, opts, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback })),
     cell_signal: run((api, r, a) => cellSignal(api, r, opts, a)),
   };
   return withBump(env, withWarning(env, raw));
@@ -95,18 +95,18 @@ const sessionOf = (s: unknown): string | undefined => (typeof s === "string" && 
 const PROBLEM_LINE = /^\d+\. (C-\d+) /gm;
 
 /**
- * The Steward tools: steward_next, steward_note, steward_release. The Steward chat has no admin key: steward_next starts with a
- * one-time code (steward_code.ts) and later calls pass steward_session; the owner's admin_key still works (checked in constant
- * time, fails closed without ADMIN_TOKEN). All go through authorizeSteward and no answer ever contains a secret. Kept apart from toolHandlers, whose
+ * The Steward tools: steward_next, steward_note, steward_release. The Steward chat has no owner key: steward_next starts with a
+ * one-time code (steward_code.ts) and later calls pass steward_session; no tool reads a key of the owner. All go through
+ * authorizeStewardSession and no answer ever contains a secret. Kept apart from toolHandlers, whose
  * tool list (the 11 cell tools) is asserted exactly by test/tools.test.ts; buildServer registers both sets.
  */
 export function stewardToolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: ApiFactory = createGitHubApi): Record<string, (args: any) => Promise<string>> {
   const run = makeRun(env, apiFactory);
   const secretsOf = (a: any): string[] =>
-    [env.ADMIN_TOKEN, env.GITHUB_TOKEN, env.MCP_AUTH_TOKEN, env.EXT_TOKEN, a?.admin_key, a?.code].filter((s): s is string => typeof s === "string" && s.length > 0);
+    [env.ADMIN_TOKEN, env.GITHUB_TOKEN, env.MCP_AUTH_TOKEN, env.EXT_TOKEN, a?.code].filter((s): s is string => typeof s === "string" && s.length > 0);
   const sopts = { mainBranch: opts.mainBranch, now: opts.now, uuid: opts.uuid };
   const guard = (fn: (a: any) => Promise<string>) => async (a: any): Promise<string> => redact(await fn(a), secretsOf(a));
-  const auth = (api: GitHubApi, r: string, a: any) => authorizeSteward(env, api, r, { admin_key: a?.admin_key, steward_session: sessionOf(a?.steward_session) }, sopts);
+  const auth = (api: GitHubApi, r: string, a: any) => authorizeStewardSession(env, api, r, sessionOf(a?.steward_session), sopts);
 
   const raw = {
     steward_next: guard(run(async (api, r, a) => {
@@ -323,13 +323,13 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi):
   }, async (a) => text(await h.init_blueprint(a)));
 
   server.registerTool("publish_plan", {
-    description: "OWNER or STEWARD ONLY (admin_key for the owner, steward_session for the Steward; the Steward chat has no admin key and never asks for one): add NEW cells (cells/C-NNN.yaml) to main, e.g. a superseding cell. Validated as a whole; existing cells are never changed.",
-    inputSchema: { repo, admin_key: z.string().optional(), steward_session: z.string().optional(), cells: z.array(z.object({ id: z.string(), yaml: z.string() })), message: z.string().optional() },
+    description: "STEWARD ONLY (pass steward_session; the Steward chat has no admin key and never asks for one): add NEW cells (cells/C-NNN.yaml) to main, e.g. a superseding cell. Validated as a whole; existing cells are never changed.",
+    inputSchema: { repo, steward_session: z.string().optional(), cells: z.array(z.object({ id: z.string(), yaml: z.string() })), message: z.string().optional() },
   }, async (a) => text(await h.publish_plan(a)));
 
   server.registerTool("takeover", {
-    description: "OWNER or STEWARD ONLY (admin_key for the owner, steward_session for the Steward; the Steward chat has no admin key and never asks for one): take over a running cell whose chat died (force, handoff, clear_feedback). Cell agents never call this; expired cells come back through next_cell.",
-    inputSchema: { repo, admin_key: z.string().optional(), steward_session: z.string().optional(), cell_id: z.string(), force: z.boolean().optional(), handoff: z.boolean().optional(), clear_feedback: z.boolean().optional() },
+    description: "STEWARD ONLY (pass steward_session; the Steward chat has no admin key and never asks for one): take over a running cell whose chat died (force, handoff, clear_feedback). Cell agents never call this; expired cells come back through next_cell.",
+    inputSchema: { repo, steward_session: z.string().optional(), cell_id: z.string(), force: z.boolean().optional(), handoff: z.boolean().optional(), clear_feedback: z.boolean().optional() },
   }, async (a) => text(await h.takeover(a)));
 
   server.registerTool("cell_signal", {
@@ -339,17 +339,17 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi):
 
   server.registerTool("steward_next", {
     description: "STEWARD ONLY: the first call of a chat the owner told 'you are the Steward' (every other chat starts with next_cell). The Steward chat has no admin key and never asks for one: pass the one-time code the owner gave you as code (it works once, for 10 minutes). It returns STEWARD_STARTED with a session (pass it as steward_session on every later call) plus the briefing. ONE SHOT: work through the briefing from the first problem to the last, call steward_release and stop; call steward_next again (with steward_session) only for a fresh briefing after publishing a plan. A dead Steward is resumed (STEWARD_RESUMED); a live one gives STEWARD_BUSY.",
-    inputSchema: { repo, code: z.string().optional().describe("one-time code of the owner, first call only"), steward_session: z.string().optional(), admin_key: z.string().optional(), who: z.string().optional(), session: z.string().optional() },
+    inputSchema: { repo, code: z.string().optional().describe("one-time code of the owner, first call only"), steward_session: z.string().optional(), who: z.string().optional(), session: z.string().optional() },
   }, async (a) => text(await h.steward_next(a)));
 
   server.registerTool("steward_note", {
     description: "STEWARD ONLY (pass steward_session; the Steward chat has no admin key and never asks for one): leave a short note on a cell that has a branch; the next chat that resumes it sees the note first. Only for dead, released or feedback cells, never a live one.",
-    inputSchema: { repo, steward_session: z.string().optional(), admin_key: z.string().optional(), cell_id: z.string(), note: z.string() },
+    inputSchema: { repo, steward_session: z.string().optional(), cell_id: z.string(), note: z.string() },
   }, async (a) => text(await h.steward_note(a)));
 
   server.registerTool("steward_release", {
     description: "STEWARD ONLY (pass steward_session; the Steward chat has no admin key and never asks for one): give up the Steward role (handoff: true when a fresh chat should take over). Call it when the briefing is worked through or empty. Needs the session of steward_next.",
-    inputSchema: { repo, steward_session: z.string().optional(), admin_key: z.string().optional(), session: z.string().optional(), handoff: z.boolean().optional() },
+    inputSchema: { repo, steward_session: z.string().optional(), session: z.string().optional(), handoff: z.boolean().optional() },
   }, async (a) => text(await h.steward_release(a)));
 
   const cellId = z.string();

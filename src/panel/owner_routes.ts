@@ -7,13 +7,13 @@
 
 import type { GitHubApi } from "../api.ts";
 import type { EngineOptions } from "../common.ts";
-import { resolveRepo } from "../engine.ts";
+import { initBlueprint, publishPlan, resolveRepo, takeoverCell } from "../engine.ts";
 import { createGitHubApi } from "../github.ts";
 import { promoteGate } from "../gate_pending.ts";
 import { DEFAULT_EXPIRY_DAYS, createInvites } from "../invites.ts";
 import type { InviteStore } from "../invites.ts";
 import { approveArtifact } from "../owner_actions.ts";
-import { engineOptions, toolHandlers } from "../tools.ts";
+import { engineOptions } from "../tools.ts";
 import { json, readBounded, requirePanelAuth, timingSafeEqual } from "./auth.ts";
 import { bumpRepo } from "./hub.ts";
 import { gateClientOf, ownerClientOf } from "./owner_wiring.ts";
@@ -23,6 +23,15 @@ import type { PanelEnv } from "./types.ts";
 const P = "/panel/api/";
 const OWNED = new Set(["approvals", "gate/promote", "invites", "publish-plan", "takeover", "init-blueprint"].map((x) => P + x));
 const CELL_RE = /^C-\d{3,5}$/;
+
+/** The three owner actions, straight on the engine: the route has already checked the owner key, no connector tool is involved. */
+function ownerHandlers(api: GitHubApi, repo: string, opts: EngineOptions): Record<string, (args: any) => Promise<string>> {
+  return {
+    publish_plan: (a) => publishPlan(api, repo, opts as any, a),
+    takeover: (a) => takeoverCell(api, repo, opts as any, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback }),
+    init_blueprint: (a) => initBlueprint(api, repo, opts as any, a),
+  };
+}
 
 /** Injectable for tests; the defaults use the real GitHub client and the real tool handlers. */
 export interface OwnerDeps {
@@ -129,8 +138,8 @@ export async function handleOwnerRoute(req: Request, env: PanelEnv, path: string
       });
     }
 
-    // The three tool routes reuse the existing connector handlers (the key was checked above and goes only to them).
-    const handlers = deps.handlers ?? toolHandlers(env, opts);
+    // The three tool routes call the engine directly (the key was checked above; the connector tools take no key).
+    const handlers = deps.handlers ?? ownerHandlers(deps.api ?? createGitHubApi(env.GITHUB_TOKEN), repo, opts);
     let text: string;
     let okRe: RegExp;
     if (path === `${P}publish-plan`) {
