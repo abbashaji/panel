@@ -19,3 +19,5 @@ acceptance:
   - cmd: node --test test/*.test.ts
   - cmd: grep -q win32 test/support/platform.ts
   - cmd: grep -q eol=lf .gitattributes
+after:
+  - C-138

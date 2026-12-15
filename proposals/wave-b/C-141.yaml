@@ -24,3 +24,5 @@ acceptance:
   - cmd: bash -n scripts/deploy-staging.sh
   - cmd: grep -q REPLACE_WITH_STAGING_KV_ID deploy/staging/wrangler.staging.jsonc
   - cmd: grep -q staging deploy/staging/wrangler.staging.jsonc
+after:
+  - C-138
