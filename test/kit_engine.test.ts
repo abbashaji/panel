@@ -85,7 +85,7 @@ test("parameters replace the repository and the tag everywhere and nothing else 
     if (p === ".github/workflows/cell-checks.yml" || p === ".github/workflows/validate-plan.yml") assert.notEqual(custom[p], dflt[p], p);
     else assert.equal(custom[p], dflt[p], p);
   }
-  assert.deepEqual(kitFiles({ engineTag: "gate-2" })[".github/workflows/validate-plan.yml"], custom[".github/workflows/validate-plan.yml"].replace("acme/engine", "abbashaji/panel"));
+  assert.deepEqual(kitFiles({ engineTag: "gate-2" })[".github/workflows/validate-plan.yml"], custom[".github/workflows/validate-plan.yml"].replaceAll("acme/engine", "abbashaji/panel"));
   assert.throws(() => kitFiles({ engineRepo: "no-slash" }), /invalid engineRepo/);
   assert.throws(() => kitFiles({ engineRepo: "a/b\nrun: evil" }), /invalid engineRepo/);
   assert.throws(() => kitFiles({ engineTag: "gate 2" }), /invalid engineTag/);
