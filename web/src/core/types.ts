@@ -136,3 +136,39 @@ export interface StewardCodeResult {
   code: string;
   expires_in: number;
 }
+
+/** Optional state fields of docs/v2/api-wave-b.md (served by the Worker's owner view). */
+export interface InboxArtifact {
+  path: string;
+  blob: string;
+  id: string;
+  title?: string;
+}
+export interface DecisionInForce {
+  id: string;
+  rule: string;
+}
+export interface PendingGate {
+  tag_sha: string;
+  main_sha: string;
+  changed_files: string[];
+  ahead: number;
+}
+export interface PanelInbox {
+  artifacts?: Record<string, InboxArtifact[]>;
+  decisions_in_force?: DecisionInForce[];
+  pending_gate?: PendingGate;
+}
+/** Mirror of StatusView in src/status_view.ts. */
+export interface PanelStatusView {
+  cells: { total: number; by_state: Record<string, number> };
+  proposals: { total: number; proposed: number; published: number; partial: number; waves: { wave: string; status: PanelProposalStatus }[] };
+  artifacts: { total: number; proposed: number; accepted: number; by_kind: Record<string, { proposed: number; accepted: number }> };
+  decisions_in_force: DecisionInForce[];
+  decisions_unread: string[];
+  pending_gate: number;
+}
+export interface PanelStateWithInbox extends PanelState {
+  inbox?: PanelInbox;
+  status?: PanelStatusView;
+}
