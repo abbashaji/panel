@@ -1,6 +1,7 @@
 // auth.ts: defaultHandler for @cloudflare/workers-oauth-provider. Only /health and the owner-consent
 // /authorize page (password = MCP_AUTH_TOKEN). Nothing else is exposed: no webhooks, no dashboard.
 import { extFetch } from "./ext.ts";
+import { createInvites, type InviteStore } from "./invites.ts";
 import type { Env } from "./index.ts";
 
 /** What a connector grant carries: who it is and which repositories (owner/name) it may work on. "*" = all. */
@@ -57,7 +58,8 @@ const form = (req: string, err = "") => `
   <h1>Authorize</h1>${err}
   <form method="POST" action="/authorize">
     <input type="hidden" name="oauth_req" value="${esc(req)}">
-    <input type="password" name="password" placeholder="Server password" autofocus required>
+    <input type="password" name="password" placeholder="Server password (owner)" autofocus>
+    <input type="text" name="invite" placeholder="Invite code (teammates)" autocomplete="off">
     <button type="submit">Approve</button>
   </form>`;
 
@@ -85,15 +87,27 @@ export const AuthHandler = {
       } catch {
         return page(`<h1>Bad request</h1><p class="err">Malformed authorization request.</p>`, 400);
       }
-      if (!env.MCP_AUTH_TOKEN || !(await safeEqual(password, env.MCP_AUTH_TOKEN))) {
-        return page(form(raw, `<p class="err">Incorrect password.</p>`), 401);
+      const invite = String(f.get("invite") || "").trim();
+      let grant: Grant = OWNER_GRANT;
+      if (password || !invite) {
+        // The owner path, as before.
+        if (!env.MCP_AUTH_TOKEN || !(await safeEqual(password, env.MCP_AUTH_TOKEN))) {
+          return page(form(raw, `<p class="err">Incorrect password.</p>`), 401);
+        }
+      } else {
+        // A teammate: the invite is redeemed once and the grant carries the name and repos stored with it (OD-7).
+        try {
+          grant = await createInvites(env.OAUTH_KV as unknown as InviteStore).redeemInvite(invite);
+        } catch {
+          return page(form(raw, `<p class="err">That invite is not valid.</p>`), 401);
+        }
       }
       const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
         request: info,
-        userId: "owner",
+        userId: grant.name,
         metadata: { label: "blueprint-mcp" },
         scope: info.scope,
-        props: { ...OWNER_GRANT },
+        props: { name: grant.name, repos: [...grant.repos] },
       });
       return Response.redirect(redirectTo, 302);
     }

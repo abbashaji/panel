@@ -1,6 +1,7 @@
 // Routes /panel/*: GitHub webhook, login, authenticated JSON API, static SPA. Returns null for every path outside /panel.
 import { resolveRepo } from "../engine.ts";
 import { handlePanelAction } from "./actions.ts";
+import { handleOwnerRoute, type OwnerDeps } from "./owner_routes.ts";
 import { handleLogin, json, readBounded, requirePanelAuth } from "./auth.ts";
 import { readVersion } from "./hub.ts";
 import { buildPanelState, isRateLimit, retryAfterSeconds, type PanelDeps } from "./state.ts";
@@ -60,6 +61,9 @@ export async function handlePanelRequest(req: Request, env: PanelEnv, ctx: Execu
       return json(502, { error: String((e as Error)?.message ?? e).slice(0, 200) });
     }
   }
+
+  const owner = await handleOwnerRoute(r, env, path, deps as unknown as OwnerDeps);
+  if (owner) return owner;
 
   const res = await handlePanelAction(r, env, ctx, path, { api: deps.api, opts: deps.opts });
   return res ?? json(404, { error: "not_found" });
