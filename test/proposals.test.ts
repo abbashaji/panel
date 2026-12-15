@@ -15,7 +15,7 @@ function cellYaml(id: string, o: { title?: string; after?: string[]; path?: stri
   const after = o.after && o.after.length ? `after:\n${o.after.map((a) => `  - ${a}`).join("\n")}\n` : "";
   return (
     `id: ${id}\ntitle: ${o.title ?? `Cell ${id}`}\ngoal: do ${id}\n${after}` +
-    `allowed_paths:\n  - ${path}\noutputs:\n  - ${path}\nacceptance:\n  - cmd: node --test test/${id}.test.ts\n${o.extra ?? ""}`
+    `allowed_paths:\n  - ${path}\noutputs:\n  - ${path.endsWith("/**") ? path.slice(0, -2) + "PLAN.md" : path}\nacceptance:\n  - cmd: node --test test/${id}.test.ts\n${o.extra ?? ""}`
   );
 }
 
@@ -147,7 +147,7 @@ test("summarizeProposal lists what the panel shows", () => {
       id: "C-004",
       title: "Plan wave C",
       after: ["C-003"],
-      outputs: ["proposals/wave-c/**"],
+      outputs: ["proposals/wave-c/PLAN.md"],
       allowed_paths: ["proposals/wave-c/**"],
       commands: ["node --test test/C-004.test.ts"],
     },
