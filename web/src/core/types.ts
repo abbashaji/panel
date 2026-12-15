@@ -87,22 +87,28 @@ export interface PanelState {
 /** Computed from git: none, all or some of the proposal's cell ids exist in cells/. Mirror of the Worker name. */
 export type PanelProposalStatus = "proposed" | "published" | "partial";
 
+/** One cell of a proposal, as the panel shows it before publishing. */
+export interface PanelProposalCell {
+  id: string;
+  title: string;
+  after: string[];
+  outputs: string[];
+  allowedPaths: string[];
+  commands: string[];
+}
+
 /** One proposed wave of cells, read from proposals/<wave>/ on main. status is computed from git. */
-export interface ProposalView {
+export interface PanelProposal {
   wave: string;
   title: string;
   final: boolean;
   status: PanelProposalStatus;
   treeSha: string;
-  cells: {
-    id: string;
-    title: string;
-    after: string[];
-    outputs: string[];
-    allowedPaths: string[];
-    commands: string[];
-  }[];
+  cells: PanelProposalCell[];
 }
+
+/** The name the web code uses for a proposal. */
+export type ProposalView = PanelProposal;
 
 export interface ReserveResult {
   status: "reserved" | "not_ready" | "taken";
