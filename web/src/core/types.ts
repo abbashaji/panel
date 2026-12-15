@@ -82,6 +82,10 @@ export interface PanelState {
   healLog?: { cell: string; kind: string; at: string; note: string }[];
   /** Absent when there are no proposals (docs/v2/proposals.md). */
   proposals?: ProposalView[];
+  /** what waits for the owner; absent when nothing does */
+  inbox?: PanelInbox;
+  /** computed status view; absent when it could not be computed */
+  status?: PanelStatusView;
 }
 
 /** Computed from git: none, all or some of the proposal's cell ids exist in cells/. Mirror of the Worker name. */
@@ -138,7 +142,7 @@ export interface StewardCodeResult {
 }
 
 /** Optional state fields of docs/v2/api-wave-b.md (served by the Worker's owner view). */
-export interface InboxArtifact {
+export interface PanelInboxArtifact {
   path: string;
   blob: string;
   id: string;
@@ -155,7 +159,7 @@ export interface PendingGate {
   ahead: number;
 }
 export interface PanelInbox {
-  artifacts?: Record<string, InboxArtifact[]>;
+  artifacts?: Record<string, PanelInboxArtifact[]>;
   decisions_in_force?: DecisionInForce[];
   pending_gate?: PendingGate;
 }
@@ -167,8 +171,4 @@ export interface PanelStatusView {
   decisions_in_force: DecisionInForce[];
   decisions_unread: string[];
   pending_gate: number;
-}
-export interface PanelStateWithInbox extends PanelState {
-  inbox?: PanelInbox;
-  status?: PanelStatusView;
 }

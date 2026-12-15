@@ -1,7 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { usePanel } from "../core/store";
-import type { PanelStateWithInbox } from "../core/types";
 import InboxSection from "./InboxSection";
 import StatusSection from "./StatusSection";
 import TeamPage from "./TeamPage";
@@ -12,7 +11,7 @@ const TABS = ["Inbox", "Status", "Team"] as const;
 /** Button and dialog of the owner surface. The admin key lives only in this component's state (tab memory). */
 export default function InboxLauncher() {
   const panel = usePanel();
-  const state = panel.state as PanelStateWithInbox | null;
+  const state = panel.state;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Inbox");
   const [adminKey, setAdminKey] = useState("");

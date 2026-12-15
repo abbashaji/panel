@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { InboxArtifact, PanelInbox, PendingGate } from "../core/types";
+import type { PanelInbox, PanelInboxArtifact, PendingGate } from "../core/types";
 import { failure, ownerPost, thrown } from "./api";
 import { btnClass, btnStyle, fieldClass, fieldStyle, KeyField, muted, Section, type Notify } from "./ui";
 
@@ -14,7 +14,7 @@ interface KeyProps {
 }
 type Verdict = "approve" | "reject" | "change";
 
-function Item({ kind, item, repo, adminKey, onBadKey, notify, onDone }: Common & KeyProps & { kind: string; item: InboxArtifact }) {
+function Item({ kind, item, repo, adminKey, onBadKey, notify, onDone }: Common & KeyProps & { kind: string; item: PanelInboxArtifact }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
