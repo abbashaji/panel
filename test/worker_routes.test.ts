@@ -134,3 +134,98 @@ test("approvals writes one approval for the exact blob and never echoes the key"
   const plan = await call(env, "/panel/api/approvals", { repo: REPO, target: "x", blob, verdict: "approve", admin_key: KEY, repo2: 1 }, { api });
   assert.ok(plan.status >= 400 && plan.status < 500);
 });
+
+function gateApi(over: any = {}) {
+  const moved: [string, string][] = [];
+  const api: any = {
+    async refSha() {
+      return SHA_A;
+    },
+    async branchTip() {
+      return { oid: SHA_B, treeOid: "d".repeat(40), committedDate: new Date(0).toISOString() };
+    },
+    async compare() {
+      return { ahead: 2, behind: 0, files: ["engine/a.ts", "README.md"] };
+    },
+    async moveTag(_repo: string, tag: string, sha: string) {
+      moved.push([tag, sha]);
+      return { ok: true };
+    },
+    ...over,
+  };
+  return { api, moved };
+}
+
+test("gate promote moves the tag only to the reviewed main sha", async () => {
+  const env = makeEnv();
+  const { api, moved } = gateApi();
+  const ok = await call(env, "/panel/api/gate/promote", { repo: REPO, main_sha: SHA_B, admin_key: KEY }, { api });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(moved, [["gate", SHA_B]]);
+  assert.ok(!ok.text.includes(KEY));
+
+  const stale = await call(env, "/panel/api/gate/promote", { repo: REPO, main_sha: SHA_A, admin_key: KEY }, { api });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.json.code, "main_moved");
+  assert.equal(stale.json.main_sha, SHA_B);
+  assert.equal(moved.length, 1);
+
+  const badSha = await call(env, "/panel/api/gate/promote", { repo: REPO, main_sha: "zz", admin_key: KEY }, { api });
+  assert.equal(badSha.status, 400);
+
+  const idle = gateApi({ async compare() { return { ahead: 1, behind: 0, files: ["README.md"] }; } });
+  const none = await call(env, "/panel/api/gate/promote", { repo: REPO, main_sha: SHA_B, admin_key: KEY }, { api: idle.api });
+  assert.equal(none.status, 409);
+  assert.equal(none.json.code, "nothing_pending");
+});
+
+test("gate promote answers with the two git commands when the token may not move tags", async () => {
+  const env = makeEnv();
+  const { api } = gateApi({ async moveTag() { return { ok: false, reason: "forbidden" }; } });
+  const res = await call(env, "/panel/api/gate/promote", { repo: REPO, main_sha: SHA_B, admin_key: KEY }, { api });
+  assert.equal(res.status, 409);
+  assert.equal(res.json.code, "refused");
+  assert.equal(res.json.instructions.length, 2);
+  assert.ok(res.json.instructions[0].includes(SHA_B));
+});
+
+test("publish-plan, takeover and init-blueprint reuse the connector handlers", async () => {
+  const env = makeEnv();
+  const calls: [string, any][] = [];
+  const handlers = {
+    async publish_plan(a: any) {
+      calls.push(["publish_plan", a]);
+      return "OK published 1 cell(s): C-200. Call next_cell.";
+    },
+    async takeover(a: any) {
+      calls.push(["takeover", a]);
+      return `RELEASED ${a.cell_id}: handed over (key ${a.admin_key})`;
+    },
+    async init_blueprint(a: any) {
+      calls.push(["init_blueprint", a]);
+      return "ALREADY_INITIALIZED: kit is current";
+    },
+  };
+  const pub = await call(env, "/panel/api/publish-plan", { repo: REPO, cells: [{ id: "C-200", yaml: "id: C-200\n" }], message: "wave", admin_key: KEY }, { handlers });
+  assert.equal(pub.status, 200);
+  assert.equal(pub.json.ok, true);
+  assert.equal(calls[0][0], "publish_plan");
+  assert.equal(calls[0][1].repo, REPO);
+  assert.equal(calls[0][1].cells.length, 1);
+  const noCells = await call(env, "/panel/api/publish-plan", { repo: REPO, admin_key: KEY }, { handlers });
+  assert.equal(noCells.status, 400);
+
+  const take = await call(env, "/panel/api/takeover", { repo: REPO, cell_id: "C-001", force: true, admin_key: KEY }, { handlers });
+  assert.equal(take.json.ok, true);
+  assert.equal(calls[1][1].force, true);
+  assert.equal(calls[1][1].handoff, false);
+  assert.ok(!take.text.includes(KEY), "the key is redacted from the answer");
+  const badCell = await call(env, "/panel/api/takeover", { repo: REPO, cell_id: "nope", admin_key: KEY }, { handlers });
+  assert.equal(badCell.status, 400);
+
+  const init = await call(env, "/panel/api/init-blueprint", { repo: REPO, upgrade: true, admin_key: KEY }, { handlers });
+  assert.equal(init.json.ok, true);
+  assert.equal(calls[2][1].upgrade, true);
+  const other = await call(env, "/panel/api/init-blueprint", { repo: "x/y", admin_key: KEY }, { handlers });
+  assert.equal(other.status, 400, "a repo outside the allow-list is refused");
+});
