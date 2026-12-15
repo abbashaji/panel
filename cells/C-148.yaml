@@ -1,0 +1,21 @@
+id: C-148
+title: Remove admin_key from every connector tool
+goal: |
+  Phase 1 done-when: no tool schema contains admin_key (design-brief sections 4.8 and 8). C-147 gave the owner a panel route for each action that needed the key.
+  Remove the admin_key parameter, every mention of it in tool descriptions and server instructions, and the code paths that read it, from every connector tool. The Steward keeps working through its one-time code (decision OD-3).
+  If any tool still has a flow with no panel route from C-147, do not remove it and do not invent a route: cell_signal feedback naming the tool, then stop.
+  Add test/no_admin_key.test.ts that enumerates all tool definitions (export them from their module if needed, with no other change) and asserts none contains admin_key in its input schema or its description, and that handlers do not read it. Locate the tool definitions through the Worker modules under src/ (the connector tools are those whose names appear in docs/v2/CONTINUE.md and docs/v2/design-brief.md section 4.8).
+read:
+  - docs/v2/api-wave-b.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+allowed_paths:
+  - src/
+  - test/no_admin_key.test.ts
+outputs:
+  - test/no_admin_key.test.ts
+acceptance:
+  - cmd: node --test test/no_admin_key.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-147

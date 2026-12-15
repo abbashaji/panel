@@ -1,0 +1,25 @@
+id: C-152
+title: Plan wave C (the rest of phase 1 and phase 2)
+goal: |
+  This is a planning cell. Follow the section 'Planning protocol' of docs/v2/proposals.md exactly. Plan wave C of the Panel v2 programme as a proposal under proposals/wave-c/ (PROPOSAL.md and one yaml file per cell).
+  Scope: first what remains of phase 1 according to proposals/wave-b/PROPOSAL.md and docs/v2/design-brief.md as decided in docs/v2/decisions.md (owner steps for registering artifact_kinds and approvers in blueprint.yaml, OD-1 to OD-8 as decision artifacts, the phase 1 acceptance drill, docs/v2/phase1-report.md, the phase table in docs/v2/CONTINUE.md, release steps), then phase 2: next_work, the PROJECT block, context in blueprint.yaml, one constant prompt, launcher-free entry routes. Honour decisions OD-1..OD-8.
+  The protocol, repeated: (1) read docs/v2/CONTINUE.md, docs/v2/decisions.md, docs/v2/design-brief.md and the previous phase report; (2) plan one wave of at most 10 cells plus the closing Plan wave cell, and if the scope does not fit, plan its first part and say in PROPOSAL.md what remains; (3) make every cell self-sufficient: goal, read list, allowed_paths, at most 8 outputs, and acceptance runnable by a plain shell on the CI runner, since agents have no shell; (4) parallel cells never share paths, and a cell that touches a file owned by an older merged cell depends on it; (5) never put protected paths in allowed_paths; (6) cells never decide, open choices become proposal or decision cells; (7) ids start after the highest existing id, including the ones of this wave; (8) write the files under proposals/wave-c/ and run nothing else; (9) the closing cell titled Plan wave D repeats this protocol for the next wave.
+  Do not change any other file. The owner publishes the proposal from the panel; you never publish and never ask anyone for a code or a key. Run preflight before you submit.
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - docs/v2/phase0-report.md
+  - docs/v2/proposals.md
+  - proposals/wave-b/PROPOSAL.md
+allowed_paths:
+  - proposals/wave-c/
+outputs:
+  - proposals/wave-c/PROPOSAL.md
+acceptance:
+  - cmd: node engine/validate_proposal.ts proposals/wave-c
+  - cmd: test -s proposals/wave-c/PROPOSAL.md
+after:
+  - C-144
+  - C-149
+  - C-151

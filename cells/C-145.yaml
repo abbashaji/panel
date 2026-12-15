@@ -1,0 +1,35 @@
+id: C-145
+title: Owner actions, computed status view and pending gate changes as Worker core
+goal: |
+  Phase 1 (decisions inbox, computed status view) and the phase 0 follow-up (pending gate changes). Pure functions with an injected GitHub client interface (read a file at main, list the main tree, commit files to main, compare two refs, move a tag), so they are tested with a mock and the Worker wires them later (C-147). Nothing here takes or stores a key: key checks belong to the routes.
+  src/owner_actions.ts: approveArtifact(client, request) with target, blob, verdict, note, by. It re-reads the target at main, recomputes the blob sha with src/approvals.ts and refuses on mismatch, checks the kind is registered and the artifact validates (src/artifacts.ts), checks by is in the approvers, allocates the next approval id and commits approvals/A-NNNN.yaml to main. Plan approval stays with the existing proposals publish.
+  src/status_view.ts: statusView(tree, cells state, approvals) returns counts of cells by state, proposals by status (see docs/v2/proposals.md), artifacts by proposed and accepted, decisions in force, and the pending gate count. Computed from git state only, no stored status.
+  src/gate_pending.ts: gatePending(client) compares the tag gate with main for engine/, src/plan.ts, package.json and package-lock.json and returns tag sha, main sha, changed files and ahead count; promoteGate(client, main_sha) moves the tag only if main_sha equals the compared sha (as tree_sha pins a proposal) and, if the client refuses, returns the two git commands of docs/v2/phase0-report.md as owner instructions. Do not assume the token may move tags.
+read:
+  - src/approvals.ts
+  - src/artifacts.ts
+  - src/plan.ts
+  - docs/v2/design-brief.md
+  - docs/v2/proposals.md
+  - docs/v2/phase0-report.md
+allowed_paths:
+  - src/owner_actions.ts
+  - src/status_view.ts
+  - src/gate_pending.ts
+  - test/owner_actions.test.ts
+  - test/status_view.test.ts
+  - test/gate_pending.test.ts
+outputs:
+  - src/owner_actions.ts
+  - src/status_view.ts
+  - src/gate_pending.ts
+  - test/owner_actions.test.ts
+  - test/status_view.test.ts
+  - test/gate_pending.test.ts
+acceptance:
+  - cmd: node --test test/owner_actions.test.ts test/status_view.test.ts test/gate_pending.test.ts
+  - cmd: test -s src/owner_actions.ts
+  - cmd: test -s src/status_view.ts
+  - cmd: test -s src/gate_pending.ts
+after:
+  - C-143

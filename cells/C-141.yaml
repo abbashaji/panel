@@ -1,0 +1,28 @@
+id: C-141
+title: Add the staging Worker configuration and owner steps
+goal: |
+  Follow-up from docs/v2/phase0-report.md and decision OD-6: a staging Worker with its own name, its own KV namespace and its own Durable Object, created before phase 1 changes authentication. A cell never deploys and never holds a secret, so this cell writes the configuration and the owner's instructions.
+  1. Read scripts/release.sh to find the production Worker configuration file and the production name, bindings and Durable Object class.
+  2. Write deploy/staging/wrangler.staging.jsonc with the same bindings, a different name (production name plus -staging), the KV namespace id as the literal placeholder REPLACE_WITH_STAGING_KV_ID, and its own Durable Object migration tag. If production uses toml, keep the same fields in jsonc.
+  3. Write scripts/deploy-staging.sh: it refuses to run when the configured name equals the production name, then runs wrangler deploy with that configuration from the current checkout (staging may deploy from main; production deploys only from tags).
+  4. Write deploy/staging/OWNER-STEPS.md: the exact commands to create the KV namespace, where to paste its id, the names (never values) of the secrets to set with wrangler secret put, the deploy command, and how to check the Worker answers. Say that the owner does these steps, and that no key or secret is written to the repository.
+read:
+  - scripts/release.sh
+  - docs/v2/decisions.md
+  - docs/v2/phase0-report.md
+allowed_paths:
+  - deploy/staging/
+  - scripts/deploy-staging.sh
+outputs:
+  - deploy/staging/wrangler.staging.jsonc
+  - deploy/staging/OWNER-STEPS.md
+  - scripts/deploy-staging.sh
+acceptance:
+  - cmd: test -s deploy/staging/wrangler.staging.jsonc
+  - cmd: test -s deploy/staging/OWNER-STEPS.md
+  - cmd: test -s scripts/deploy-staging.sh
+  - cmd: bash -n scripts/deploy-staging.sh
+  - cmd: grep -q REPLACE_WITH_STAGING_KV_ID deploy/staging/wrangler.staging.jsonc
+  - cmd: grep -q staging deploy/staging/wrangler.staging.jsonc
+after:
+  - C-138
