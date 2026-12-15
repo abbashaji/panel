@@ -37,7 +37,7 @@ Call `next_cell(repo=abbashaji/panel)`. Pass `repo` in every tool call. If you w
 Only the next wave is planned in detail. The next wave to plan is wave B: phase 1 plus the follow-ups in `docs/v2/phase0-report.md`. The last cell of every phase must update this table and add that phase's report.
 
 ## How the next wave is planned
-Until phase 3 the panel cannot plan by itself. The owner starts a planner chat as Steward and pastes `docs/v2/planner-prompt.md` (the panel's Steward button mints the one-time code). The planner proposes the wave as a table, waits for the owner's 'publish', then publishes once.
+The next wave is planned by a normal planning cell, run by any fresh chat via `next_cell`. It writes a PROPOSAL under `proposals/<wave>/` (contract: `docs/v2/proposals.md`). The owner reads it and clicks Publish in the panel. `docs/v2/planner-prompt.md` is only a fallback.
 
 ## Releases
 After each phase the owner runs `bash scripts/release.sh` from a tagged commit (`v1.1.0`, `v1.2.0`, ...). `v1.0.0` is the rollback for everything.
