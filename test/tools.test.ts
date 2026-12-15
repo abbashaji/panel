@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 
 import * as engine from "../src/engine.ts";
 import type { EngineOptions } from "../src/engine.ts";
-import { toolHandlers, type Env } from "../src/tools.ts";
+import { stewardToolHandlers, toolHandlers, type Env } from "../src/tools.ts";
+import { mintStewardCode } from "../src/steward_code.ts";
 import { FakeGitHub } from "./fakegh.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,50 +40,69 @@ const WRITE_CALLS = new Set(["commitFiles", "commitEmpty", "createBranch", "fast
 const state = (fx: FakeGitHub) => JSON.stringify({ refs: [...fx.refs].sort(), commits: fx.commits.size, prs: fx.prs.length, dispatched: fx.dispatched.length });
 const writes = (fx: FakeGitHub) => fx.calls.filter((c) => WRITE_CALLS.has(c));
 
+/** A live Steward session through the one-time code; returns it with handlers that share the same code store. */
+async function stewardRig(fx: FakeGitHub, over: Partial<Env> = {}) {
+  const store = new Map<string, string>();
+  const kv = {
+    get: async (k: string) => store.get(k) ?? null,
+    put: async (k: string, v: string) => {
+      store.set(k, v);
+    },
+    delete: async (k: string) => {
+      store.delete(k);
+    },
+  };
+  const env = envOf({ OAUTH_KV: kv as any, ...over });
+  const started = await stewardToolHandlers(env, opts(fx), () => fx).steward_next({ code: await mintStewardCode(kv, "o/r") });
+  return { h: handlers(fx, env), session: /session=(\S+)/.exec(started)![1] };
+}
+
 test("toolHandlers has exactly the 11 tools", () => {
   const keys = Object.keys(handlers(seed(), envOf())).sort();
   assert.deepEqual(keys, ["apply_changes", "cell_signal", "ci_result", "init_blueprint", "next_cell", "preflight", "publish_plan", "read_files", "ready_cells", "submit_cell", "takeover"]);
 });
 
-test("ADMIN_TOKEN unset: takeover and publish_plan are off and write nothing", async () => {
+test("no steward_session: takeover and publish_plan write nothing, even with ADMIN_TOKEN unset", async () => {
   const fx = seed();
   await engine.nextCell(fx, "o/r", opts(fx), "claim"); // C-000 running
   const h = handlers(fx, envOf());
   fx.calls.length = 0;
   const before = state(fx);
   for (const key of [undefined, KEY]) {
-    assert.match(await h.takeover({ cell_id: "C-000", admin_key: key }), /^ADMIN_NOT_CONFIGURED/);
-    assert.match(await h.publish_plan({ cells: [{ id: "C-900", yaml: CELL("C-900") }], admin_key: key }), /^ADMIN_NOT_CONFIGURED/);
+    assert.match(await h.takeover({ cell_id: "C-000", admin_key: key }), /^NOT_STEWARD/);
+    assert.match(await h.publish_plan({ cells: [{ id: "C-900", yaml: CELL("C-900") }], admin_key: key }), /^NOT_STEWARD/);
   }
   assert.equal(state(fx), before);
   assert.deepEqual(writes(fx), []);
 });
 
-test("ADMIN_TOKEN set: no key or wrong key -> ADMIN_ONLY and no write", async () => {
+test("no session or a wrong session -> NOT_STEWARD and no write, whatever the key", async () => {
   const fx = seed();
   await engine.nextCell(fx, "o/r", opts(fx), "claim");
   const h = handlers(fx, envOf({ ADMIN_TOKEN: KEY }));
   fx.calls.length = 0;
   const before = state(fx);
-  for (const key of [undefined, "", "wrong", KEY + "x"]) {
-    assert.match(await h.takeover({ cell_id: "C-000", admin_key: key }), /^ADMIN_ONLY/);
-    assert.match(await h.publish_plan({ cells: [{ id: "C-900", yaml: CELL("C-900") }], admin_key: key }), /^ADMIN_ONLY/);
+  for (const session of [undefined, "", "wrong", KEY]) {
+    assert.match(await h.takeover({ cell_id: "C-000", steward_session: session, admin_key: KEY }), /^NOT_STEWARD/);
+    assert.match(await h.publish_plan({ cells: [{ id: "C-900", yaml: CELL("C-900") }], steward_session: session, admin_key: KEY }), /^NOT_STEWARD/);
   }
   assert.equal(state(fx), before);
   assert.deepEqual(writes(fx), []);
 });
 
-test("ADMIN_TOKEN set: the correct key lets takeover through", async () => {
+test("a live steward_session lets takeover through", async () => {
   const fx = seed();
   await engine.nextCell(fx, "o/r", opts(fx), "claim");
-  const out = await handlers(fx, envOf({ ADMIN_TOKEN: KEY })).takeover({ cell_id: "C-000", admin_key: KEY });
+  const { h, session } = await stewardRig(fx);
+  const out = await h.takeover({ cell_id: "C-000", steward_session: session });
   assert.match(out, /^RESUME C-000 base=/);
 });
 
-test("ADMIN_TOKEN set: the correct key lets publish_plan through (one new cell yaml)", async () => {
+test("a live steward_session lets publish_plan through (one new cell yaml)", async () => {
   const fx = seed();
+  const { h, session } = await stewardRig(fx);
   const before = fx.commits.size;
-  const out = await handlers(fx, envOf({ ADMIN_TOKEN: KEY })).publish_plan({ cells: [{ id: "C-900", yaml: CELL("C-900") }], admin_key: KEY });
+  const out = await h.publish_plan({ cells: [{ id: "C-900", yaml: CELL("C-900") }], steward_session: session });
   assert.match(out, /^OK published 1 cell\(s\): C-900/);
   assert.equal(fx.commits.size - before, 1);
   assert.ok(Object.keys(fx.trees.get(fx.commits.get(fx.refs.get("main")!)!.tree)!).includes("cells/C-900.yaml"));
@@ -127,20 +147,20 @@ test("cell_signal heartbeat reaches the engine, needs no admin key, and is repo-
   assert.deepEqual(fx.calls, []);
 });
 
-test("takeover with handoff keeps the admin gate: no key, no write; right key releases", async () => {
+test("takeover with handoff keeps the Steward gate: no session, no write; live session releases", async () => {
   const fx = seed();
   await engine.nextCell(fx, "o/r", opts(fx), "claim");
-  const h = handlers(fx, envOf({ ADMIN_TOKEN: KEY }));
+  const { h, session } = await stewardRig(fx, { ADMIN_TOKEN: KEY });
   fx.calls.length = 0;
   const before = state(fx);
-  for (const key of [undefined, "wrong"]) {
-    assert.match(await h.takeover({ cell_id: "C-000", handoff: true, clear_feedback: true, admin_key: key }), /^ADMIN_ONLY/);
+  for (const bad of [undefined, "wrong"]) {
+    assert.match(await h.takeover({ cell_id: "C-000", handoff: true, clear_feedback: true, steward_session: bad, admin_key: KEY }), /^NOT_STEWARD/);
   }
   assert.equal(state(fx), before);
   assert.deepEqual(writes(fx), []);
   const tipBefore = fx.refs.get("cell/C-000");
-  const out = await h.takeover({ cell_id: "C-000", handoff: true, admin_key: KEY });
-  assert.doesNotMatch(out, /^ADMIN_|^ERROR/);
+  const out = await h.takeover({ cell_id: "C-000", handoff: true, steward_session: session });
+  assert.doesNotMatch(out, /^ADMIN_|^NOT_STEWARD|^ERROR/);
   assert.notEqual(fx.refs.get("cell/C-000"), tipBefore); // handoff wrote a release commit
 });
 
