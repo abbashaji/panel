@@ -72,6 +72,12 @@ export interface GitHubApi {
   listDir(repo: string, ref: string, path: string): Promise<string[] | null>;
   /** Optional and additive. proposals/ at a ref in ONE round trip; null when proposals/ does not exist (or holds no wave with files). */
   proposalsTree?(repo: string, ref: string): Promise<ProposalsTree | null>;
+  /** Optional and additive (C-147). The whole tree of a branch with blob shas, and the commit it was read from. */
+  listTree?(repo: string, ref: string): Promise<{ head: string; treeOid: string; entries: { path: string; sha: string; type: "blob" | "tree" }[] }>;
+  /** Optional and additive (C-147). Sha a ref points to, ref written like "tags/gate"; null when it does not exist. */
+  refSha?(repo: string, ref: string): Promise<string | null>;
+  /** Optional and additive (C-147). Forced move (or creation) of a tag; ok false with a short reason when the token may not do it. */
+  moveTag?(repo: string, tag: string, sha: string): Promise<{ ok: boolean; reason?: string }>;
   /** New commit with the given file changes on top of parent. Does not move any branch. */
   commitFiles(repo: string, parentOid: string, baseTreeOid: string, entries: TreeEntry[], message: string): Promise<string>;
   /** New commit that reuses an existing tree (a lock / heartbeat commit). Does not move any branch. */

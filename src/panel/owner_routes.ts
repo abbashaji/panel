@@ -1,0 +1,165 @@
+// owner_routes.ts
+//
+// Owner POST routes of wave B (docs/v2/api-wave-b.md): approvals, gate promote, invites, and one route each for
+// publish_plan, takeover and init_blueprint. Returns null for every path it does not own.
+// The key is in the body only, compared timing-safe to ADMIN_TOKEN, and is never stored, logged or echoed
+// (exactly as POST /panel/api/proposals/publish). Errors from GitHub are never passed on.
+
+import type { GitHubApi } from "../api.ts";
+import type { EngineOptions } from "../common.ts";
+import { resolveRepo } from "../engine.ts";
+import { createGitHubApi } from "../github.ts";
+import { promoteGate } from "../gate_pending.ts";
+import { DEFAULT_EXPIRY_DAYS, createInvites } from "../invites.ts";
+import type { InviteStore } from "../invites.ts";
+import { approveArtifact } from "../owner_actions.ts";
+import { engineOptions, toolHandlers } from "../tools.ts";
+import { json, readBounded, requirePanelAuth, timingSafeEqual } from "./auth.ts";
+import { bumpRepo } from "./hub.ts";
+import { gateClientOf, ownerClientOf } from "./owner_wiring.ts";
+import { clearPanelCache } from "./state.ts";
+import type { PanelEnv } from "./types.ts";
+
+const P = "/panel/api/";
+const OWNED = new Set(["approvals", "gate/promote", "invites", "publish-plan", "takeover", "init-blueprint"].map((x) => P + x));
+const CELL_RE = /^C-\d{3,5}$/;
+
+/** Injectable for tests; the defaults use the real GitHub client and the real tool handlers. */
+export interface OwnerDeps {
+  api?: GitHubApi;
+  opts?: EngineOptions;
+  handlers?: Record<string, (args: any) => Promise<string>>;
+  now?: () => Date;
+}
+
+const APPROVE_STATUS: Record<string, number> = {
+  bad_request: 400,
+  not_found: 404,
+  blob_mismatch: 409,
+  commit_refused: 409,
+  not_approver: 403,
+};
+const PROMOTE_STATUS: Record<string, number> = { bad_request: 400, nothing_pending: 409, main_moved: 409, refused: 409 };
+
+async function invitesRoute(env: PanelEnv, body: any): Promise<Response> {
+  const kv = env.OAUTH_KV as unknown as InviteStore | undefined;
+  if (!kv) return json(503, { error: "kv_unavailable" });
+  const invites = createInvites(kv);
+  try {
+    if (body.action === "list") return json(200, { ok: true, invites: await invites.listInvites() });
+    if (body.action === "create") {
+      const repos = Array.isArray(body.repos) ? body.repos.filter((r: unknown): r is string => typeof r === "string") : [];
+      const days = body.expires_days === undefined ? undefined : Number(body.expires_days);
+      const name = String(body.name ?? "").trim();
+      // The token is in this answer only: it is not stored (only its hash is) and cannot be read back.
+      const token = await invites.createInvite(name, repos, days);
+      return json(200, { ok: true, token, name, repos, expires_days: days ?? DEFAULT_EXPIRY_DAYS });
+    }
+    if (body.action === "revoke") {
+      const id = typeof body.id === "string" ? body.id : "";
+      if (!/^[0-9a-f]{64}$/.test(id)) return json(400, { error: "bad_id" });
+      const done = await invites.revokeInvite(id);
+      return done ? json(200, { ok: true }) : json(404, { ok: false, error: "not_open" });
+    }
+    return json(400, { error: "bad_action" });
+  } catch (e) {
+    const m = String((e as Error)?.message ?? e);
+    return /^invalid invite/.test(m) ? json(400, { error: m }) : json(503, { error: "kv_unavailable" });
+  }
+}
+
+export async function handleOwnerRoute(req: Request, env: PanelEnv, path: string, deps: OwnerDeps = {}): Promise<Response | null> {
+  if (!OWNED.has(path)) return null;
+  const denied = await requirePanelAuth(req, env);
+  if (denied) return denied;
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, { allow: "POST" });
+  const raw = await readBounded(req);
+  if (raw === null) return json(413, { error: "body_too_large" });
+  let body: any;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json(400, { error: "bad_json" });
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json(400, { error: "bad_body" });
+
+  // Admin gate first: a missing or wrong key is 403 whatever else the body holds.
+  const key = typeof body.admin_key === "string" ? body.admin_key : "";
+  if (!env.ADMIN_TOKEN || !key || !(await timingSafeEqual(key, env.ADMIN_TOKEN))) return json(403, { error: "forbidden" });
+
+  if (path === `${P}invites`) return invitesRoute(env, body);
+
+  if (typeof body.repo !== "string" || !body.repo) return json(400, { error: "bad_repo" });
+  const r = resolveRepo(env, body.repo);
+  if ("error" in r) return json(400, { error: "bad_repo" });
+  const repo = r.repo;
+  if (!deps.api && !deps.handlers && !env.GITHUB_TOKEN) return json(503, { error: "not_configured" });
+
+  try {
+    const opts = deps.opts ?? engineOptions(env);
+    if (path === `${P}approvals`) {
+      const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
+      const res = await approveArtifact(
+        ownerClientOf(api, repo, opts.mainBranch),
+        { target: body.target, blob: body.blob, verdict: body.verdict, note: typeof body.note === "string" ? body.note : undefined, by: "owner" },
+        { now: deps.now },
+      );
+      if (res.ok) {
+        clearPanelCache();
+        await bumpRepo(env, repo);
+        return json(200, { ok: true, approval: res.approval, path: res.path, commit: res.commit });
+      }
+      const message = res.code === "commit_refused" ? "main changed during the write; reload and try again" : res.message.slice(0, 500);
+      return json(APPROVE_STATUS[res.code] ?? 422, { ok: false, code: res.code, message });
+    }
+    if (path === `${P}gate/promote`) {
+      const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
+      const res = await promoteGate(gateClientOf(api, repo, opts.mainBranch), String(body.main_sha ?? ""));
+      if (res.ok) {
+        clearPanelCache();
+        await bumpRepo(env, repo);
+        return json(200, { ok: true, tag: res.tag, sha: res.sha });
+      }
+      return json(PROMOTE_STATUS[res.code] ?? 409, {
+        ok: false,
+        code: res.code,
+        message: res.message.slice(0, 500),
+        ...(res.main_sha ? { main_sha: res.main_sha } : {}),
+        ...(res.instructions ? { instructions: res.instructions } : {}),
+      });
+    }
+
+    // The three tool routes reuse the existing connector handlers (the key was checked above and goes only to them).
+    const handlers = deps.handlers ?? toolHandlers(env, opts);
+    let text: string;
+    let okRe: RegExp;
+    if (path === `${P}publish-plan`) {
+      if (!Array.isArray(body.cells)) return json(400, { error: "bad_cells" });
+      text = await handlers.publish_plan({ repo, admin_key: key, cells: body.cells, message: typeof body.message === "string" ? body.message : undefined });
+      okRe = /^OK\b/;
+    } else if (path === `${P}takeover`) {
+      if (typeof body.cell_id !== "string" || !CELL_RE.test(body.cell_id)) return json(400, { error: "bad_cell_id" });
+      text = await handlers.takeover({
+        repo,
+        admin_key: key,
+        cell_id: body.cell_id,
+        force: body.force === true,
+        handoff: body.handoff === true,
+        clear_feedback: body.clear_feedback === true,
+      });
+      okRe = /^(RELEASED|RESUME|CLEARED)\b/;
+    } else {
+      text = await handlers.init_blueprint({ repo, admin_key: key, upgrade: body.upgrade === true });
+      okRe = /^(OK|ALREADY_INITIALIZED)\b/;
+    }
+    const result = String(text).split(key).join("***").slice(0, 2000);
+    const ok = okRe.test(result);
+    if (ok) {
+      clearPanelCache();
+      await bumpRepo(env, repo);
+    }
+    return json(200, { ok, result });
+  } catch {
+    return json(502, { error: "upstream_error" });
+  }
+}

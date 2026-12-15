@@ -27,6 +27,8 @@ export interface PanelDeps {
   opts?: EngineOptions;
 }
 
+import { ownerViewOf } from "./owner_view.ts";
+
 const TTL_MS = 60_000;
 const LOCK_PAGES = 5;
 const LOCK_MEMO_MAX = 500;
@@ -472,6 +474,7 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
 
   const healLog = buildHealLog(ids.flatMap((id) => healsByCell[id] ?? []));
   const proposals = await proposalsOf(api, repo, opts.mainBranch, Object.keys(snap.cellFiles));
+  const owner = await ownerViewOf(api, repo, opts.mainBranch, snap.blueprint, Object.fromEntries(cellsOut.map((c) => [c.id, c.status])));
   const out: PanelState = {
     repo,
     project: String(cfg.project ?? repo.split("/")[1] ?? repo),
@@ -483,6 +486,8 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
     steward: await stewardOf(api, repo, snap, leaseMinutes, now, human.size + split.size),
     ...(healLog.length ? { healLog } : {}),
     ...(proposals ? { proposals } : {}),
+    ...(owner.inbox ? { inbox: owner.inbox } : {}),
+    ...(owner.status ? { status: owner.status } : {}),
   };
   cache.set(ck, { key, at: now, state: out });
   return out;
