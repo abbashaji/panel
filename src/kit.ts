@@ -126,3 +126,72 @@ jobs:
           name: gate-check
           path: out/check.json
 
+  accept:
+    needs: plan
+    if: needs.plan.outputs.runnable == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false      # every command must report, so the agent sees ALL failures in one round
+      max-parallel: 4       # per cell; keep total under your plan's concurrent-job limit
+      matrix: @{{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Trusted checkout (plan and config from the default branch)
+        uses: actions/checkout@v4
+        with:
+          ref: @{{ github.event.repository.default_branch }}
+          path: trusted
+          persist-credentials: false
+      - name: Pinned gate code (tag @@ENGINE_TAG@@, moved only by the owner)
+        uses: actions/checkout@v4
+        with:
+          repository: @@ENGINE_REPO@@
+          ref: refs/tags/@@ENGINE_TAG@@
+          path: gate
+          persist-credentials: false
+      - name: Work checkout (the agent's code, untrusted)
+        uses: actions/checkout@v4
+        with:
+          ref: @{{ inputs.sha || inputs.branch }}
+          path: work
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate-check
+          path: check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Engine dependencies (pinned gate checkout)
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: gate
+      - name: Project setup (runs inside the work checkout)
+        # A project can own this step with .github/blueprint-setup.sh on the default branch (any language).
+        # Without it, a Python default applies, so a brand-new repo needs no setup at all.
+        run: |
+          if [ -f trusted/.github/blueprint-setup.sh ]; then
+            # the job's own command, read here (never through GITHUB_OUTPUT) and passed as an environment variable
+            ACCEPT_CMD="$(jq -r '.cmds[@{{ matrix.index }}]' check/check.json)"
+            export ACCEPT_CMD
+            cd work && bash ../trusted/.github/blueprint-setup.sh
+          else
+            cd work
+            python -m pip install -q pytest
+            if [ -f requirements.txt ]; then python -m pip install -q -r requirements.txt; fi
+            if [ -f pyproject.toml ]; then python -m pip install -q -e . || echo "note: pip install -e . failed; continuing (pythonpath may cover it)"; fi
+          fi
+      - name: Acceptance command
+        run: |
+          node gate/engine/gate.ts --mode run-one \
+            --check-file check/check.json --work work \
+            --index @{{ matrix.index }} --result results/acc-@{{ matrix.index }}.json
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acc-@{{ matrix.index }}
+          path: results/acc-@{{ matrix.index }}.json
+          if-no-files-found: ignore
+
