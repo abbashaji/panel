@@ -14,7 +14,11 @@ title: test cell
 goal: change docs
 read: []
 allowed_paths:
-  - docs/**
+  - docs/a.md
+  - docs/b.md
+  - docs/free.md
+  - docs/new.md
+  - docs/é.md
   - approvals/**
 outputs: []
 acceptance:
