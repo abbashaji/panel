@@ -49,7 +49,7 @@ async function shaOf(fake: FakeGitHub): Promise<string> {
 async function body(fake: FakeGitHub): Promise<Record<string, unknown>> {
   return { repo: REPO, wave: "wave-b", tree_sha: await shaOf(fake), admin_key: ADMIN };
 }
-async function post(env: any, b: unknown, fake: FakeGitHub, auth = true): Promise<Response> {
+async function post(env: any, b: unknown, fake: FakeGitHub, auth = true): Promise<any> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (auth) headers.cookie = `${COOKIE}=${await makeSession(env)}`;
   const req = new Request(`https://x.test${PATH}`, { method: "POST", headers, body: typeof b === "string" ? b : JSON.stringify(b) });

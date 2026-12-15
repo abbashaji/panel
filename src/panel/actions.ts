@@ -171,7 +171,7 @@ async function publishProposalAction(env: PanelEnv, repo: string, body: any, dep
   try {
     const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
     const opts = deps.opts ?? engineOptions(env);
-    const pt = await api.proposalsTree(repo, opts.mainBranch);
+    const pt = (await api.proposalsTree?.(repo, opts.mainBranch)) ?? null;
     const current = pt?.waveShas[wave];
     if (!pt || !current) return refuse(404, `NO_PROPOSAL ${wave}: there is no proposals/${wave}/ on ${opts.mainBranch}`);
     if (current !== treeSha.toLowerCase()) return refuse(409, "proposal changed, reload and review again");
