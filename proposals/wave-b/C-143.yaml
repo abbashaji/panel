@@ -1,0 +1,27 @@
+id: C-143
+title: Artifact kinds and content-addressed approvals as pure shared modules
+goal: |
+  Phase 1 of docs/v2/design-brief.md, sections 4.3 and 5, with decisions OD-4 and OD-5. Build the rules once, as pure TypeScript with no file, network or Node-only imports, so that the Worker and the engine both import them (as they do src/plan.ts).
+  src/artifacts.ts: read the artifact_kinds table (dir, id prefix, approval) from an already parsed blueprint config object; the built-in kinds intent, plan and decision; front matter parsing; validators (id equals the file name and the kind prefix, kind matches, title present; a decision also has a one-line rule of at most 160 characters; supersedes is optional and must name an existing id); decisionsInForce(accepted decisions) returns id and rule and drops superseded ones.
+  src/approvals.ts: the approval record of section 5 (parse and serialise, verdicts approve, reject and change), async blobSha(content) that returns the git blob sha-1 of a text (use crypto.subtle), nextApprovalId, acceptedTargets(files, approvals, approvers) where a target is accepted only if the newest record for its current blob sha is an approve by someone in approvers (default: the owner only), and protectedTargets(approvals) returning every approved target plus the approvals/ directory.
+  Tests cover at least 20 cases, among them: file changed after approval stops being accepted, a later reject wins, a non-approver is ignored, supersedes chains, id allocation.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/decisions.md
+  - src/plan.ts
+allowed_paths:
+  - src/artifacts.ts
+  - src/approvals.ts
+  - test/artifacts.test.ts
+  - test/approvals.test.ts
+outputs:
+  - src/artifacts.ts
+  - src/approvals.ts
+  - test/artifacts.test.ts
+  - test/approvals.test.ts
+acceptance:
+  - cmd: node --test test/artifacts.test.ts test/approvals.test.ts
+  - cmd: test -s src/artifacts.ts
+  - cmd: test -s src/approvals.ts
+after:
+  - C-142
