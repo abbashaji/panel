@@ -1,0 +1,21 @@
+id: C-140
+title: Make the test suite clean on Windows
+goal: |
+  Follow-up from docs/v2/phase0-report.md, section Known issues. A few tests fail on Windows because they run POSIX commands such as sleep, or compare text against LF line endings. The Linux CI stays the gate that counts, so Linux behaviour must not change.
+  1. Create test/support/platform.ts exporting posixOnly, a node:test options object that skips on win32 (skip is a reason string when process.platform is win32 and false otherwise).
+  2. Apply posixOnly to every test that spawns a POSIX-only command (sleep, sh, chmod, signals, paths under /bin). Find them by reading the test files under test/. Change nothing else in a test.
+  3. Where a test compares file text with an LF literal, normalise CRLF to LF inside the assertion only.
+  4. Create .gitattributes with the line * text=auto eol=lf (if the file exists, append that line).
+  On Linux the same tests must run and pass as before.
+read:
+  - docs/v2/phase0-report.md
+allowed_paths:
+  - test/
+  - .gitattributes
+outputs:
+  - test/support/platform.ts
+  - .gitattributes
+acceptance:
+  - cmd: node --test test/*.test.ts
+  - cmd: grep -q win32 test/support/platform.ts
+  - cmd: grep -q eol=lf .gitattributes

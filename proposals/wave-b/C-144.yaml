@@ -1,0 +1,32 @@
+id: C-144
+title: Gate protects approved paths and approvals/ automatically
+goal: |
+  Phase 1, design-brief section 4.3 and the threat table in section 6. The gate rejects any pull request that adds, changes, renames or deletes a path that has an approval record, or anything under approvals/. The records are read from the base (default branch) side, the same side that supplies the plan and the config, so a cell cannot forge one. Use protectedTargets from src/approvals.ts; do not copy its rules. The failure message names the path and the approval id.
+  Behaviour must stay identical when approvals/ does not exist: test/parity.test.ts and test/panel_parity.test.ts must pass unchanged.
+  Add test/gate_protection.test.ts with temporary repositories: touching an approved path fails, touching approvals/ fails, a stale approval still protects, no approvals/ behaves as before.
+  Per decision OD-8 this change takes effect only when the owner moves the tag gate. Write docs/v2/owner-steps-gate-protection.md: say whether any change to the workflows under .github/ is needed so that the gate job has the base checkout of approvals/ (if so, the exact patch for the owner to commit; if not, say so), and the promote steps from docs/v2/phase0-report.md.
+read:
+  - engine/gate_core.ts
+  - engine/io.ts
+  - engine/gate.ts
+  - src/approvals.ts
+  - test/parity.test.ts
+  - docs/v2/phase0-report.md
+  - docs/v2/decisions.md
+allowed_paths:
+  - engine/gate_core.ts
+  - engine/io.ts
+  - engine/gate.ts
+  - test/gate_protection.test.ts
+  - docs/v2/owner-steps-gate-protection.md
+outputs:
+  - engine/gate_core.ts
+  - engine/io.ts
+  - test/gate_protection.test.ts
+  - docs/v2/owner-steps-gate-protection.md
+acceptance:
+  - cmd: node --test test/gate_protection.test.ts
+  - cmd: node --test test/parity.test.ts test/panel_parity.test.ts
+  - cmd: test -s docs/v2/owner-steps-gate-protection.md
+after:
+  - C-143
