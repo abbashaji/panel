@@ -1,0 +1,30 @@
+id: C-147
+title: Wire the Worker routes, state fields and invite sign-in
+goal: |
+  Connect the pure modules of C-145 and C-146 to the Worker. Start from the module that handles POST /panel/api/proposals/publish (docs/v2/proposals.md) and read the neighbouring Worker modules under src/. If you cannot locate the route modules within three reads, call cell_help.
+  GET /panel/api/state gains inbox (proposed artifacts by kind, decisions in force, pending gate changes) and status (statusView), absent fields omitted as for proposals.
+  New owner POST routes, each with the key in the body only, compared timing-safe, never stored or logged, exactly as proposals publish does: /panel/api/approvals, /panel/api/gate/promote, /panel/api/invites (create, revoke, list), and one owner route each for the actions that connector tools reach today with admin_key (publish_plan, takeover, init_blueprint), reusing the existing handlers. Do not change or remove any connector tool here (C-148) and do not touch the Steward code path (decision OD-3).
+  The connector sign-in page accepts an invite and mints a grant with the name and repos from redeemInvite; the owner path stays as it is.
+  Write docs/v2/api-wave-b.md: every route, its body, its answer, and which action re-enters the key (decision OD-2).
+read:
+  - src/owner_actions.ts
+  - src/status_view.ts
+  - src/gate_pending.ts
+  - src/invites.ts
+  - src/auth.ts
+  - docs/v2/proposals.md
+  - docs/v2/decisions.md
+allowed_paths:
+  - src/
+  - test/worker_routes.test.ts
+  - docs/v2/api-wave-b.md
+outputs:
+  - test/worker_routes.test.ts
+  - docs/v2/api-wave-b.md
+acceptance:
+  - cmd: node --test test/worker_routes.test.ts
+  - cmd: node --test test/*.test.ts
+  - cmd: test -s docs/v2/api-wave-b.md
+after:
+  - C-145
+  - C-146

@@ -1,0 +1,27 @@
+id: C-146
+title: Per-teammate invites and grants
+goal: |
+  Decision OD-7 and design-brief section 4.11 item 2. Every grant today is the single identity owner (src/auth.ts). Add invites and identity.
+  src/invites.ts with an injected key-value store: createInvite(name, repos, expires) returns a random token shown once and stores only its sha-256 hash; redeemInvite(token) is single use, refuses expired or revoked invites and returns the grant properties name and repos; revokeInvite; listInvites (names, repos, state, never tokens). Expiry is a required parameter with the default 7 days (an assumption the owner may change).
+  src/auth.ts: grants carry name and repos; the existing owner grant keeps name owner and all repos; identityOf(grant) returns the name; canWork(grant, repo) checks the scope. Do not add per-request KV writes: only invite creation, redemption and revocation write.
+  Tests cover: token never stored, single use, expiry, revoke, scope check, owner grant unchanged. Wiring into the sign-in page and routes is C-147.
+read:
+  - src/auth.ts
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+allowed_paths:
+  - src/auth.ts
+  - src/invites.ts
+  - test/invites.test.ts
+  - test/auth_grants.test.ts
+outputs:
+  - src/invites.ts
+  - src/auth.ts
+  - test/invites.test.ts
+  - test/auth_grants.test.ts
+acceptance:
+  - cmd: node --test test/invites.test.ts test/auth_grants.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-141
+  - C-142
