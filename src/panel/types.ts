@@ -1,6 +1,7 @@
 // Shared types for the Blueprint Panel. Source of truth: docs/panel-contracts.md (section 3.2).
 // The Worker (src/panel/*) and the SPA (web/src/*) both import from this file.
 import type { Env } from "../tools.ts";
+import type { StatusView } from "../status_view.ts";
 
 export type PanelStatus =
   | "expired"
@@ -139,6 +140,26 @@ export interface PanelState {
   stale?: { reason: string; since: string };
   /** proposals/<wave> on main, sorted by wave (docs/v2/proposals.md); absent when there are none or they could not be read */
   proposals?: PanelProposal[];
+  /** what waits for the owner: proposed artifacts by kind, decisions in force, pending gate changes (docs/v2/api-wave-b.md); absent when there is nothing */
+  inbox?: PanelInbox;
+  /** the computed status view (src/status_view.ts); absent when it could not be computed */
+  status?: StatusView;
+}
+
+export interface PanelInboxArtifact {
+  path: string;
+  /** git blob sha of the version on main: the owner approves exactly this version */
+  blob: string;
+  id: string;
+  title?: string;
+}
+
+export interface PanelInbox {
+  /** artifacts with no accepting approval, by kind name; kinds without any are left out */
+  artifacts?: Record<string, PanelInboxArtifact[]>;
+  decisions_in_force?: { id: string; rule: string }[];
+  /** gate files changed on main since the gate tag; absent when nothing is pending */
+  pending_gate?: { tag_sha: string; main_sha: string; changed_files: string[]; ahead: number };
 }
 
 export interface ReserveResult {
