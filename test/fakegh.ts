@@ -10,6 +10,7 @@ import {
   type GitHubApi,
   type MergeResult,
   type PrRef,
+  type ProposalsTree,
   type RunRef,
   type Snapshot,
   type TreeEntry,
@@ -212,6 +213,27 @@ export class FakeGitHub implements GitHubApi {
       }
     }
     return names.size ? [...names].sort() : null;
+  }
+
+  /** proposals/ at a ref: content-addressed tree sha per wave directory, counted in callCounts. */
+  async proposalsTree(_repo: string, ref: string): Promise<ProposalsTree | null> {
+    this.maybeFail("proposalsTree");
+    const oid = this.refs.get(ref);
+    if (!oid) return null;
+    const tree = this.trees.get(this.commits.get(oid)!.tree)!;
+    const files: Record<string, string> = {};
+    const byWave: Record<string, Record<string, string>> = {};
+    for (const [p, c] of Object.entries(tree)) {
+      const m = /^proposals\/([^/]+)\/([^/]+)$/.exec(p);
+      if (!m) continue;
+      files[p] = c;
+      (byWave[m[1]] ??= {})[m[2]] = c;
+    }
+    const waves = Object.keys(byWave).sort();
+    if (!waves.length) return null;
+    const waveShas: Record<string, string> = {};
+    for (const w of waves) waveShas[w] = sha("tree" + JSON.stringify(Object.entries(byWave[w]).sort()));
+    return { treeSha: sha("tree" + JSON.stringify(Object.entries(waveShas))), files, waveShas };
   }
 
   async commitFiles(_repo: string, parentOid: string, baseTreeOid: string, entries: TreeEntry[], message: string) {
