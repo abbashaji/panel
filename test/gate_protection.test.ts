@@ -20,7 +20,8 @@ allowed_paths:
   - docs/new.md
   - docs/é.md
   - approvals/**
-outputs: []
+outputs:
+  - docs/free.md
 acceptance:
   - cmd: "true"
 after: []
