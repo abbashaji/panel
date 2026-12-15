@@ -647,11 +647,11 @@ test("a repo without Blueprint: next_cell says so, init_blueprint installs the k
   assert.match(await engine.nextCell(fx, "o/ocr2", opts(fx), "claim"), /^NOT_INITIALIZED/);
   const before = fx.commits.size;
   const out = await engine.initBlueprint(fx, "o/ocr2", opts(fx));
-  assert.match(out, /^OK installed blueprint kit [0-9a-f]{8} \(13 files\)/);
+  assert.match(out, /^OK installed blueprint kit [0-9a-f]{8} \(9 files\)/);
   assert.equal(fx.commits.size - before, 1);
   assert.match(fx.file("main", "blueprint.yaml")!, /^project: ocr2$/m);
   assert.ok(fx.file("main", ".github/workflows/cell-gate.yml"));
-  assert.ok(fx.file("main", "tools/cell_gate.py"));
+  assert.ok(!fx.file("main", "tools/cell_gate.py"));
   assert.equal(fx.file("main", "README.md"), "x\n"); // existing files untouched
   assert.match(await engine.nextCell(fx, "o/ocr2", opts(fx), "claim"), /^NO_PLAN/);
 });
