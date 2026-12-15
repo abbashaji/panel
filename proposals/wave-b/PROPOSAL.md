@@ -3,9 +3,9 @@ Final: no
 
 | id | title | depends on | outputs |
 |---|---|---|---|
-| C-140 | Make the test suite clean on Windows | none | test/support/platform.ts, .gitattributes |
+| C-151 | Make the test suite clean on Windows | every existing cell, including C-140 | test/support/platform.ts, .gitattributes |
 | C-141 | Add the staging Worker configuration and owner steps | none | deploy/staging/wrangler.staging.jsonc, deploy/staging/OWNER-STEPS.md, scripts/deploy-staging.sh |
-| C-142 | Migrate the kit that init_blueprint installs to the TypeScript engine and the gate tag | C-140 | src/kit.ts, test/kit_engine.test.ts |
+| C-142 | Migrate the kit that init_blueprint installs to the TypeScript engine and the gate tag | C-151 | src/kit.ts, test/kit_engine.test.ts |
 | C-143 | Artifact kinds and content-addressed approvals as pure shared modules | C-142 | src/artifacts.ts, src/approvals.ts, test/artifacts.test.ts, test/approvals.test.ts |
 | C-144 | Gate protects approved paths and approvals/ automatically | C-143 | engine/gate_core.ts, engine/io.ts, test/gate_protection.test.ts, docs/v2/owner-steps-gate-protection.md |
 | C-145 | Owner actions, computed status view and pending gate changes as Worker core | C-143 | src/owner_actions.ts, src/status_view.ts, src/gate_pending.ts, 3 test files |
@@ -16,7 +16,7 @@ Final: no
 | C-150 | Plan wave C (rest of phase 1 and phase 2) | C-144, C-149 | proposals/wave-c/PROPOSAL.md |
 
 ## Scope
-Follow-ups from docs/v2/phase0-report.md: C-140 (Windows tests), C-141 (staging Worker), C-142 (kit migration), and the gate-pending part of C-145 and C-149 (the Inbox item with promote).
+Follow-ups from docs/v2/phase0-report.md: C-151 (Windows tests), C-141 (staging Worker), C-142 (kit migration), and the gate-pending part of C-145 and C-149 (the Inbox item with promote).
 
 Phase 1 of docs/v2/design-brief.md as decided in docs/v2/decisions.md: artifact kinds and content-addressed approvals (C-143), automatic protection (C-144), decisions inbox and computed status view (C-145, C-149), per-teammate invites and grants (C-146, C-147, C-149), removal of admin_key from every connector tool (C-148).
 
@@ -27,7 +27,7 @@ Phase 1 of docs/v2/design-brief.md as decided in docs/v2/decisions.md: artifact 
 - Anything the cells below report through feedback.
 
 ## Order and ownership
-The plan validator treats a directory in allowed_paths as owning everything under it. C-140 owns test/, so every cell that adds a test file depends on it, directly or through C-142. C-147, C-148 and C-149 each own src/ and run one after another. C-144, C-145 and C-146 run in parallel after C-143 and share no path.
+The plan validator treats a directory in allowed_paths as owning everything under it. C-151 owns test/, so every cell that adds a test file depends on it, directly or through C-142. C-147, C-148 and C-149 each own src/ and run one after another. C-144, C-145 and C-146 run in parallel after C-143 and share no path.
 
 ## Decisions honoured
 - OD-2: no key is stored. Every owner POST carries the key in its body only; promote and takeover and plan approval re-enter it in the panel (C-147, C-149).
@@ -39,7 +39,7 @@ The plan validator treats a directory in allowed_paths as owning everything unde
 - OD-8: C-142, C-143, C-144 and C-145 change engine/ or src/ and reach the gate only when the owner moves the tag gate. C-144 writes an owner-steps file for that.
 
 ## Assumptions and unverified points
-- [UNVERIFIED] The ids start at C-140 because ready_cells showed C-139 as the highest id still running and C-135 to C-138 waiting. The validator is the check.
+- Ids: C-140 was taken by another cell while this wave was planned, so the wave uses C-141 to C-150 and the Windows tests cell was renumbered to C-151, ordered after every existing cell including C-140. The closing cell is therefore C-150, not the highest id. The validator is the check.
 - [UNVERIFIED] The names of the Worker, connector-tool and panel source files. Only src/auth.ts, src/kit.ts, src/plan.ts, engine/*.ts and the parity tests are named in the docs this cell read. C-147 to C-149 therefore own src/ as a directory and tell the agent where to start.
 - [UNVERIFIED] That the Worker's GitHub token may commit to approvals/ and move the tag gate. C-145 uses an injected client and falls back to printing the owner commands. The design brief lists the commit permission as unverified.
 - [UNVERIFIED] That wrangler accepts a .jsonc configuration in the owner's installed version. C-141 matches the format of the production configuration if it differs.
