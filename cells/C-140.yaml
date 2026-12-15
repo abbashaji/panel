@@ -1,0 +1,34 @@
+id: C-140
+title: Panel state exposes proposals (with tree sha support)
+priority: 18
+lease_minutes: 30
+supersedes:
+  - C-135
+goal: |
+  Supersedes C-135, which could not be met inside its allowed_paths: GitHubApi/FakeGitHub had no call returning a directory's git tree sha or listing proposal waves. First add one optional, additive method to GitHubApi: proposalsTree(repo, ref) returning null when proposals/ does not exist, else { treeSha, files: Record<path, text> } for every file under proposals/<wave>/ plus the git tree sha of each wave directory (map wave -> sha). Implement it in src/github.ts with ONE batched GraphQL request (object(expression: ref:proposals) with nested tree entries and blob text), and in test/fakegh.ts (content-addressed tree sha per wave directory, counting calls in callCounts). Keep every existing method and field unchanged.
+  Then GET /panel/api/state gains the optional proposals array of docs/v2/proposals.md (section State field). Extend src/panel/state.ts and src/panel/types.ts: call proposalsTree at most once per state build, cached with the existing main-sha cache, so no new polling and no new per-request writes; a failing call leaves the state without proposals and never breaks the state. For every proposal compute title, final, status (proposalStatus against the cell ids on main), tree_sha (from proposalsTree) and summaries (summarizeProposal). Absent field when there are no proposals. Follow docs/panel-contracts.md style and keep every existing field unchanged. Tests in test/panel_proposals_state.test.ts use test/fakegh.ts: no proposals, one proposed, one published, one partial, a failing call, and at most one proposalsTree call per build. Agents have no shell: run preflight before you submit.
+after:
+  - C-133
+  - C-110
+read:
+  - docs/v2/proposals.md
+  - src/proposals.ts
+  - src/api.ts
+  - src/panel/state.ts
+  - src/panel/types.ts
+  - test/panel_state.test.ts
+  - test/fakegh.ts
+allowed_paths:
+  - src/api.ts
+  - src/github.ts
+  - test/fakegh.ts
+  - src/panel/state.ts
+  - src/panel/types.ts
+  - test/panel_proposals_state.test.ts
+outputs:
+  - src/panel/state.ts
+  - src/panel/types.ts
+  - test/panel_proposals_state.test.ts
+acceptance:
+  - cmd: node --test test/panel_proposals_state.test.ts test/panel_state.test.ts
+  - cmd: npx tsc --noEmit
