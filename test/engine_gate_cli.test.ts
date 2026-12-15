@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { posixOnly } from "./support/platform.ts";
 
 const GATE = join(dirname(fileURLToPath(import.meta.url)), "..", "engine", "gate.ts");
 const temps: string[] = [];
@@ -72,7 +73,7 @@ test("missing required flags and bad choices exit 2", () => {
   assert.equal(gate(["--index", "x"]).status, 2);
 });
 
-test("mode all: static pass, then stop at the first failing command", () => {
+test("mode all: static pass, then stop at the first failing command", posixOnly, () => {
   const f = fixture(CMDS);
   const dry = gate(f.flags);
   assert.equal(dry.stdout, "PASS C-001 (acceptance not run)\n");
@@ -86,7 +87,7 @@ test("mode all: static pass, then stop at the first failing command", () => {
   // With a static pass, commands that never ran are listed too, exactly like the Python gate.
   assert.equal(run.stdout, expected + "\n");
   assert.equal(run.status, 1);
-  assert.equal(readFileSync(summary, "utf8"), expected + "\n");
+  assert.equal(readFileSync(summary, "utf8").replace(/\r\n/g, "\n"), expected + "\n");
 });
 
 test("mode check writes check.json and the job matrix", () => {
@@ -99,7 +100,7 @@ test("mode check writes check.json and the job matrix", () => {
   const data = JSON.parse(readFileSync(checkFile, "utf8"));
   assert.deepEqual([data.label, data.problems, data.cmds], ["C-001", [], CMDS]);
   assert.equal(typeof data.timeout, "number");
-  assert.equal(readFileSync(output, "utf8"), 'matrix={"index": [0, 1, 2]}\nrunnable=true\n');
+  assert.equal(readFileSync(output, "utf8").replace(/\r\n/g, "\n"), 'matrix={"index": [0, 1, 2]}\nrunnable=true\n');
 });
 
 test("mode check on a bad branch reports the problem and an empty matrix", () => {
@@ -108,10 +109,10 @@ test("mode check on a bad branch reports the problem and an empty matrix", () =>
   const r = gate(["--mode", "check", ...f.flags, "--branch", "main", "--github-output", output]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, "check main: 1 problem(s), 0 acceptance command(s)\n- branch 'main' must be cell/C-NNN\n");
-  assert.equal(readFileSync(output, "utf8"), 'matrix={"index": []}\nrunnable=false\n');
+  assert.equal(readFileSync(output, "utf8").replace(/\r\n/g, "\n"), 'matrix={"index": []}\nrunnable=false\n');
 });
 
-test("modes run-one and aggregate", () => {
+test("modes run-one and aggregate", posixOnly, () => {
   const f = fixture(CMDS.slice(0, 2));
   const checkFile = join(f.root, "check.json");
   const results = join(f.root, "results");
