@@ -205,9 +205,8 @@ test("a refresh tells what changed since the last call (advisory KV)", async () 
       store.delete(k);
     },
   };
-  const { env, h, start } = rig(fx, { OAUTH_KV: kv as any });
-  const codes = fakeKv(() => fx.clock); // the advisory store under test stays separate from the code store
-  const first = await steward(fx, { ...env, OAUTH_KV: { ...kv, get: async (k: string) => (k.startsWith("stewardcode:") ? "1" : kv.get(k)) } as any }).steward_next({ code: await mintStewardCode(codes, "o/r") });
+  const { env, h } = rig(fx, { OAUTH_KV: kv as any });
+  const first = await h.steward_next({ code: await mintStewardCode(kv, "o/r") });
   assert.ok(!first.includes("CHANGES since"));
   const session = sessionOf(first);
   await toolHandlers(env, opts(fx), () => fx).cell_signal({ cell_id: "C-000", base, kind: "feedback", text: "I need a decision on the schema" });
