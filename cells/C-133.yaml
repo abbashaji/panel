@@ -1,0 +1,21 @@
+id: C-133
+title: Proposals library (parse, status, validation, summaries)
+priority: 19
+lease_minutes: 30
+goal: |
+  Create src/proposals.ts, pure functions with no I/O, following docs/v2/proposals.md (sections Directory layout, Status, Validation). Exports: PROPOSAL_DIR = 'proposals'; MAX_PROPOSAL_CELLS = 12; parseProposal(wave, files: Record<string,string>) returning {wave, title, final, cells:[{id, yaml}], problems:string[]} (title from the first '# ' line of PROPOSAL.md, final from the 'Final: yes|no' line, one cell per <id>.yaml, problems for a missing PROPOSAL.md, a file not named after its own id, or an unreadable id); proposalStatus(cellIds, existingIds) returning 'proposed' | 'published' | 'partial'; validateProposal({blueprint, cellFiles, proposal}) returning {errors, warnings}: combine the existing cell files with the proposal cells and run the normal rules from src/plan.ts (loadConfig, loadCells, validate); add the extra rules of the Validation section (new ids greater than the highest existing id, at most MAX_PROPOSAL_CELLS, last cell titled 'Plan wave ...' unless final); summarizeProposal(proposal) returning per cell {id, title, after, outputs, allowed_paths, commands} for the panel. Do not change src/plan.ts. Tests in test/proposals.test.ts cover each rule, a valid proposal, a proposal that duplicates an existing id, a cycle, a protected path, status for 0, some and all ids existing, and the summaries. Agents have no shell: run preflight before you submit.
+after:
+  - C-132
+read:
+  - docs/v2/proposals.md
+  - src/plan.ts
+  - src/engine.ts
+allowed_paths:
+  - src/proposals.ts
+  - test/proposals.test.ts
+outputs:
+  - src/proposals.ts
+  - test/proposals.test.ts
+acceptance:
+  - cmd: node --test test/proposals.test.ts
+  - cmd: npx tsc --noEmit

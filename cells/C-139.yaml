@@ -1,0 +1,22 @@
+id: C-139
+title: Plan wave B as a proposal (phase 1 and the phase 0 follow-ups)
+priority: 15
+lease_minutes: 40
+goal: |
+  This is a planning cell. Follow the section 'Planning protocol' of docs/v2/proposals.md exactly. Plan wave B of the Panel v2 programme as a proposal under proposals/wave-b/ (PROPOSAL.md and one yaml file per cell). Scope: first the follow-ups in docs/v2/phase0-report.md (skip POSIX-only tests on win32; migrate the kit that init_blueprint installs to the TypeScript engine and the pinned tag 'gate'; staging Worker configuration with owner instructions; a panel Inbox item for pending gate changes between the tag and main), then phase 1 of docs/v2/design-brief.md as decided in docs/v2/decisions.md (artifact kinds, content-addressed approvals, automatic protection of approved paths, decisions inbox, computed status view, removal of admin_key from every connector tool, per-teammate invites and grants). Honour decisions OD-1..OD-8. At most 10 cells plus the closing cell titled 'Plan wave C ...' whose goal repeats this protocol for phase 2. If phase 1 does not fit, plan its first part and say in PROPOSAL.md what remains. Cell ids start after the highest id in cells/ including the ones of this wave. Do not change any other file. The owner publishes the proposal from the panel; you never publish and never ask anyone for a code or a key. Agents have no shell: run preflight before you submit.
+after:
+  - C-132
+  - C-134
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - docs/v2/phase0-report.md
+  - docs/v2/proposals.md
+allowed_paths:
+  - proposals/wave-b/
+outputs:
+  - proposals/wave-b/PROPOSAL.md
+acceptance:
+  - cmd: node engine/validate_proposal.ts proposals/wave-b
+  - cmd: test -s proposals/wave-b/PROPOSAL.md

@@ -1,0 +1,26 @@
+id: C-136
+title: Panel action - publish a proposal
+priority: 17
+lease_minutes: 30
+goal: |
+  Add POST /panel/api/proposals/publish to the panel actions, as in docs/v2/proposals.md (section Publish action). Edit src/panel/actions.ts (and the route table in src/panel/router.ts if needed). Body {repo, wave, tree_sha, admin_key}. Same conventions as the other owner actions: panel auth first, admin_key compared with timingSafeEqual to ADMIN_TOKEN, never stored, logged or echoed, bounded body, 403 for a wrong key, rate limit like steward-code. Steps: read proposals/<wave>/ from main; refuse with a clear text when the directory tree sha differs from tree_sha ('proposal changed, reload and review again'); parse and validate with src/proposals.ts against current main; publish the cells through the existing publishPlan (src/engine.ts) with message 'plan: publish <wave>'; clear the panel cache and bump the hub like the other actions so the panel refreshes; answer with the publishPlan text. Refuse a proposal that is already published. Tests in test/panel_proposals_publish.test.ts with test/fakegh.ts cover: success, wrong key, missing key, stale tree sha, invalid proposal, already published, too many cells, a failing GitHub write, and that the key never appears in any response or log line. Agents have no shell: run preflight before you submit.
+after:
+  - C-135
+read:
+  - docs/v2/proposals.md
+  - src/proposals.ts
+  - src/panel/actions.ts
+  - src/panel/router.ts
+  - src/engine.ts
+  - test/panel_actions.test.ts
+  - test/fakegh.ts
+allowed_paths:
+  - src/panel/actions.ts
+  - src/panel/router.ts
+  - test/panel_proposals_publish.test.ts
+outputs:
+  - src/panel/actions.ts
+  - test/panel_proposals_publish.test.ts
+acceptance:
+  - cmd: node --test test/panel_proposals_publish.test.ts test/panel_actions.test.ts
+  - cmd: npx tsc --noEmit

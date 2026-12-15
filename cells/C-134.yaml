@@ -1,0 +1,22 @@
+id: C-134
+title: Proposal validator command (engine/validate_proposal.ts)
+priority: 18
+lease_minutes: 30
+goal: |
+  Create engine/validate_proposal.ts, run as 'node engine/validate_proposal.ts proposals/<wave> [--root .]'. It reads blueprint.yaml and cells/ with engine/io.ts, reads the proposal directory (PROPOSAL.md and the cell yaml files), calls parseProposal and validateProposal from src/proposals.ts, and prints like engine/validate_graph.ts: 'WARN  <text>' lines, 'ERROR <text>' lines and 'INVALID: N error(s)' with exit 1, otherwise 'OK: <wave>, N cell(s), M warning(s)'. Exit 2 with a usage line when the directory does not exist. This command is what every planning cell uses as its acceptance. Tests in test/engine_validate_proposal.test.ts run it on temporary directories: a valid proposal, an invalid one for each rule, a missing directory, and on this repository's own cells/ with a tiny valid proposal. Agents have no shell: run preflight before you submit.
+after:
+  - C-133
+read:
+  - docs/v2/proposals.md
+  - src/proposals.ts
+  - engine/io.ts
+  - engine/validate_graph.ts
+allowed_paths:
+  - engine/validate_proposal.ts
+  - test/engine_validate_proposal.test.ts
+outputs:
+  - engine/validate_proposal.ts
+  - test/engine_validate_proposal.test.ts
+acceptance:
+  - cmd: node --test test/engine_validate_proposal.test.ts
+  - cmd: npx tsc --noEmit

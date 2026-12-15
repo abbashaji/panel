@@ -1,0 +1,26 @@
+id: C-137
+title: Web API client and types for proposals
+priority: 17
+lease_minutes: 30
+goal: |
+  Prepare the web app for proposals. In web/src/core: add the ProposalView types to types.ts (wave, title, final, status 'proposed' | 'published' | 'partial', treeSha, cells with id, title, after, outputs, allowedPaths, commands) and parse the optional proposals array of the state in the same style as the existing parsing (absent means empty; unknown values never crash); add publishProposal(repo, wave, treeSha, adminKey) to api.ts following release() and stewardRelease() (the admin key is typed per action and never stored; 403 gives ApiError status 403; the result is text for a toast); add one mock proposed proposal to mock.ts so the UI can be developed offline. Tests in the existing test style cover parsing (absent, valid, malformed), the request body and the 403 path. Agents have no shell: run preflight before you submit.
+after:
+  - C-135
+  - C-118
+  - C-121
+read:
+  - docs/v2/proposals.md
+  - web/src/core/types.ts
+  - web/src/core/api.ts
+  - web/src/core/mock.ts
+  - web/src/core/api.test.ts
+allowed_paths:
+  - web/src/core/types.ts
+  - web/src/core/api.ts
+  - web/src/core/mock.ts
+  - web/src/core/proposals.test.ts
+outputs:
+  - web/src/core/proposals.test.ts
+acceptance:
+  - cmd: npm --prefix web test
+  - cmd: npm --prefix web run build

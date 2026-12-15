@@ -1,0 +1,28 @@
+id: C-138
+title: Panel UI - proposals card and publish dialog
+priority: 16
+lease_minutes: 30
+goal: |
+  Add the owner's one judgment click. Create web/src/shell/ProposalsCard.tsx: a card listing every proposal of the state with its title and status; a 'proposed' proposal shows its cells (id, title, depends on) and a Publish button; published and partial ones are shown quietly. Create web/src/shell/PublishProposalDialog.tsx following web/src/inspector/ReleaseDialog.tsx: before anything is asked it shows, per cell, the allowed paths and every acceptance command, with the sentence 'Publishing lets these commands run in CI'; then asks for the admin key (kept only in component state, cleared on use and on close), calls publishProposal with the tree sha that was shown, and reports the text result as a toast; a stale-proposal answer tells the owner to reload and review again. Mount the card in the app shell where the Steward chip and status live (read web/src/App.tsx and web/src/shell). Same styling tokens and accessibility as the existing dialogs. Tests with vitest and testing-library cover: card hidden with no proposals, a proposed card, the dialog contents, success, wrong key, stale proposal, and that the key is cleared on close. Agents have no shell: run preflight before you submit.
+after:
+  - C-136
+  - C-137
+read:
+  - docs/v2/proposals.md
+  - web/src/App.tsx
+  - web/src/inspector/ReleaseDialog.tsx
+  - web/src/shell/StewardChip.tsx
+  - web/src/core/store.tsx
+  - web/src/core/api.ts
+allowed_paths:
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/shell/proposals.test.tsx
+  - web/src/App.tsx
+outputs:
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/shell/proposals.test.tsx
+acceptance:
+  - cmd: npm --prefix web test
+  - cmd: npm --prefix web run build

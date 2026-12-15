@@ -1,0 +1,35 @@
+id: C-132
+title: Proposals contract and planning protocol (docs)
+priority: 20
+lease_minutes: 30
+goal: |
+  The owner must never mint a code or paste a prompt to get the next wave planned. Planning becomes an ordinary cell run by any fresh chat; its output is a PROPOSAL in the repo, and the owner publishes it with one button in the panel. This cell writes the contract everything else in this wave builds on: docs/v2/proposals.md, with these level 2 sections.
+  '## Directory layout': proposals/<wave>/ (wave is a slug such as wave-b) holds PROPOSAL.md and one cell file per proposed cell named <cell id>.yaml. PROPOSAL.md starts with '# <title>', has a line 'Final: yes' or 'Final: no', then a markdown table of the cells (id, title, depends on, outputs). Proposal files are inert data: nothing executes from them.
+  '## Status': computed from git, never stored: proposed when none of the cell ids exist in cells/, published when all exist, partial otherwise.
+  '## Validation': the rules of engine/validate_proposal.ts: every file is named after its cell id; ids are new and greater than every existing cell id; at most 12 cells; the existing plan plus the proposal validates with the normal plan rules; allowed_paths never touch protected paths; every cell has acceptance commands; unless Final: yes the LAST cell (highest id) has a title starting 'Plan wave', so the loop continues without the owner.
+  '## State field': GET /panel/api/state gains an optional proposals array: {wave, title, final, status, tree_sha, cells:[{id, title, after, outputs, allowed_paths, commands}]}, where tree_sha is the git tree sha of proposals/<wave> on main. Absent when there are no proposals.
+  '## Publish action': POST /panel/api/proposals/publish with {repo, wave, tree_sha, admin_key}; admin_key compared timing-safe, never stored or logged; refused when tree_sha no longer matches main (the owner must review what is published); re-validates against current main; publishes through the existing publishPlan; answers with its text result. Publishing authorises commands that run in CI, so the panel dialog shows every cell, allowed path and acceptance command before the key is asked.
+  '## Planning protocol': what a planning cell does: read docs/v2/CONTINUE.md, docs/v2/decisions.md, docs/v2/design-brief.md and the previous phase report; plan one wave of at most 10 cells plus the closing 'Plan wave' cell; every cell self-sufficient (goal, read list, allowed_paths, at most 8 outputs, acceptance runnable by a plain shell on the CI runner, since agents have no shell); parallel cells never share paths, and a cell that touches a file already owned by an older merged cell must depend on it (the plan validator reports this); never put protected paths in allowed_paths; cells never decide, open choices become proposal or decision cells; ids start after the highest existing id; write the files under proposals/<wave>/ and run nothing else; the closing cell's goal repeats this protocol for the next wave.
+  Also edit: docs/v2/CONTINUE.md section 'How the next wave is planned' to say the next wave is planned by a normal planning cell and the owner clicks Publish in the panel, with docs/v2/planner-prompt.md only a fallback; docs/v2/planner-prompt.md gets a first line 'Deprecated: use a planning cell and the Publish button (docs/v2/proposals.md). Kept as a fallback.'; docs/v2/owner-steps.md replaces its step about planning with a planner prompt by: 'Publish the proposal of the next wave from the panel after reading it.' Keep CONTINUE.md at 90 lines or fewer.
+after:
+  - C-131
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/planner-prompt.md
+  - docs/v2/owner-steps.md
+  - docs/v2/design-brief.md
+  - docs/panel-contracts.md
+allowed_paths:
+  - docs/v2/proposals.md
+  - docs/v2/CONTINUE.md
+  - docs/v2/planner-prompt.md
+  - docs/v2/owner-steps.md
+outputs:
+  - docs/v2/proposals.md
+acceptance:
+  - cmd: |
+      f=docs/v2/proposals.md
+      for s in 'Directory layout' 'Status' 'Validation' 'State field' 'Publish action' 'Planning protocol'; do grep -q "## $s" $f || { echo missing $s; exit 1; }; done
+      grep -q 'Publish' docs/v2/CONTINUE.md
+      test $(wc -l < docs/v2/CONTINUE.md) -le 90
+      grep -q 'Deprecated' docs/v2/planner-prompt.md
