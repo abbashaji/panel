@@ -24,7 +24,9 @@ const CELL = (id: string, extra = "") =>
 
 const PLAN = (ids: string[], head = "assumes: []\n") =>
   `id: W-001\nkind: plan\nintent: I-001\ncontinues: false\n${head}cells:\n` +
-  ids.map((id) => CELL(id).replace(/^/gm, "  ").replace(/^ {2}id:/, "  - id:").replace(/^ {2}(?=\S)/, "").replace(/^/, "")).join("");
+  ids
+    .map((id) => CELL(id).trimEnd().split("\n").map((l, i) => (i === 0 ? `  - ${l}` : `    ${l}`)).join("\n") + "\n")
+    .join("");
 
 type Files = Record<string, string>;
 
@@ -64,3 +66,77 @@ function run(branch: string, base: Files, pr: Files, title = "plan(W-001): first
 }
 
 const has = (problems: string[], re: RegExp) => problems.some((p) => re.test(p));
+
+const OK = { "plans/W-001.yaml": PLAN(["C-002", "C-003"]) };
+
+function approval(id: string, target: string, content: string, kind: string, by = "owner"): Files {
+  const blob = gitBlobSha(Buffer.from(content));
+  return {
+    [`approvals/${id}.yaml`]:
+      `id: ${id}\ntarget: ${target}\nblob: ${blob}\nkind: ${kind}\nverdict: approve\nby: ${by}\nat: 2026-12-11T10:02:00Z\nnote: ''\n`,
+  };
+}
+
+test("a valid plan from plan/W-001 passes and has no acceptance commands", () => {
+  const r = run("plan/W-001", {}, OK);
+  assert.deepEqual(r.problems, []);
+  assert.equal(r.cid, "W-001");
+  assert.equal(r.cell, null);
+});
+
+test("the PR title must start with plan(W-NNN):, except in preflight", () => {
+  assert.ok(has(run("plan/W-001", {}, OK, "cell(C-001): x").problems, /PR title must start with 'plan\(W-001\):'/));
+  assert.deepEqual(run("plan/W-001", {}, OK, "wip", true).problems, []);
+});
+
+test("only plans/W-NNN.yaml may change", () => {
+  const other = run("plan/W-001", {}, { ...OK, "src/x.ts": "x\n" });
+  assert.ok(has(other.problems, /outside plans\/W-001\.yaml: src\/x\.ts/));
+  const sibling = run("plan/W-001", {}, { ...OK, "plans/W-002.yaml": PLAN(["C-002"]) });
+  assert.ok(has(sibling.problems, /outside plans\/W-001\.yaml: plans\/W-002\.yaml/));
+  const wrong = run("plan/W-001", {}, { "plans/W-002.yaml": PLAN(["C-002"]) });
+  assert.ok(has(wrong.problems, /outside plans\/W-001\.yaml/));
+  assert.ok(has(wrong.problems, /missing output: plans\/W-001\.yaml/));
+});
+
+test("protected files, approvals/ and approved paths stay rejected", () => {
+  assert.ok(has(run("plan/W-001", {}, { ...OK, "cells/C-009.yaml": CELL("C-009") }).problems, /protected file changed: cells\/C-009\.yaml/));
+  assert.ok(has(run("plan/W-001", {}, { ...OK, "blueprint.yaml": "project: x\n" }).problems, /protected file changed: blueprint\.yaml/));
+  const forged = approval("A-0001", "plans/W-001.yaml", OK["plans/W-001.yaml"], "plan");
+  assert.ok(has(run("plan/W-001", {}, { ...OK, ...forged }).problems, /approval records are owner-only: approvals\/A-0001\.yaml/));
+  const base = { "plans/W-001.yaml": PLAN(["C-002"]), ...approval("A-0001", "plans/W-001.yaml", PLAN(["C-002"]), "plan") };
+  assert.ok(has(run("plan/W-001", base, OK).problems, /approved file changed: plans\/W-001\.yaml \(approval A-0001\)/));
+});
+
+test("a plan that fails parsePlan or validatePlan is rejected", () => {
+  const bad = (text: string) => run("plan/W-001", {}, { "plans/W-001.yaml": text }).problems;
+  assert.ok(has(bad(PLAN(["C-002"]).replace("kind: plan", "kind: cell")), /kind must be 'plan'/));
+  assert.ok(has(bad(PLAN(["C-005"])), /expected id C-002/));
+  assert.ok(has(bad(PLAN(["C-001"])), /already exists/));
+  assert.ok(has(bad(PLAN(["C-002"], "assumes: [D-001]\n")), /assumes 'D-001', which is not accepted/));
+  assert.ok(has(bad(PLAN(["C-002"]).replace(/src\/C-002\.ts/g, "tools/x.py")), /protected/));
+});
+
+test("assumes passes when the decision is accepted by an approver, fails when the file changed since", () => {
+  const text = "# D-001\nrule: x\n";
+  const base = { "decisions/D-001.md": text, ...approval("A-0001", "decisions/D-001.md", text, "decision") };
+  const plan = { "plans/W-001.yaml": PLAN(["C-002"], "assumes: [D-001]\n") };
+  assert.deepEqual(run("plan/W-001", base, plan).problems, []);
+  const edited = { ...base, "decisions/D-001.md": text + "more\n" };
+  assert.ok(has(run("plan/W-001", edited, plan).problems, /D-001.*not accepted/));
+  const stranger = { "decisions/D-001.md": text, ...approval("A-0001", "decisions/D-001.md", text, "decision", "mallory") };
+  assert.ok(has(run("plan/W-001", stranger, plan).problems, /D-001.*not accepted/));
+});
+
+test("max_wave_cells comes from the base blueprint.yaml", () => {
+  const r = run("plan/W-001", { "blueprint.yaml": "project: t\nmax_wave_cells: 1\n" }, OK);
+  assert.ok(has(r.problems, /2 cells exceeds max_wave_cells=1/));
+});
+
+test("cell/ branches and other branches keep their old rules", () => {
+  const cell = run("cell/C-001", {}, { "plans/W-001.yaml": PLAN(["C-002"]) }, "cell(C-001): x");
+  assert.ok(has(cell.problems, /outside allowed_paths: plans\/W-001\.yaml/));
+  assert.equal(cell.cid, "C-001");
+  assert.ok(has(run("feature/x", {}, OK).problems, /must be cell\/C-NNN/));
+  assert.ok(has(run("plan/W-1", {}, OK).problems, /must be cell\/C-NNN/));
+});
