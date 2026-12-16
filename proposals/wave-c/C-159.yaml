@@ -1,0 +1,26 @@
+id: C-159
+title: Wire next_work, PROJECT block and the constant prompt
+goal: |
+  Add the connector tool next_work using src/work_queue.ts. It needs no arguments, takes identity and scope from the grant (never a typed who), and its reply starts with CLAIMED and the id. Keep next_cell as an alias with its current arguments.
+  Every claim or resume reply carries the PROJECT block of src/context.ts.
+  Hold the constant prompt 'Call next_work and follow it.' in one exported place. Tool descriptions name next_work as the first call. Tools that act on a claimed cell answer 'NO_CLAIM, call next_work' (with a colon after NO_CLAIM) when the caller holds no claim; read-only, owner and Steward tools are exempt.
+  Find the Worker and tool files through the imports of test/worker_routes.test.ts and test/no_admin_key.test.ts; you may read what they import. If the Worker cannot list the repos of a grant, use cell_signal feedback.
+read:
+  - docs/v2/design-brief.md
+  - src/work_queue.ts
+  - src/context.ts
+  - src/auth.ts
+  - test/worker_routes.test.ts
+  - test/no_admin_key.test.ts
+allowed_paths:
+  - src/
+  - test/
+outputs:
+  - test/next_work.test.ts
+acceptance:
+  - cmd: node --test test/next_work.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-155
+  - C-157
+  - C-158

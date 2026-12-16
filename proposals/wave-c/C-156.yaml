@@ -1,0 +1,25 @@
+id: C-156
+title: Phase 1 report and phase table
+goal: |
+  Write docs/v2/phase1-report.md in the shape of docs/v2/phase0-report.md (delivered, how it runs, verification, known issues, follow-ups). State only what the merged files show.
+  In the phase table of docs/v2/CONTINUE.md set phase 1 to 'Built; owner drill and release pending' with a link to the report, and phase 2 to 'planned in wave C'. Update any sentence there that this makes untrue. Never write that the owner drill passed.
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/phase0-report.md
+  - docs/v2/phase1-drill.md
+  - docs/v2/owner-steps-phase1.md
+  - docs/v2/api-wave-b.md
+  - proposals/wave-b/PROPOSAL.md
+allowed_paths:
+  - docs/v2/phase1-report.md
+  - docs/v2/CONTINUE.md
+outputs:
+  - docs/v2/phase1-report.md
+  - docs/v2/CONTINUE.md
+acceptance:
+  - cmd: test -s docs/v2/phase1-report.md
+  - cmd: grep -q phase1-report docs/v2/CONTINUE.md
+after:
+  - C-153
+  - C-154
+  - C-155

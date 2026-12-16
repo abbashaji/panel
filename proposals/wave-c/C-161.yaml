@@ -1,0 +1,20 @@
+id: C-161
+title: Kit installs the next_work protocol
+goal: |
+  Update src/kit.ts so repositories that init_blueprint installs or updates get a protocol naming next_work and the constant prompt, and an engine that accepts 'context' and 'context_budget_kb'. Do not overwrite a project's own context settings on update. Do not edit this repository's BLUEPRINT.md and do not run init_blueprint.
+read:
+  - src/kit.ts
+  - test/kit_engine.test.ts
+  - test/next_work.test.ts
+allowed_paths:
+  - src/kit.ts
+  - test/kit_next_work.test.ts
+  - test/kit_engine.test.ts
+outputs:
+  - src/kit.ts
+  - test/kit_next_work.test.ts
+acceptance:
+  - cmd: node --test test/kit_next_work.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-160

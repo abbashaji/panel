@@ -1,0 +1,21 @@
+id: C-160
+title: Launcher-free entry routes
+goal: |
+  Implement the routes of section 4.11 of docs/v2/design-brief.md. GET /go/<repo> validates the repo name and redirects only to claude.ai/new with q set to the constant prompt. The panel Team page shows the constant to paste into project instructions, with the start link and a QR code of it (no external service; if that needs a new dependency, leave the QR code out and say so in your summary).
+  The constant is read from the one place added by C-159. The route needs no secret and reveals nothing about whether a repo exists.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/api-wave-b.md
+  - test/worker_routes.test.ts
+  - test/panel_inbox.test.ts
+  - test/next_work.test.ts
+allowed_paths:
+  - src/
+  - test/
+outputs:
+  - test/entry_routes.test.ts
+acceptance:
+  - cmd: node --test test/entry_routes.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-159
