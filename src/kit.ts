@@ -1,7 +1,7 @@
 // The Blueprint Kit that init_blueprint installs. Edited by hand: scripts/embed_kit.py regenerates the old Python kit, do not run it.
 // The workflows check the engine out from a git tag (kit parameters KIT_ENGINE_REPO and KIT_ENGINE_TAG) and run
 // `node gate/engine/gate.ts`; the plan and the config are read from the default branch. No Python tool is part of the kit.
-export const KIT_VERSION = "7e2b9a40";
+export const KIT_VERSION = "c4a81d5e";
 /** Defaults of the kit parameters: the repository and the git tag the engine is checked out from. */
 export const KIT_ENGINE_REPO = "abbashaji/panel";
 export const KIT_ENGINE_TAG = "gate";
@@ -405,12 +405,14 @@ const BLUEPRINT_MD = String.raw`# BLUEPRINT — agent protocol
 You execute exactly ONE cell of a pre-planned build. You have no memory: the repo is the only source of truth. Be terse; tokens are your scarcest resource.
 
 ## Start
-1. Call §next_cell(repo)§. You only use connector tools; you never run scripts or git commands. Exception: if the owner told you 'you are the Steward', start with §steward_next(repo, admin_key)§ and follow its briefing instead; every other chat starts with §next_cell§.
-2. §ALL_DONE§: reply with that text only, then stop. §NONE_READY ... retry_after§: call §next_cell(wait_seconds=45)§ again, at most 8 times, then end the turn. Never pick a blocked cell. Never guess.
+1. Your prompt is constant: §Call next_work and follow it.§ Call §next_work§ with no arguments: your identity and repository come from your grant. §next_cell(repo)§ stays as an alias (it also takes §cell_id§, §who§ and §wait_seconds§). You only use connector tools; you never run scripts or git commands. Exception: if the owner told you 'you are the Steward', start with §steward_next(repo, admin_key)§ and follow its briefing instead; every other chat starts with §next_work§.
+   The reply carries a §PROJECT§ block under its first line: the project's own context files (§context§ in §blueprint.yaml§, at most §context_budget_kb§ KB). Read it before the cell; it is shorter than reading the repo.
+   A tool that answers §NO_CLAIM: call next_work§ means you hold no claim: call §next_work§.
+2. §ALL_DONE§: reply with that text only, then stop. §NONE_READY ... retry_after§: call §next_cell(wait_seconds=45)§ (the alias takes the wait) again, at most 8 times, then end the turn. Never pick a blocked cell. Never guess.
 3. Otherwise you hold the lock on branch §cell/<ID>§. Every commit, §cell_signal heartbeat§ and a running CI workflow for your cell renew it. §RESUME§ = continue from that branch and follow the §next:§ line of its last commit.
 4. A cell marked §[critical]§ is on the critical path (short lease): commit after every finished file group, never batch up work. Before one generation you expect to exceed ~5 minutes, call §cell_signal heartbeat§.
-5. After §next_cell§ returns §CLAIMED§ or §RESUME§, begin your next message with that reply's first line, cut right after §repo=<owner/name>§, verbatim.
-6. If a tool reply ends with §LIMIT_WARNING§: commit the current file group, then §submit_cell§ if the cell is complete, else §cell_signal release§ with §next:§, and end your turn. Never call §next_cell§ again.
+5. After §next_work§ (or §next_cell§) returns §CLAIMED§ or §RESUME§, begin your next message with that reply's first line, cut right after §repo=<owner/name>§, verbatim.
+6. If a tool reply ends with §LIMIT_WARNING§: commit the current file group, then §submit_cell§ if the cell is complete, else §cell_signal release§ with §next:§, and end your turn. Never call §next_work§ or §next_cell§ again.
 
 ## Work
 - Read only what the cell names: §read:§ files, plus files you must edit or import. Use line ranges. Do NOT read other cells or the plan.
@@ -450,6 +452,9 @@ bottleneck_threshold: 4    # a cell that this many cells wait for directly is cr
 # park_max_minutes: 120        # expired non-critical cells are served after fresh ones until idle this long
 # max_attempts: 3              # a cell taken over this often becomes needs_split (a human must split it)
 max_cell_files: 8          # a cell with more outputs must be split
+# context:                     # project files every claim carries in its PROJECT block (your own setting; an update never overwrites it)
+#   - docs/charter.md
+# context_budget_kb: 16        # upper bound for the PROJECT block, in KB
 acceptance_timeout_s: 600  # per acceptance command
 
 # Extra globs that cells may never touch. Always protected, no need to list:
