@@ -1,31 +1,26 @@
 id: C-162
-title: Phase 2 owner steps, drill and report
+title: Wire next_work, PROJECT block and the constant prompt
 goal: |
-  Write docs/v2/owner-steps-phase2.md (move the tag gate first, then the context and context_budget_kb block to paste into blueprint.yaml with docs/v2/CONTINUE.md as a suggested first file, the next_work wording for BLUEPRINT.md, the launcher switch to the constant prompt, staging check, release v1.2.0 with scripts/release.sh).
-  Write docs/v2/phase2-drill.md from section 4.11 of docs/v2/design-brief.md (per route, 20 fresh chats, pass at 19 or more, empty result table).
-  Write docs/v2/phase2-report.md and update the phase table in docs/v2/CONTINUE.md to 'Built; owner drill and release pending'. Never write that a drill passed.
+  Add the connector tool next_work using src/work_queue.ts. It needs no arguments, takes identity and scope from the grant (never a typed who), and its reply starts with CLAIMED and the id. Keep next_cell as an alias with its current arguments.
+  Every claim or resume reply carries the PROJECT block of src/context.ts.
+  Hold the constant prompt 'Call next_work and follow it.' in one exported place. Tool descriptions name next_work as the first call. Tools that act on a claimed cell answer 'NO_CLAIM, call next_work' (with a colon after NO_CLAIM) when the caller holds no claim; read-only, owner and Steward tools are exempt.
+  Find the Worker and tool files through the imports of test/worker_routes.test.ts and test/no_admin_key.test.ts; you may read what they import. If the Worker cannot list the repos of a grant, use cell_signal feedback.
 read:
-  - docs/v2/CONTINUE.md
   - docs/v2/design-brief.md
-  - docs/v2/phase1-report.md
-  - test/next_work.test.ts
-  - test/entry_routes.test.ts
+  - src/work_queue.ts
   - src/context.ts
+  - src/auth.ts
+  - test/worker_routes.test.ts
+  - test/no_admin_key.test.ts
 allowed_paths:
-  - docs/v2/owner-steps-phase2.md
-  - docs/v2/phase2-drill.md
-  - docs/v2/phase2-report.md
-  - docs/v2/CONTINUE.md
+  - src/
+  - test/
 outputs:
-  - docs/v2/owner-steps-phase2.md
-  - docs/v2/phase2-drill.md
-  - docs/v2/phase2-report.md
-  - docs/v2/CONTINUE.md
+  - test/next_work.test.ts
 acceptance:
-  - cmd: test -s docs/v2/owner-steps-phase2.md
-  - cmd: test -s docs/v2/phase2-drill.md
-  - cmd: test -s docs/v2/phase2-report.md
-  - cmd: grep -q phase2-report docs/v2/CONTINUE.md
+  - cmd: node --test test/next_work.test.ts
+  - cmd: node --test test/*.test.ts
 after:
-  - C-156
+  - C-158
+  - C-160
   - C-161

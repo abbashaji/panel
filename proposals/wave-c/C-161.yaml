@@ -1,20 +1,24 @@
 id: C-161
-title: Kit installs the next_work protocol
+title: Work queue core for next_work
 goal: |
-  Update src/kit.ts so repositories that init_blueprint installs or updates get a protocol naming next_work and the constant prompt, and an engine that accepts 'context' and 'context_budget_kb'. Do not overwrite a project's own context settings on update. Do not edit this repository's BLUEPRINT.md and do not run init_blueprint.
+  Write the pure module src/work_queue.ts for sections 4.4 and 4.11 of docs/v2/design-brief.md, without wiring it.
+  Input is the state of every repo the teammate may work on, her name and scope. Output is one item or none. Only build items exist now; the item kind is a field so plan and genesis can be added, ordered genesis, plan, build.
+  Rules are one active claim per person (a repeat call resumes it), skip items reserved for others, never leave the grant scope, choose by priority across repos with a deterministic tie-break.
 read:
-  - src/kit.ts
-  - test/kit_engine.test.ts
-  - test/next_work.test.ts
+  - docs/v2/design-brief.md
+  - docs/v2/decisions.md
+  - src/plan.ts
+  - src/invites.ts
 allowed_paths:
-  - src/kit.ts
-  - test/kit_next_work.test.ts
-  - test/kit_engine.test.ts
+  - src/work_queue.ts
+  - test/work_queue.test.ts
 outputs:
-  - src/kit.ts
-  - test/kit_next_work.test.ts
+  - src/work_queue.ts
+  - test/work_queue.test.ts
 acceptance:
-  - cmd: node --test test/kit_next_work.test.ts
-  - cmd: node --test test/*.test.ts
+  - cmd: node --test test/work_queue.test.ts
 after:
-  - C-160
+  - C-152
+  - C-153
+  - C-154
+  - C-155

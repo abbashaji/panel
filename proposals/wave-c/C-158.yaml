@@ -1,21 +1,30 @@
 id: C-158
-title: Work queue core for next_work
+title: Phase 1 acceptance drill
 goal: |
-  Write the pure module src/work_queue.ts for sections 4.4 and 4.11 of docs/v2/design-brief.md, without wiring it.
-  Input is the state of every repo the teammate may work on, her name and scope. Output is one item or none. Only build items exist now; the item kind is a field so plan and genesis can be added, ordered genesis, plan, build.
-  Rules are one active claim per person (a repeat call resumes it), skip items reserved for others, never leave the grant scope, choose by priority across repos with a deterministic tie-break.
+  Prove the 'Done when' column of phase 1 in section 8 of docs/v2/design-brief.md.
+  test/phase1_drill.test.ts checks end to end with in-memory fakes that approving a decision marks it accepted, a change touching an approved path or approvals/ is rejected by the gate, no connector tool schema contains admin_key, and an invite yields a grant with name and repo scope.
+  docs/v2/phase1-drill.md lists the manual owner checks (one click accept, teammate signs in) with pass criteria and an empty result column.
+  If a check fails because of a product defect, use cell_signal feedback; do not weaken the check.
 read:
   - docs/v2/design-brief.md
-  - docs/v2/decisions.md
-  - src/plan.ts
+  - src/approvals.ts
+  - src/owner_actions.ts
   - src/invites.ts
+  - engine/gate_core.ts
+  - test/gate_protection.test.ts
+  - test/no_admin_key.test.ts
+  - test/auth_grants.test.ts
 allowed_paths:
-  - src/work_queue.ts
-  - test/work_queue.test.ts
+  - test/phase1_drill.test.ts
+  - docs/v2/phase1-drill.md
 outputs:
-  - src/work_queue.ts
-  - test/work_queue.test.ts
+  - test/phase1_drill.test.ts
+  - docs/v2/phase1-drill.md
 acceptance:
-  - cmd: node --test test/work_queue.test.ts
+  - cmd: node --test test/phase1_drill.test.ts
+  - cmd: test -s docs/v2/phase1-drill.md
 after:
   - C-152
+  - C-153
+  - C-154
+  - C-155

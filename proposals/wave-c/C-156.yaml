@@ -1,25 +1,28 @@
 id: C-156
-title: Phase 1 report and phase table
+title: Owner steps to register phase 1 and release v1.1.0
 goal: |
-  Write docs/v2/phase1-report.md in the shape of docs/v2/phase0-report.md (delivered, how it runs, verification, known issues, follow-ups). State only what the merged files show.
-  In the phase table of docs/v2/CONTINUE.md set phase 1 to 'Built; owner drill and release pending' with a link to the report, and phase 2 to 'planned in wave C'. Update any sentence there that this makes untrue. Never write that the owner drill passed.
+  Write docs/v2/owner-steps-phase1.md, exact owner steps in order. Cells cannot edit blueprint.yaml or docs/decisions.md, so give the text to paste.
+  Cover moving the tag gate first (see docs/v2/phase0-report.md) so the gate accepts the new keys; the artifact_kinds and approvers block for blueprint.yaml, matching what src/artifacts.ts and src/approvals.ts parse; approving decisions/D-001 to D-008 in the panel; adding a closing line to docs/decisions.md that points to decisions/; rotating the exposed admin key (typed only into the owner's own tools, never a chat); creating the staging Worker (deploy/staging/OWNER-STEPS.md) and checking there; releasing v1.1.0 with scripts/release.sh.
+  If the code cannot register these keys as described, use cell_signal feedback.
 read:
-  - docs/v2/CONTINUE.md
+  - docs/v2/design-brief.md
+  - docs/v2/decisions.md
   - docs/v2/phase0-report.md
-  - docs/v2/phase1-drill.md
-  - docs/v2/owner-steps-phase1.md
-  - docs/v2/api-wave-b.md
-  - proposals/wave-b/PROPOSAL.md
+  - deploy/staging/OWNER-STEPS.md
+  - docs/v2/owner-steps-gate-protection.md
+  - src/artifacts.ts
+  - src/approvals.ts
+  - scripts/release.sh
 allowed_paths:
-  - docs/v2/phase1-report.md
-  - docs/v2/CONTINUE.md
+  - docs/v2/owner-steps-phase1.md
 outputs:
-  - docs/v2/phase1-report.md
-  - docs/v2/CONTINUE.md
+  - docs/v2/owner-steps-phase1.md
 acceptance:
-  - cmd: test -s docs/v2/phase1-report.md
-  - cmd: grep -q phase1-report docs/v2/CONTINUE.md
+  - cmd: grep -q artifact_kinds docs/v2/owner-steps-phase1.md
+  - cmd: grep -q approvers docs/v2/owner-steps-phase1.md
+  - cmd: grep -q v1.1.0 docs/v2/owner-steps-phase1.md
 after:
+  - C-152
   - C-153
   - C-154
   - C-155

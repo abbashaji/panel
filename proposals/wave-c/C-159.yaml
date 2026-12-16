@@ -1,26 +1,25 @@
 id: C-159
-title: Wire next_work, PROJECT block and the constant prompt
+title: Phase 1 report and phase table
 goal: |
-  Add the connector tool next_work using src/work_queue.ts. It needs no arguments, takes identity and scope from the grant (never a typed who), and its reply starts with CLAIMED and the id. Keep next_cell as an alias with its current arguments.
-  Every claim or resume reply carries the PROJECT block of src/context.ts.
-  Hold the constant prompt 'Call next_work and follow it.' in one exported place. Tool descriptions name next_work as the first call. Tools that act on a claimed cell answer 'NO_CLAIM, call next_work' (with a colon after NO_CLAIM) when the caller holds no claim; read-only, owner and Steward tools are exempt.
-  Find the Worker and tool files through the imports of test/worker_routes.test.ts and test/no_admin_key.test.ts; you may read what they import. If the Worker cannot list the repos of a grant, use cell_signal feedback.
+  Write docs/v2/phase1-report.md in the shape of docs/v2/phase0-report.md (delivered, how it runs, verification, known issues, follow-ups). State only what the merged files show.
+  In the phase table of docs/v2/CONTINUE.md set phase 1 to 'Built; owner drill and release pending' with a link to the report, and phase 2 to 'planned in wave C'. Update any sentence there that this makes untrue. Never write that the owner drill passed.
 read:
-  - docs/v2/design-brief.md
-  - src/work_queue.ts
-  - src/context.ts
-  - src/auth.ts
-  - test/worker_routes.test.ts
-  - test/no_admin_key.test.ts
+  - docs/v2/CONTINUE.md
+  - docs/v2/phase0-report.md
+  - docs/v2/phase1-drill.md
+  - docs/v2/owner-steps-phase1.md
+  - docs/v2/api-wave-b.md
+  - proposals/wave-b/PROPOSAL.md
 allowed_paths:
-  - src/
-  - test/
+  - docs/v2/phase1-report.md
+  - docs/v2/CONTINUE.md
 outputs:
-  - test/next_work.test.ts
+  - docs/v2/phase1-report.md
+  - docs/v2/CONTINUE.md
 acceptance:
-  - cmd: node --test test/next_work.test.ts
-  - cmd: node --test test/*.test.ts
+  - cmd: test -s docs/v2/phase1-report.md
+  - cmd: grep -q phase1-report docs/v2/CONTINUE.md
 after:
-  - C-155
+  - C-156
   - C-157
   - C-158

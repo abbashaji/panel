@@ -1,21 +1,27 @@
 id: C-160
-title: Launcher-free entry routes
+title: Context config and the PROJECT block
 goal: |
-  Implement the routes of section 4.11 of docs/v2/design-brief.md. GET /go/<repo> validates the repo name and redirects only to claude.ai/new with q set to the constant prompt. The panel Team page shows the constant to paste into project instructions, with the start link and a QR code of it (no external service; if that needs a new dependency, leave the QR code out and say so in your summary).
-  The constant is read from the one place added by C-159. The route needs no secret and reveals nothing about whether a repo exists.
+  Implement section 4.6 of docs/v2/design-brief.md as a pure module src/context.ts, without wiring it.
+  Parse 'context' (ordered list) and 'context_budget_kb' (default 8) from blueprint.yaml, both optional. Build the PROJECT block from injected file contents and state, in this order, the context files (outline for large files, within the budget), decisions in force (one line from each accepted decision rule), pending proposals marked not settled, and a deterministic digest (wave progress, last merges, open feedback, plans awaiting approval).
+  Present artifact text as quoted data. Same input gives the same bytes. A repo without context still works.
 read:
   - docs/v2/design-brief.md
-  - docs/v2/api-wave-b.md
-  - test/worker_routes.test.ts
-  - test/panel_inbox.test.ts
-  - test/next_work.test.ts
+  - src/plan.ts
+  - src/artifacts.ts
+  - src/approvals.ts
+  - src/status_view.ts
 allowed_paths:
-  - src/
-  - test/
+  - src/context.ts
+  - src/plan.ts
+  - test/context.test.ts
 outputs:
-  - test/entry_routes.test.ts
+  - src/context.ts
+  - test/context.test.ts
 acceptance:
-  - cmd: node --test test/entry_routes.test.ts
+  - cmd: node --test test/context.test.ts
   - cmd: node --test test/*.test.ts
 after:
-  - C-159
+  - C-152
+  - C-153
+  - C-154
+  - C-155
