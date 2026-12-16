@@ -1,6 +1,6 @@
 // context.ts
 //
-// Context config and the PROJECT block (docs/v2/design-brief.md 4.6). Not wired yet.
+// Context config and the PROJECT block (docs/v2/design-brief.md 4.6), shown on next_work and next_cell claim replies.
 // Pure: no file, network, clock or Node-only imports. Same input gives the same bytes.
 
 import { parse as parseYaml } from "yaml";
