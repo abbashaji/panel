@@ -1,6 +1,7 @@
-// auth.ts: defaultHandler for @cloudflare/workers-oauth-provider. Only /health and the owner-consent
-// /authorize page (password = MCP_AUTH_TOKEN). Nothing else is exposed: no webhooks, no dashboard.
+// auth.ts: defaultHandler for @cloudflare/workers-oauth-provider. /health, the owner-consent /authorize page
+// (password = MCP_AUTH_TOKEN or an invite), /ext/* (ext.ts) and the public start link /go/* (go.ts).
 import { extFetch } from "./ext.ts";
+import { goFetch } from "./go.ts";
 import { createInvites, type InviteStore } from "./invites.ts";
 import type { Env } from "./index.ts";
 
@@ -67,6 +68,7 @@ export const AuthHandler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/ext/")) return extFetch(request, env);
+    if (url.pathname.startsWith("/go/")) return goFetch(request);
     if (url.pathname === "/" || url.pathname === "/health") return new Response("blueprint-mcp: ok\n");
 
     if (url.pathname === "/authorize" && request.method === "GET") {
