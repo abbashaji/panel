@@ -12,7 +12,9 @@ export { PanelHub } from "./panel/hub.ts";
 
 const mcpApiHandler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return createMcpHandler(() => buildServer(env))(request, env, ctx);
+    // The grant of the connection (name and repositories) is in ctx.props; without it next_work refuses.
+    const props = (ctx as any).props ?? null;
+    return createMcpHandler(() => buildServer(env, undefined, props))(request, env, ctx);
   },
 };
 

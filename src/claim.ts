@@ -55,6 +55,8 @@ export interface ClaimContext {
   kv?: ReserveKv;
   who?: string;
   pin?: string;
+  /** next_work: sees the computed state of the repo (peek mode too) before anything is claimed. */
+  inspect?: (view: { state: State; plan: Loaded; snap: Snapshot }) => void;
 }
 export type ClaimOptions = EngineOptions & { claim?: ClaimContext };
 
@@ -171,6 +173,8 @@ export async function nextCell(api: GitHubApi, repo: string, opts: ClaimOptions,
       warn = `\nWARN: could not read workflow runs (${errText(e)}); using the commit lease only.`;
     }
   }
+
+  opts.claim?.inspect?.({ state, plan, snap });
 
   // Pinned claim: exactly this cell, or NOT_READY / RESERVED. Never falls back to another cell.
   const pin = opts.claim?.pin;

@@ -8,6 +8,9 @@ import { createGitHubApi } from "./github.ts";
 import { LIMIT_WARNING_TEXT, warnKey, type KvLike } from "./ext.ts";
 import { ID_RE } from "./plan.ts";
 import { nextCellWait } from "./longpoll.ts";
+import { grantOf } from "./auth.ts";
+import { afterClaim, claimNextWork, reposInScope } from "./next_work.ts";
+import { NO_CLAIM_TEXT } from "./prompt.ts";
 import { SERVER_INSTRUCTIONS } from "./protocol.ts";
 import { cellSignal } from "./signal.ts";
 import { cellClear, cellHelp, cellNote, cellSync, type HealOptions } from "./selfheal.ts";
@@ -61,19 +64,35 @@ export function engineOptions(env: Env): engine.EngineOptions {
 }
 
 /** Per tool name: the text the tool answers. Every tool resolves the repo against the allow-list and turns failures into short text. */
-export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: ApiFactory = createGitHubApi): Record<string, (args: any) => Promise<string>> {
+export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: ApiFactory = createGitHubApi, props: unknown = {}): Record<string, (args: any) => Promise<string>> {
   const run = makeRun(env, apiFactory);
   const raw = {
-    next_cell: run((api, r, a) => {
+    // next_work: no arguments. Identity and repositories come from the grant (props), never from a typed who.
+    next_work: async () => {
+      try {
+        if (!env.GITHUB_TOKEN) return "NOT_CONFIGURED: GITHUB_TOKEN secret is not set";
+        const grant = grantOf(props);
+        if (!grant) return "NOT_AUTHORIZED: this connection carries no valid grant; connect the connector again.";
+        const repos = reposInScope(env, grant, (repo) => engine.resolveRepo(env, repo));
+        return await claimNextWork({ api: apiFactory(env.GITHUB_TOKEN), repos, grant, opts, kv: env.OAUTH_KV as unknown as ReserveKv | undefined });
+      } catch (e) {
+        return `ERROR: ${String((e as Error)?.message ?? e).slice(0, 400)}`;
+      }
+    },
+    // next_cell stays as an alias with its arguments; its claim and resume replies carry the PROJECT block too.
+    next_cell: run(async (api, r, a) => {
       const kv = env.OAUTH_KV as unknown as ReserveKv | undefined;
       const who = typeof a.who === "string" && a.who.trim() ? a.who.trim().slice(0, 40) : undefined;
+      // Empty props (a connection from before invites) name nobody: next_cell then writes no holder record.
+      const named = typeof props === "object" && props !== null && Object.keys(props).length > 0 ? grantOf(props)?.name : undefined;
+      const claimed = (reply: string) => afterClaim(api, r, opts, kv, who ?? named, reply);
       if (a.cell_id !== undefined && a.cell_id !== null) {
         // Pinned: exactly this cell or NOT_READY / RESERVED. Never falls back to another cell, never waits.
         const pinned: ClaimOptions = { ...opts, claim: { kv, who, pin: String(a.cell_id) } };
-        return engine.nextCell(api, r, pinned, "claim");
+        return claimed(await engine.nextCell(api, r, pinned, "claim"));
       }
       const plain: ClaimOptions = { ...opts, claim: { kv, who } };
-      return nextCellWait(api, r, plain, a.wait_seconds ?? 0);
+      return claimed(await nextCellWait(api, r, plain, a.wait_seconds ?? 0));
     }),
     ready_cells: run((api, r) => engine.nextCell(api, r, opts, "peek")),
     read_files: run((api, r, a) => engine.readFiles(api, r, opts, a, env.OAUTH_KV as unknown as LedgerKv | undefined)),
@@ -86,7 +105,7 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
     takeover: run(async (api, r, a) => (await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts)) ?? engine.takeoverCell(api, r, opts, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback })),
     cell_signal: run((api, r, a) => cellSignal(api, r, opts, a)),
   };
-  return withBump(env, withWarning(env, raw));
+  return withBump(env, withWarning(env, withClaimGuard(raw)));
 }
 
 // The Steward tools are not bound to one pinned cell (steward_note names a cell but never holds it): no limit warning, no flag.
@@ -192,11 +211,11 @@ export function healToolHandlers(env: Env, opts: engine.EngineOptions, apiFactor
     cell_clear: run((api, r, a) => cellClear(api, r, hopts(), { cell_id: a.cell_id, base: a.base })),
     cell_fix: run((api, r, a) => cellFix(api, r, hopts(), { cell_id: a.cell_id, base: a.base, kind: a.kind, cells: a.cells })),
   };
-  return withBump(env, withWarning(env, raw));
+  return withBump(env, withWarning(env, withClaimGuard(raw)));
 }
 
 // Tools that can change a repo: after one returns, the panel's change hub is told so open panels refetch at once.
-const WRITE_TOOLS = new Set(["next_cell", "apply_changes", "submit_cell", "cell_signal", "takeover", "publish_plan", "cell_note", "cell_sync", "cell_clear", "cell_fix", "steward_next", "steward_note", "steward_release"]);
+const WRITE_TOOLS = new Set(["next_cell", "next_work", "apply_changes", "submit_cell", "cell_signal", "takeover", "publish_plan", "cell_note", "cell_sync", "cell_clear", "cell_fix", "steward_next", "steward_note", "steward_release"]);
 // A refusal changed nothing. A false positive only costs one panel refresh.
 const REFUSED = /^(?:NONE_READY|NOT_|CONFLICT|ERROR|BAD_|MISSING_|UNKNOWN_|REJECTED)/;
 
@@ -211,11 +230,29 @@ function withBump(env: Env, h: Record<string, (args: any) => Promise<string>>): 
     out[name] = async (a: any) => {
       const reply = await fn(a);
       if (!REFUSED.test(reply)) {
-        const r = engine.resolveRepo(env, a?.repo);
+        const r = name === "next_work" ? claimedRepo(reply) : engine.resolveRepo(env, a?.repo);
         if (!("error" in r)) await bumpRepo(env as PanelEnv, r.repo);
       }
       return reply;
     };
+  }
+  return out;
+}
+
+/** next_work takes no repo argument: the repo is the one named in its CLAIMED or RESUME line. */
+function claimedRepo(reply: string): { repo: string } | { error: string } {
+  const m = /^(?:CLAIMED|RESUME) C-[0-9]+ base=[A-Za-z0-9]+ repo=([^ ]+)/.exec(reply);
+  return m ? { repo: m[1] } : { error: "no claim" };
+}
+
+// Tools that act on a claimed cell. Called with no cell at all, the caller holds no claim: it is sent to next_work.
+// Read-only tools, owner tools (init_blueprint, publish_plan, takeover) and the Steward tools are not in this set.
+const CLAIM_TOOLS = new Set(["apply_changes", "submit_cell", "preflight", "ci_result", "cell_signal", "cell_note", "cell_sync", "cell_clear", "cell_fix"]);
+
+function withClaimGuard(h: Record<string, (args: any) => Promise<string>>): Record<string, (args: any) => Promise<string>> {
+  const out: Record<string, (args: any) => Promise<string>> = {};
+  for (const [name, fn] of Object.entries(h)) {
+    out[name] = !CLAIM_TOOLS.has(name) ? fn : async (a: any) => (typeof a?.cell_id === "string" && a.cell_id.trim() ? fn(a) : NO_CLAIM_TEXT);
   }
   return out;
 }
@@ -228,7 +265,7 @@ function withWarning(env: Env, h: Record<string, (args: any) => Promise<string>>
   const out: Record<string, (args: any) => Promise<string>> = {};
   for (const [name, fn] of Object.entries(h)) {
     const bound = WARNED_TOOLS.has(name);
-    if (STEWARD_TOOLS.has(name) || (!bound && name !== "next_cell" && name !== "takeover")) {
+    if (STEWARD_TOOLS.has(name) || (!bound && name !== "next_cell" && name !== "next_work" && name !== "takeover")) {
       out[name] = fn;
       continue;
     }
@@ -237,6 +274,11 @@ function withWarning(env: Env, h: Record<string, (args: any) => Promise<string>>
       const kv = env.OAUTH_KV as unknown as KvLike | undefined;
       if (!kv) return reply;
       try {
+        if (name === "next_work") {
+          const m = /^(?:CLAIMED|RESUME) (C-[0-9]+) base=[A-Za-z0-9]+ repo=([^ ]+)/.exec(reply);
+          if (m) await kv.delete(warnKey(m[2], m[1]));
+          return reply;
+        }
         const r = engine.resolveRepo(env, a?.repo);
         if ("error" in r) return reply;
         if (name === "next_cell") {
@@ -264,13 +306,18 @@ function withWarning(env: Env, h: Record<string, (args: any) => Promise<string>>
   return out;
 }
 
-export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi): McpServer {
+export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi, props: unknown = {}): McpServer {
   const server = new McpServer({ name: "blueprint-mcp", version: "1.0.0" }, { instructions: SERVER_INSTRUCTIONS } as any);
-  const h = { ...toolHandlers(env, engineOptions(env), apiFactory), ...stewardToolHandlers(env, engineOptions(env), apiFactory), ...healToolHandlers(env, engineOptions(env), apiFactory) };
+  const h = { ...toolHandlers(env, engineOptions(env), apiFactory, props), ...stewardToolHandlers(env, engineOptions(env), apiFactory), ...healToolHandlers(env, engineOptions(env), apiFactory) };
   const repo = z.string().optional().describe("owner/name; omit to use the default repository");
 
+  server.registerTool("next_work", {
+    description: "Always your first call: claim the next ready work item (or resume your own) across every repository you may work on. No arguments: your identity and repositories come from your connection. The reply starts with CLAIMED <id> (or RESUME <id>) and carries the PROJECT block, then the item and its rules. Nothing ready: NONE_READY, stop.",
+    inputSchema: {},
+  }, async () => text(await h.next_work({})));
+
   server.registerTool("next_cell", {
-    description: "Claim the next ready cell (or resume an abandoned one). Always your first call. With cell_id: claim exactly that cell, or reply NOT_READY / RESERVED (never another cell).",
+    description: "Alias of next_work, which is your first call (this alias keeps its arguments). Claim the next ready cell (or resume an abandoned one). With cell_id: claim exactly that cell, or reply NOT_READY / RESERVED (never another cell).",
     inputSchema: { repo, wait_seconds: z.number().int().optional(), cell_id: z.string().optional(), who: z.string().optional() },
   }, async (a) => text(await h.next_cell(a)));
 
