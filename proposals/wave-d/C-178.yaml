@@ -1,4 +1,4 @@
-id: C-167
+id: C-178
 title: Cross-repo next_work and stale context comment
 goal: |
   Design brief 4.11 engine change 1: next_work with no arguments schedules across every repo in the caller's grant, by priority, skips items reserved for others and returns one item. One active claim per person holds across repos. First check whether src/ already does this; if it does, only add the test that proves it. If the Worker cannot list the repos of a grant, use cell_signal feedback.
