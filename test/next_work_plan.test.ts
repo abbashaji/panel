@@ -31,6 +31,13 @@ async function approval(n: number, target: string, text: string, verdict: Approv
 function seed(extra: Record<string, string> = {}): FakeGitHub {
   const fx = new FakeGitHub();
   fx.commit("main", { "blueprint.yaml": BLUEPRINT, "cells/C-001.yaml": CELL("C-001"), "cells/C-002.yaml": CELL("C-002"), ...extra }, "plan");
+  // FakeGitHub has no listTree (optional in GitHubApi): the whole tree of a branch with blob shas, like the real one.
+  (fx as any).listTree = async (_repo: string, ref: string) => {
+    const head = fx.refs.get(ref)!;
+    const treeOid = fx.commits.get(head)!.tree;
+    const entries = await Promise.all(Object.entries(fx.trees.get(treeOid)!).map(async ([path, text]) => ({ path, sha: await blobSha(text), type: "blob" as const })));
+    return { head, treeOid, entries };
+  };
   return fx;
 }
 
