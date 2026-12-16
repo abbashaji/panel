@@ -1,0 +1,24 @@
+id: C-161
+title: Work queue core for next_work
+goal: |
+  Write the pure module src/work_queue.ts for sections 4.4 and 4.11 of docs/v2/design-brief.md, without wiring it.
+  Input is the state of every repo the teammate may work on, her name and scope. Output is one item or none. Only build items exist now; the item kind is a field so plan and genesis can be added, ordered genesis, plan, build.
+  Rules are one active claim per person (a repeat call resumes it), skip items reserved for others, never leave the grant scope, choose by priority across repos with a deterministic tie-break.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/decisions.md
+  - src/plan.ts
+  - src/invites.ts
+allowed_paths:
+  - src/work_queue.ts
+  - test/work_queue.test.ts
+outputs:
+  - src/work_queue.ts
+  - test/work_queue.test.ts
+acceptance:
+  - cmd: node --test test/work_queue.test.ts
+after:
+  - C-152
+  - C-153
+  - C-154
+  - C-155
