@@ -29,7 +29,7 @@ Call `next_cell(repo=abbashaji/panel)`. Pass `repo` in every tool call. If you w
 |---|---|---|
 | 0 | One TypeScript engine under `engine/`, proven equal to Python, owner cutover | Complete on 2026-12-11: cells C-122 to C-130, see `docs/v2/phase0-report.md` |
 | 1 | Artifact kinds, approvals, auto-protection, decisions inbox, status view, no `admin_key` in tools, teammate invites | Built; owner drill and release pending, see [phase1-report](phase1-report.md) |
-| 2 | `next_work`, PROJECT block, `context:` in `blueprint.yaml`, one constant prompt, launcher-free entry routes | planned in wave C |
+| 2 | `next_work`, PROJECT block, `context:` in `blueprint.yaml`, one constant prompt, launcher-free entry routes | Built; owner drill and release pending, see [phase2-report](phase2-report.md) |
 | 3 | Intents, plan items, plan validator, plan approval, rolling waves | not planned yet |
 | 4 | Genesis and New project | not planned yet |
 | 5 | Triage kind replaces the Steward (optional) | not planned yet |
