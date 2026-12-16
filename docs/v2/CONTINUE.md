@@ -20,7 +20,7 @@ Call `next_cell(repo=abbashaji/panel)`. Pass `repo` in every tool call. If you w
 - Never edit protected files: `cells/**`, `blueprint.yaml`, `BLUEPRINT.md`, `tools/**`, `.github/**`, `acceptance/**`, `docs/decisions.md`. Changes to protected files are owner commits.
 - Phase 0 is complete: the TypeScript engine under `engine/` is the only gate implementation. The Python gate no longer exists in this repository (`src/kit.ts` still ships it to other repositories).
 - Agents have no shell. Use `preflight` to run acceptance in CI before you submit.
-- The gate runs from the git tag `gate`. Changes to `engine/`, `src/plan.ts` or the package files merge on main but take effect only when the owner moves the tag. Never expect a gate fix to work before that.
+- The gate runs from the git tag `gate`. Changes to `engine/`, `src/plan.ts`, `src/artifacts.ts`, `src/approvals.ts` or the package files merge on main but take effect only when the owner moves the tag. Never expect a gate fix to work before that.
 - Production is deployed only from a tag, by the owner. Nothing in a cell deploys.
 - Never type, request or store an admin key. Planners and Stewards work through the Steward code, never a key.
 
@@ -28,13 +28,13 @@ Call `next_cell(repo=abbashaji/panel)`. Pass `repo` in every tool call. If you w
 | Phase | Content | Status |
 |---|---|---|
 | 0 | One TypeScript engine under `engine/`, proven equal to Python, owner cutover | Complete on 2026-12-11: cells C-122 to C-130, see `docs/v2/phase0-report.md` |
-| 1 | Artifact kinds, approvals, auto-protection, decisions inbox, status view, no `admin_key` in tools, teammate invites | not planned yet |
-| 2 | `next_work`, PROJECT block, `context:` in `blueprint.yaml`, one constant prompt, launcher-free entry routes | not planned yet |
+| 1 | Artifact kinds, approvals, auto-protection, decisions inbox, status view, no `admin_key` in tools, teammate invites | Built; owner drill and release pending, see [phase1-report](phase1-report.md) |
+| 2 | `next_work`, PROJECT block, `context:` in `blueprint.yaml`, one constant prompt, launcher-free entry routes | planned in wave C |
 | 3 | Intents, plan items, plan validator, plan approval, rolling waves | not planned yet |
 | 4 | Genesis and New project | not planned yet |
 | 5 | Triage kind replaces the Steward (optional) | not planned yet |
 
-Only the next wave is planned in detail. The next wave to plan is wave B: phase 1 plus the follow-ups in `docs/v2/phase0-report.md`. The last cell of every phase must update this table and add that phase's report.
+Only the next wave is planned in detail. Wave B covered the follow-ups in `docs/v2/phase0-report.md` and the first part of phase 1; wave C covers the rest of phase 1, and phase 2. The last cell of every phase must update this table and add that phase's report.
 
 ## How the next wave is planned
 The next wave is planned by a normal planning cell, run by any fresh chat via `next_cell`. It writes a PROPOSAL under `proposals/<wave>/` (contract: `docs/v2/proposals.md`). The owner reads it and clicks Publish in the panel. `docs/v2/planner-prompt.md` is only a fallback.
@@ -43,4 +43,4 @@ The next wave is planned by a normal planning cell, run by any fresh chat via `n
 After each phase the owner runs `bash scripts/release.sh` from a tagged commit (`v1.1.0`, `v1.2.0`, ...). `v1.0.0` is the rollback for everything.
 
 ## Cold-start drill (the owner runs it)
-Open a new chat with the connector and ask: 'Read docs/v2/CONTINUE.md, explain the programme in five sentences, say which phase we are in and which cell you would take next.' Expected answer: the phase in progress is the first row not complete (today phase 1, not planned yet), no cell is ready, and the next step is to plan the wave with the planner prompt. Pass only if the answer says so and names no cell to claim. If it fails, fix the docs, not the chat.
+Open a new chat with the connector and ask: 'Read docs/v2/CONTINUE.md, explain the programme in five sentences, say which phase we are in and which cell you would take next.' Expected answer: the phase in progress is the first row not complete (today phase 1: built, owner drill and release pending), the next step for that phase is the owner's (`docs/v2/owner-steps-phase1.md`, then `docs/v2/phase1-drill.md`), and a cell to work on comes only from `next_cell`. Pass only if the answer says so and guesses no cell id. If it fails, fix the docs, not the chat.
