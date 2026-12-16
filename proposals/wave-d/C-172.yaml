@@ -1,0 +1,19 @@
+id: C-172
+title: Gate for plan items
+goal: |
+  Teach the gate under engine/ the plan namespace (decision OD-4): a PR from branch plan/W-NNN may change only plans/W-NNN.yaml, must pass parsePlan and validatePlan of src/plan_bundle.ts against the base branch, and merges with subject plan(W-NNN):. Rules for cell/ branches and existing subjects stay as they are. Changes to approvals/ or approved paths stay rejected. If .github workflows must change for plan/ branches to be gated, do not edit them: write the exact needed change in the header of test/plan_gate.test.ts and state it in your submit summary for C-176.
+read:
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - src/plan_bundle.ts
+  - engine/validate_proposal.ts
+allowed_paths:
+  - engine/
+  - test/plan_gate.test.ts
+outputs:
+  - test/plan_gate.test.ts
+acceptance:
+  - cmd: node --test test/plan_gate.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-170

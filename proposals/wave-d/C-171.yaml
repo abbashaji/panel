@@ -1,0 +1,17 @@
+id: C-171
+title: Plan-due computation and id reservation
+goal: |
+  Pure module src/plan_due.ts, no IO (design brief 4.4). Export planDue(input) where input is {acceptedIntentIds: string[], plans: {id, intent, continues, status: 'proposed'|'approved'|'rejected', cellIds: string[], rejectNote?: string}[], mergedCellIds: string[], existingCellIds: string[]}. Return null or {planId, intent, firstCellId, rejectNote?}.
+  Due when an accepted intent has no plan; or its latest plan is rejected (pass its note on); or its latest plan is approved, has continues true and all its cells are merged. A proposed latest plan is never due. planId is the next unused W-NNN and firstCellId the next unused C-NNN. With several due intents, return the lowest intent id.
+read:
+  - docs/v2/design-brief.md
+allowed_paths:
+  - src/plan_due.ts
+  - test/plan_due.test.ts
+outputs:
+  - src/plan_due.ts
+  - test/plan_due.test.ts
+acceptance:
+  - cmd: node --test test/plan_due.test.ts
+after:
+  - C-167

@@ -1,0 +1,22 @@
+id: C-167
+title: Cross-repo next_work and stale context comment
+goal: |
+  Design brief 4.11 engine change 1: next_work with no arguments schedules across every repo in the caller's grant, by priority, skips items reserved for others and returns one item. One active claim per person holds across repos. First check whether src/ already does this; if it does, only add the test that proves it. If the Worker cannot list the repos of a grant, use cell_signal feedback.
+  Also correct the header comment of src/context.ts, which still says 'Not wired yet'. next_cell keeps working as before.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/phase2-report.md
+  - src/context.ts
+  - src/work_queue.ts
+  - test/next_work.test.ts
+allowed_paths:
+  - src/
+  - test/
+outputs:
+  - test/cross_repo.test.ts
+acceptance:
+  - cmd: node --test test/cross_repo.test.ts
+  - cmd: node --test test/*.test.ts
+  - cmd: '! grep -q "Not wired yet" src/context.ts'
+after:
+  - C-166

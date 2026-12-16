@@ -1,0 +1,24 @@
+id: C-173
+title: next_work hands out plan items
+goal: |
+  Wire planDue (src/plan_due.ts) into the work queue and next_work (design brief 4.4). Order: plan before build (genesis is phase 4). A plan claim uses the atomic branch lock, lease, resume and self-heal of build claims, on branch plan/W-NNN, with allowed path plans/W-NNN.yaml only. The reply carries the PROJECT block, the reserved plan id and first cell id, the accepted intent as quoted data, any reject note as binding input, and instructions that make the chat able to write a valid plan without other files. Read accepted intents with parseIntent (src/intent.ts) and approvals with src/approvals.ts. The queue uses the tree already read for the state snapshot: no new polling and no per-request writes.
+read:
+  - docs/v2/design-brief.md
+  - src/work_queue.ts
+  - src/plan_due.ts
+  - src/intent.ts
+  - src/plan_bundle.ts
+  - src/context.ts
+  - test/next_work.test.ts
+allowed_paths:
+  - src/
+  - test/
+outputs:
+  - test/next_work_plan.test.ts
+acceptance:
+  - cmd: node --test test/next_work_plan.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-169
+  - C-171
+  - C-172

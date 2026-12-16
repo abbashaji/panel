@@ -1,0 +1,17 @@
+id: C-169
+title: Intent artifact
+goal: |
+  Pure module src/intent.ts, no IO. Export parseIntent(path, text) returning {ok: true, intent: {id, title, body}} or {ok: false, errors: string[]}. An intent is intents/I-NNN.md with frontmatter id, kind: intent and title, then a non-empty body (design brief section 5). The id must match the file name. Follow the artifact kind conventions of src/artifacts.ts without editing it. Test valid input and each error.
+read:
+  - docs/v2/design-brief.md
+  - src/artifacts.ts
+allowed_paths:
+  - src/intent.ts
+  - test/intent.test.ts
+outputs:
+  - src/intent.ts
+  - test/intent.test.ts
+acceptance:
+  - cmd: node --test test/intent.test.ts
+after:
+  - C-167
