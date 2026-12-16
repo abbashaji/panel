@@ -29,5 +29,5 @@ for (const f of process.env.DIAG_NESTED === "1" ? [] : files) {
   if (r.error) bad.push(`${f}: spawn error ${String(r.error.message).slice(0, 80)}`);
 }
 test(`DIAG ${bad.length} failing of ${files.length} files: ${bad.join(" | ") || "none"}`, () => {
-  if (bad.length) throw new Error("see test name");
+  if (bad.length) throw new Error(`DIAG ${bad.join(" | ").slice(0, 1500)}`);
 });
