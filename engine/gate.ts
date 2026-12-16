@@ -3,7 +3,8 @@
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { acceptanceCmds } from "../src/plan.ts";
-import { runCmd, staticCheck, summarize } from "./gate_core.ts";
+import { runCmd, summarize } from "./gate_core.ts";
+import { staticCheckAny } from "./plan_gate.ts";
 import type { AcceptanceResult } from "./gate_core.ts";
 
 const PROG = "gate.ts";
@@ -166,7 +167,7 @@ function main(argv: string[]): number {
     if (values[req] === undefined) throw new UsageError(`--${req} is required for mode ${mode}`);
   }
   const { trusted, work, branch, title } = values;
-  const { cid, cell, problems, cfg } = staticCheck(
+  const { cid, cell, problems, cfg } = staticCheckAny(
     trusted, work, branch, title, values["base-ref"], flags.has("preflight"),
   );
   const cmds = cell ? acceptanceCmds(cell) : [];
