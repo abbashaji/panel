@@ -7,6 +7,7 @@ import { canWork, type Grant } from "./auth.ts";
 import { getReservation, nextCell, type ReserveKv } from "./claim.ts";
 import { branchOf, type EngineOptions, type Loaded } from "./common.ts";
 import type { State } from "./plan.ts";
+import { claimPlanWork } from "./next_work_plan.ts";
 import { withProject } from "./project_block.ts";
 import { resumeText } from "./resume.ts";
 import { parseTrailers } from "./trailers.ts";
@@ -108,6 +109,12 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
     }
   }
   if (!repos.length) return `NONE_READY: no repository is in scope for ${who}. Ask the owner which repositories your invite covers.`;
+
+  // Plan before build (design brief 4.4): the first repository with a plan due answers; null means none is due.
+  for (const l of loaded) {
+    const reply = await claimPlanWork({ api, repo: l.r.repo, opts, kv, who, snap: l.view.snap, state: l.view.state, plan: l.view.plan });
+    if (reply !== null) return reply;
+  }
 
   const item = nextWork(loaded.map((l) => l.r), grant);
   if (!item) {
