@@ -99,21 +99,21 @@ test("F5 false death: slow chat on a 15m-lease critical cell is fenced out mid-g
   }
 });
 
-test("F6 takeover is ungated in the engine by design; the admin gate lives in tools.ts", async () => {
+test("F6 takeover is ungated in the engine by design; the Steward gate lives in tools.ts", async () => {
   const fx = seed();
   const a = await claim(fx);
   // engine level: calling takeoverCell directly works (documented, not a hole: agents never get this function)
   const t = await engine.takeoverCell(fx, REPO, o(fx), "C-000", true);
   assert.match(t, /^RESUME C-000/);
   assert.match(await apply(fx, "C-000", base7(a), [{ path: "pyproject.toml", content: "x" }]), /^CONFLICT/);
-  // tool level: without the right admin_key the handler refuses and writes nothing
+  // tool level: without a live steward_session the handler refuses and writes nothing, whatever key is passed
   const fx2 = seed();
   await claim(fx2);
   const before = fx2.refs.get("cell/C-000");
   const h = toolHandlers({ GITHUB_TOKEN: "t", DEFAULT_REPO: REPO, ADMIN_TOKEN: "secret" } as any, o(fx2), () => fx2);
-  for (const key of [undefined, "wrong"]) {
+  for (const key of [undefined, "wrong", "secret"]) {
     const r = await h.takeover({ repo: REPO, cell_id: "C-000", force: true, admin_key: key } as any);
-    assert.match(r, /^ADMIN_ONLY/);
+    assert.match(r, /^NOT_STEWARD/);
   }
   assert.equal(fx2.refs.get("cell/C-000"), before);
 });

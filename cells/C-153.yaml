@@ -1,0 +1,39 @@
+id: C-153
+title: Remove admin_key from every connector tool, with the old tests updated
+supersedes:
+  - C-148
+  - C-149
+notes: C-149 is listed only so the paths may overlap; its work is republished unchanged as C-154.
+goal: |
+  Phase 1 done-when: no tool schema contains admin_key (design-brief sections 4.8 and 8). This replaces C-148, whose allowed_paths left out the old tests that assert the removed gate (17 failures). Its code was reviewed and is described here; you cannot read its branch.
+  1. src/tools.ts: remove admin_key from every tool schema, description and handler. publish_plan and takeover are authorized only by steward_session; update the descriptions to STEWARD ONLY. Fix comments (ADMIN_TOKEN is now for the panel owner routes only) and drop a.admin_key from secretsOf.
+  2. src/steward_code.ts: export authorizeStewardSession(env, api, repo, session, opts). It returns null only when session equals the session of the live Steward lease of this repo, else the NOT_STEWARD text; it reads no key and fails closed. authorizeSteward keeps its behaviour and calls it. publish_plan, takeover, steward_next, steward_note and steward_release use the new function; steward_next still accepts the one-time code.
+  3. src/panel/owner_routes.ts: its publish-plan, takeover and init-blueprint routes used toolHandlers with admin_key. After the route's own key check, call engine publishPlan, takeoverCell and initBlueprint directly (deps.handlers stays injectable).
+  4. Add test/no_admin_key.test.ts: enumerate all tool definitions (cell and Steward tools) and assert none has admin_key in its input schema or description, and that handlers ignore it (a call with the right key and no session is refused and writes nothing).
+  5. Update the old tests to the new behaviour, changing only what depends on admin_key: test/tools.test.ts (five tests), test/adversarial.test.ts (F6), test/ext.test.ts (the test about the flag deleted by RESUME, release and takeover), test/steward_tools.test.ts (the Steward tool tests). Do not delete or skip coverage: a refusal test now asserts NOT_STEWARD and no write, and a success test gets a session through the one-time code as test/steward_code.test.ts does. Keep posixOnly options.
+  The Steward keeps working through its one-time code (decision OD-3). Run preflight before you submit.
+read:
+  - docs/v2/api-wave-b.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - src/tools.ts
+  - src/steward_code.ts
+  - src/panel/owner_routes.ts
+  - test/steward_code.test.ts
+allowed_paths:
+  - src/tools.ts
+  - src/steward_code.ts
+  - src/panel/owner_routes.ts
+  - test/no_admin_key.test.ts
+  - test/tools.test.ts
+  - test/adversarial.test.ts
+  - test/ext.test.ts
+  - test/steward_tools.test.ts
+outputs:
+  - test/no_admin_key.test.ts
+acceptance:
+  - cmd: node --test test/no_admin_key.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-147
+  - C-151

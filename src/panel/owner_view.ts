@@ -1,0 +1,122 @@
+// owner_view.ts
+//
+// The inbox and status fields of GET /panel/api/state (C-147). Everything is computed from git on main;
+// nothing is stored. Never throws: when anything cannot be read the fields are simply absent.
+
+import { parse as parseYaml } from "yaml";
+import type { GitHubApi } from "../api.ts";
+import { APPROVALS_DIR, acceptedTargets, parseApproval } from "../approvals.ts";
+import type { Approval } from "../approvals.ts";
+import { BUILTIN_KINDS, artifactKinds, kindOfPath, parseFrontMatter } from "../artifacts.ts";
+import { gatePending } from "../gate_pending.ts";
+import type { GatePending } from "../gate_pending.ts";
+import { approversOf } from "../owner_actions.ts";
+import { statusView, treeFiles } from "../status_view.ts";
+import type { StatusView } from "../status_view.ts";
+import { gateClientOf } from "./owner_wiring.ts";
+import type { PanelInbox, PanelInboxArtifact } from "./types.ts";
+
+const ARTIFACT_FILE_RE = /[.](md|ya?ml)$/;
+const READ_MAX = 60; // proposed artifacts whose text is read for the title
+const LIST_MAX = 200;
+
+function titleOf(path: string, text: string): string {
+  let data: any = null;
+  if (/[.]ya?ml$/.test(path)) {
+    try {
+      data = parseYaml(text);
+    } catch {
+      data = null;
+    }
+  } else data = parseFrontMatter(text).data;
+  return data && typeof data === "object" && typeof data.title === "string" ? data.title.trim().slice(0, 160) : "";
+}
+
+export async function ownerViewOf(
+  api: GitHubApi,
+  repo: string,
+  mainBranch: string,
+  blueprint: string | null,
+  cellStates: Record<string, string>,
+): Promise<{ inbox?: PanelInbox; status?: StatusView }> {
+  try {
+    if (!api.listTree) return {};
+    const tree = await api.listTree(repo, mainBranch);
+    const files = treeFiles(tree.entries);
+    let config: unknown = {};
+    if (blueprint) {
+      try {
+        config = parseYaml(blueprint) ?? {};
+      } catch {
+        config = {};
+      }
+    }
+    const k = artifactKinds(config);
+    const kinds = k.errors.length ? BUILTIN_KINDS : k.kinds;
+    const approvers = approversOf(config);
+
+    const approvalPaths = Object.keys(files).filter((p) => p.startsWith(APPROVALS_DIR) && /[.]ya?ml$/.test(p)).sort();
+    const approvalText = approvalPaths.length ? await api.readFiles(repo, mainBranch, approvalPaths) : {};
+    const approvals: Approval[] = [];
+    for (const p of approvalPaths) {
+      const t = approvalText[p];
+      const a = typeof t === "string" ? parseApproval(t).approval : null;
+      if (a) approvals.push(a);
+    }
+
+    const artifactFiles: Record<string, string> = {};
+    const kindOf = new Map<string, string>();
+    for (const p of Object.keys(files).sort()) {
+      const kind = ARTIFACT_FILE_RE.test(p) ? kindOfPath(p, kinds) : undefined;
+      if (!kind) continue;
+      artifactFiles[p] = files[p];
+      kindOf.set(p, kind.name);
+    }
+    const accepted = new Set(acceptedTargets(artifactFiles, approvals, approvers));
+    const proposed = Object.keys(artifactFiles).filter((p) => !accepted.has(p));
+    const decisions = [...accepted].filter((p) => kindOf.get(p) === "decision");
+    const toRead = [...new Set([...proposed.slice(0, READ_MAX), ...decisions])];
+    const contents: Record<string, string> = {};
+    if (toRead.length) {
+      const got = await api.readFiles(repo, mainBranch, toRead);
+      for (const p of toRead) if (typeof got[p] === "string") contents[p] = got[p] as string;
+    }
+
+    let pending: GatePending | null = null;
+    try {
+      const g = await gatePending(gateClientOf(api, repo, mainBranch));
+      if (g.pending) pending = g;
+    } catch {
+      pending = null;
+    }
+
+    const status = statusView(files, cellStates, approvals, {
+      kinds,
+      approvers,
+      contents,
+      pendingGate: pending ? pending.changed_files.length : 0,
+    });
+
+    const artifacts: Record<string, PanelInboxArtifact[]> = {};
+    for (const p of proposed.slice(0, LIST_MAX)) {
+      const kind = kindOf.get(p)!;
+      const title = contents[p] === undefined ? "" : titleOf(p, contents[p]);
+      (artifacts[kind] ??= []).push({
+        path: p,
+        blob: files[p],
+        id: p.slice(p.lastIndexOf("/") + 1).replace(/[.](md|ya?ml)$/, ""),
+        ...(title ? { title } : {}),
+      });
+    }
+    const inbox: PanelInbox = {
+      ...(Object.keys(artifacts).length ? { artifacts } : {}),
+      ...(status.decisions_in_force.length ? { decisions_in_force: status.decisions_in_force } : {}),
+      ...(pending
+        ? { pending_gate: { tag_sha: pending.tag_sha, main_sha: pending.main_sha, changed_files: pending.changed_files, ahead: pending.ahead } }
+        : {}),
+    };
+    return { ...(Object.keys(inbox).length ? { inbox } : {}), status };
+  } catch {
+    return {};
+  }
+}

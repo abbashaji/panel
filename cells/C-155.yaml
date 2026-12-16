@@ -1,0 +1,32 @@
+id: C-155
+title: Panel Inbox, status view, gate promote and Team page (web app)
+goal: |
+  Owner surface of design-brief section 4.7, limited to what C-147 serves. The panel UI is the React app in web/src (not src/); routes and state fields are in docs/v2/api-wave-b.md. The Worker routes exist already: do not change src/.
+  Build the pages in web/src/inbox/ and wire them into the app from web/src (App.tsx only picks up its fixed slot folders). Extend the web state types for inbox and status.
+  Inbox: proposed intents and decisions each with Approve, Reject and Ask for change (note field), calling /panel/api/approvals with the blob from state; a Gate changes item listing inbox.pending_gate.changed_files with a Promote button (/panel/api/gate/promote; if the Worker answers with owner commands, show them); a computed status view from the state field status.
+  Team page: create an invite (name, repos), show the token once, list invites, revoke.
+  The key is held in the tab's memory only, never in storage or a URL. Follow the table in docs/v2/api-wave-b.md (decision OD-2): held in memory for approvals and invite list, re-entered every time for gate promote, invite create and invite revoke. No localStorage or sessionStorage for the key.
+  Add web/src/inbox/inbox.test.tsx (Vitest, @testing-library/react) covering the rendering of each section from a state fixture and that no key is written to storage.
+read:
+  - docs/v2/api-wave-b.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - web/src/App.tsx
+  - web/package.json
+  - web/vite.config.ts
+allowed_paths:
+  - web/src/
+outputs:
+  - web/src/inbox/inbox.test.tsx
+acceptance:
+  - cmd: npm --prefix web ci
+  - cmd: npm --prefix web test
+  - cmd: npm --prefix web run build
+  - cmd: node --test test/*.test.ts
+supersedes:
+  - C-154
+  - C-148
+  - C-149
+notes: Replaces C-154, whose allowed_paths (src/) and root-level test could not hold a React page. Same feature scope.
+after:
+  - C-153

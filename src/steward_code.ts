@@ -1,7 +1,7 @@
 // steward_code.ts
 //
-// The one-time code that starts a Steward chat without the owner's admin key, and the single authorization gate
-// (authorizeSteward) for every tool the Steward uses. A code is random, lives 10 minutes and works once; only its SHA-256
+// The one-time code that starts a Steward chat, and the authorization gate (authorizeStewardSession) for every connector
+// tool the Steward uses; authorizeSteward additionally accepts the admin key and is not used by any connector tool. A code is random, lives 10 minutes and works once; only its SHA-256
 // is stored in KV. A steward_session is the session of the live lease of that repo and nothing else. No secret, code or
 // key is ever put into an answer or a log.
 
@@ -82,12 +82,27 @@ export async function authorizeSteward(
     if (denied === null) return null;
   }
   if (!session) return denied ?? (await checkAdmin(env.ADMIN_TOKEN, undefined));
+  return authorizeStewardSession(env, api, repo, session, o);
+}
+
+/**
+ * null only when session equals the session of the live Steward lease of THIS repo; otherwise the NOT_STEWARD text.
+ * Reads no key and fails closed.
+ */
+export async function authorizeStewardSession(
+  env: { MAIN_BRANCH?: string },
+  api: GitHubApi,
+  repo: string,
+  session: unknown,
+  o: Partial<Pick<StewardOptions, "mainBranch" | "now">> = {},
+): Promise<string | null> {
+  const given = typeof session === "string" ? session.trim() : "";
   try {
-    const tip = await readTip(api, repo, STEWARD_BRANCH);
+    const tip = given ? await readTip(api, repo, STEWARD_BRANCH) : null;
     if (tip) {
       const lm = await leaseMinutesOf(api, repo, o.mainBranch ?? (env.MAIN_BRANCH || "main"));
       const st = stewardStatus(tip, (o.now ?? (() => Date.now()))(), lm);
-      if (st.state === "active" && st.session && (await sameSecret(st.session, session))) return null;
+      if (st.state === "active" && st.session && (await sameSecret(st.session, given))) return null;
     }
   } catch {
     /* fail closed */

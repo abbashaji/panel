@@ -482,5 +482,36 @@ export function createGitHubApi(token: string, fetchImpl: FetchLike = fetch as F
       const r = await rest("POST", `/repos/${repo}/actions/workflows/${workflowFile}/dispatches`, { ref, inputs });
       if (r.status !== 204) fail("dispatch workflow", r);
     },
+
+    async listTree(repo, ref) {
+      const c = await rest("GET", `/repos/${repo}/commits/${refPath(ref)}`);
+      if (c.status !== 200) fail("read branch", c);
+      const head = String(c.json?.sha ?? "");
+      const treeOid = String(c.json?.commit?.tree?.sha ?? "");
+      const t = await rest("GET", `/repos/${repo}/git/trees/${treeOid}?recursive=1`);
+      if (t.status !== 200) fail("read tree", t);
+      const entries = ((t.json?.tree ?? []) as any[])
+        .filter((e) => e.type === "blob" || e.type === "tree")
+        .map((e) => ({ path: String(e.path), sha: String(e.sha), type: e.type as "blob" | "tree" }));
+      return { head, treeOid, entries };
+    },
+
+    async refSha(repo, ref) {
+      const r = await rest("GET", `/repos/${repo}/git/ref/${refPath(ref)}`);
+      if (r.status === 404) return null;
+      if (r.status !== 200) fail("read ref", r);
+      return String(r.json?.object?.sha ?? "") || null;
+    },
+
+    async moveTag(repo, tag, sha) {
+      // Never passes GitHub's message on: the owner gets the two git commands instead (gate_pending.ts).
+      const r = await rest("PATCH", `/repos/${repo}/git/refs/tags/${encodeURIComponent(tag)}`, { sha, force: true });
+      if (r.status === 200) return { ok: true };
+      if (r.status === 404) {
+        const c = await rest("POST", `/repos/${repo}/git/refs`, { ref: `refs/tags/${tag}`, sha });
+        return c.status === 201 ? { ok: true } : { ok: false, reason: `GitHub answered ${c.status}` };
+      }
+      return { ok: false, reason: `GitHub answered ${r.status}` };
+    },
   };
 }

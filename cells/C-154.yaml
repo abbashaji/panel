@@ -1,0 +1,26 @@
+id: C-154
+title: Panel Inbox, status view, gate promote and Team page
+goal: |
+  Owner surface of design-brief section 4.7, limited to what C-147 serves. Find the panel page sources under src/ from the module that serves the panel and the routes in docs/v2/api-wave-b.md.
+  Inbox: proposed intents and decisions each with Approve, Reject and Ask for change (note field), calling /panel/api/approvals; a Gate changes item that lists the files between the tag gate and main with a Promote button (re-enter the key; if the Worker answers with owner commands, show them); a computed status view from the state field status.
+  Team page: create an invite (name, repos), show the token once, list invites, revoke.
+  The key is held in the tab's memory only, never in storage or a URL, and is re-entered for gate promote, plan approval and takeover (decision OD-2). No localStorage, no sessionStorage.
+  Add test/panel_inbox.test.ts covering the rendering of each section from a state fixture and that no key is written to storage.
+read:
+  - docs/v2/api-wave-b.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+allowed_paths:
+  - src/
+  - test/panel_inbox.test.ts
+outputs:
+  - test/panel_inbox.test.ts
+acceptance:
+  - cmd: node --test test/panel_inbox.test.ts
+  - cmd: node --test test/*.test.ts
+supersedes:
+  - C-148
+  - C-149
+notes: Republishes C-149 unchanged after C-153; C-148 is listed only so the paths may overlap.
+after:
+  - C-153

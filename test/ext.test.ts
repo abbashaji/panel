@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as engine from "../src/engine.ts";
 import { extFetch, limitRelease, warnFlag, warnKey, warnTtl, LIMIT_WARNING_TEXT, WORKER_VERSION, RELEASE_NEXT_FALLBACK } from "../src/ext.ts";
-import { toolHandlers, type Env } from "../src/tools.ts";
+import { stewardToolHandlers, toolHandlers, type Env } from "../src/tools.ts";
+import { mintStewardCode } from "../src/steward_code.ts";
 import { carry, isRelease, parseTrailers, subjectOf } from "../src/trailers.ts";
 import { FakeGitHub } from "./fakegh.ts";
 
@@ -446,7 +447,7 @@ test("tool replies get LIMIT_WARNING_TEXT while the flag exists (not for CONFLIC
 test("the flag is deleted by next_cell RESUME / CLAIMED, by cell_signal release and by takeover; a heartbeat keeps it", async () => {
   const fx = seed();
   const kv = new FakeKv();
-  const env = warnedEnv(kv, { ADMIN_TOKEN: "adm" });
+  const env = warnedEnv(kv);
   const h = toolHandlers(env, opts(fx), () => fx);
   const cl = await h.next_cell({});
   flag(kv);
@@ -471,14 +472,18 @@ test("the flag is deleted by next_cell RESUME / CLAIMED, by cell_signal release 
   assert.match(await h2.next_cell({}), /^CLAIMED C-000/);
   assert.equal(kv2.map.size, 0);
 
-  // admin takeover (adopt) deletes it
+  // Steward takeover (adopt) deletes it
   const f3 = seed();
   const kv3 = new FakeKv();
-  const h3 = toolHandlers(warnedEnv(kv3, { ADMIN_TOKEN: "adm" }), opts(f3), () => f3);
+  const h3 = toolHandlers(warnedEnv(kv3), opts(f3), () => f3);
   await h3.next_cell({});
   flag(kv3);
   min(f3, 20);
-  assert.match(await h3.takeover({ cell_id: "C-000", admin_key: "adm" }), /^RESUME C-000/);
+  const codes = new FakeKv(); // separate store: the Steward's own KV entries must not count below
+  const s3 = stewardToolHandlers(warnedEnv(codes), opts(f3), () => f3);
+  const started = await s3.steward_next({ code: await mintStewardCode(codes, REPO) });
+  const session = /session=(\S+)/.exec(started)![1];
+  assert.match(await h3.takeover({ cell_id: "C-000", steward_session: session }), /^RESUME C-000/);
   assert.equal(kv3.map.size, 0);
 });
 
