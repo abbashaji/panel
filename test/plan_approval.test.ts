@@ -103,3 +103,53 @@ test("validatePlan runs against current main: unaccepted assumption, taken id, u
     assert.equal(fake.callCount("commitFiles"), 0);
   }
 });
+
+test("main moving before the commit is refused", async () => {
+  const fake = await setup();
+  const snapshot = fake.snapshot.bind(fake);
+  let n = 0;
+  fake.snapshot = async (repo, branch, pages) => {
+    if (++n === 2) fake.commit("main", { "docs/x.md": "x" }, "someone else");
+    return snapshot(repo, branch, pages);
+  };
+  const r = await post(fake);
+  assert.equal(r.status, 409, JSON.stringify(r.body));
+  assert.equal(fake.file("main", "cells/C-002.yaml"), undefined);
+  assert.equal(fake.file("main", "approvals/A-0002.yaml"), undefined);
+});
+
+test("rejecting a plan writes verdict reject with the note and publishes nothing", async () => {
+  const fake = await setup();
+  const r = await post(fake, { verdict: "reject", note: "split the cell" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(record(fake, "A-0002")?.verdict, "reject");
+  assert.equal(record(fake, "A-0002")?.note, "split the cell");
+  assert.equal(fake.file("main", "cells/C-002.yaml"), undefined);
+});
+
+test("rejecting a plan needs a note", async () => {
+  const fake = await setup();
+  assert.equal((await post(fake, { verdict: "reject" })).status, 400);
+});
+
+test("rejecting an intent writes a reject record", async () => {
+  const fake = await setup(planYaml(), false);
+  const r = await post(fake, { target: "intents/I-001.md", verdict: "reject", note: "too broad" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(record(fake, "A-0001")?.verdict, "reject");
+});
+
+test("the key is never logged, echoed or committed", async () => {
+  const fake = await setup();
+  const logged: string[] = [];
+  const saved = { log: console.log, warn: console.warn, error: console.error, info: console.info };
+  for (const k of Object.keys(saved) as (keyof typeof saved)[]) console[k] = (...a: unknown[]) => void logged.push(a.map(String).join(" "));
+  let r;
+  try {
+    r = await post(fake, { verdict: "reject", note: `oops ${ADMIN}` });
+  } finally {
+    Object.assign(console, saved);
+  }
+  assert.equal(r.status, 200);
+  assert.ok(!JSON.stringify([logged, r.body, fake.file("main", "approvals/A-0002.yaml")]).includes(ADMIN));
+});
