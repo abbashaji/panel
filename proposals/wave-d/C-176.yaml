@@ -1,0 +1,32 @@
+id: C-176
+title: Phase 3 flow test, owner steps, drill and report
+goal: |
+  test/phase3_flow.test.ts proves the phase 3 'Done when' row of design brief section 8 with fakes: a hand-written intent leads to a plan item; a valid plan passes; Approve publishes it; the next plan is due when the wave merges; a plan assuming an unaccepted decision is refused.
+  docs/v2/owner-steps-phase3.md lists exact owner actions: blueprint.yaml entries (intent and plan artifact_kinds, max_wave_cells), any workflow change noted at the top of test/plan_gate.test.ts, moving the gate tag, release. docs/v2/phase3-drill.md is the owner's live drill. docs/v2/phase3-report.md records only what was verified and never marks the drill as passed. Update the phase 3 row of docs/v2/CONTINUE.md.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/CONTINUE.md
+  - docs/v2/phase2-report.md
+  - test/plan_gate.test.ts
+  - test/plan_approval.test.ts
+  - test/plan_inbox.test.ts
+allowed_paths:
+  - test/phase3_flow.test.ts
+  - docs/v2/owner-steps-phase3.md
+  - docs/v2/phase3-drill.md
+  - docs/v2/phase3-report.md
+  - docs/v2/CONTINUE.md
+outputs:
+  - test/phase3_flow.test.ts
+  - docs/v2/owner-steps-phase3.md
+  - docs/v2/phase3-drill.md
+  - docs/v2/phase3-report.md
+  - docs/v2/CONTINUE.md
+acceptance:
+  - cmd: node --test test/phase3_flow.test.ts
+  - cmd: test -s docs/v2/owner-steps-phase3.md
+  - cmd: test -s docs/v2/phase3-drill.md
+  - cmd: test -s docs/v2/phase3-report.md
+after:
+  - C-168
+  - C-175

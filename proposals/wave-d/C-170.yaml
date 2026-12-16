@@ -1,0 +1,24 @@
+id: C-170
+title: Plan bundle parser and validator
+goal: |
+  Pure module src/plan_bundle.ts, no IO. A plan is plans/W-NNN.yaml with id, kind: plan, intent, continues, assumes (list) and cells (design brief 4.5 and 5).
+  Export parsePlan(path, text) returning {ok: true, plan: {id, intent, continues, assumes, cells}} or {ok: false, errors: string[]}.
+  Export validatePlan(plan, ctx) returning string[] of errors, where ctx is {existingCells, acceptedIds: string[], protectedPaths: string[], maxWaveCells: number, firstCellId: string}. Errors: the existing plan rules of src/plan.ts fail on existing plus proposed cells; an assumes id is not accepted; an allowed path touches a protected or approved path (both passed in protectedPaths); more than maxWaveCells cells; a cell lacks goal, read, outputs or acceptance; cell ids are not consecutive from firstCellId. Reuse src/plan.ts; do not edit it. existingCells uses the cell type of src/plan.ts.
+read:
+  - docs/v2/design-brief.md
+  - src/plan.ts
+  - engine/validate_proposal.ts
+allowed_paths:
+  - src/plan_bundle.ts
+  - test/plan_bundle.test.ts
+outputs:
+  - src/plan_bundle.ts
+  - test/plan_bundle.test.ts
+acceptance:
+  - cmd: node --test test/plan_bundle.test.ts
+after:
+  - C-161
+  - C-162
+  - C-163
+  - C-164
+  - C-178
