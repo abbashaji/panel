@@ -16,4 +16,8 @@ acceptance:
   - cmd: node --test test/plan_gate.test.ts
   - cmd: node --test test/*.test.ts
 after:
+  - C-161
+  - C-162
+  - C-163
+  - C-164
   - C-170
