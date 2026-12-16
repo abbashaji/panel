@@ -5,6 +5,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { loadCells, loadConfig, mergedFromSubjects } from "../src/plan.ts";
 import type { Cell, Config } from "../src/plan.ts";
+import { APPROVALS_DIR, parseApproval } from "../src/approvals.ts";
+import type { Approval } from "../src/approvals.ts";
 
 /** root/blueprint.yaml if present, else defaults. A YAML problem never throws; loadConfig falls back to defaults. */
 export function readConfig(root: string): Config {
@@ -66,4 +68,36 @@ export function mergedFromGit(root: string, ref: string): Set<string> {
 export function changedFiles(root: string, baseRef: string): string[] {
   const out = git(root, ["diff", "--name-only", "--no-renames", `${baseRef}...HEAD`]);
   return out.split(/\r?\n/).filter((l) => l !== "");
+}
+
+/** Like changedFiles, but with the exact path names (git quotes non-ASCII names without -z). */
+export function changedPathsExact(root: string, baseRef: string): string[] {
+  const out = git(root, ["diff", "--name-only", "--no-renames", "-z", `${baseRef}...HEAD`]);
+  return out.split("\0").filter((p) => p !== "");
+}
+
+export interface ApprovalRecord {
+  /** Repo-relative path of the record file. */
+  path: string;
+  approval: Approval;
+}
+
+/** The *.yaml / *.yml records below root/approvals/. A missing folder is empty; a broken record is an error. */
+export function readApprovals(root: string): { records: ApprovalRecord[]; errors: string[] } {
+  const records: ApprovalRecord[] = [];
+  const errors: string[] = [];
+  const walk = (rel: string): void => {
+    for (const e of readdirSync(join(root, rel), { withFileTypes: true })) {
+      const path = `${rel}${e.name}`;
+      if (e.isDirectory()) walk(`${path}/`);
+      else if (/\.ya?ml$/.test(e.name)) {
+        const r = parseApproval(readFileSync(join(root, path), "utf8"));
+        if (r.approval) records.push({ path, approval: r.approval });
+        else errors.push(`${path}: ${r.errors.join("; ")}`);
+      }
+    }
+  };
+  if (existsSync(join(root, APPROVALS_DIR))) walk(APPROVALS_DIR);
+  records.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return { records, errors: errors.sort() };
 }
