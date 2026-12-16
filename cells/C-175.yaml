@@ -1,0 +1,23 @@
+id: C-175
+title: Inbox shows proposed intents and plans
+goal: |
+  Extend the panel Inbox (design brief 4.7) with proposed intents and plans, using the actions of C-174 (see test/plan_approval.test.ts). A plan shows its cell graph, every allowed path and every acceptance command before the key is asked, plus Approve, Reject with note and Ask for change (note only). Add a Plan due card. Render artifact text as text, never as HTML. No new polling. If the UI is outside src/ and public/, publish a replacement cell with cell_fix that names the right paths.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/proposals.md
+  - test/plan_approval.test.ts
+allowed_paths:
+  - src/
+  - public/
+  - test/
+outputs:
+  - test/plan_inbox.test.ts
+acceptance:
+  - cmd: node --test test/plan_inbox.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-161
+  - C-162
+  - C-163
+  - C-164
+  - C-174

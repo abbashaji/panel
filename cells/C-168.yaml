@@ -1,0 +1,17 @@
+id: C-168
+title: 'Start link repo selection: proposal'
+goal: |
+  Do not decide and do not change code. The start link /go/<owner>/<name> validates the repo but the redirect carries only the constant prompt (docs/v2/phase2-report.md). Write docs/v2/proposal-start-link.md: the problem, at least three options (including leaving it as is and adding the repo to the redirected prompt), the effect of each on the 'prompt is a constant' rule of design brief 4.11, the cost, a recommendation marked as a recommendation, and the question the owner must answer.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/phase2-report.md
+  - src/prompt.ts
+  - test/entry_routes.test.ts
+allowed_paths:
+  - docs/v2/proposal-start-link.md
+outputs:
+  - docs/v2/proposal-start-link.md
+acceptance:
+  - cmd: test -s docs/v2/proposal-start-link.md
+after:
+  - C-166

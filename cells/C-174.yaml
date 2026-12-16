@@ -1,0 +1,23 @@
+id: C-174
+title: Approve and Reject for intents and plans
+goal: |
+  Owner actions in the Worker (design brief 4.3, 4.5 and 6), built on the existing decision approval in src/approvals.ts. Approving an intent writes an approval record. Approving a plan re-enters the admin key (OD-2), checks the blob sha still matches main, re-runs validatePlan against current main, and commits the cells into cells/ plus the approval record in ONE commit, reusing publishPlan. Reject writes a record with verdict reject and a note. No connector tool gains an admin_key or can approve. The key is compared timing-safe and never logged.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/proposals.md
+  - src/approvals.ts
+  - src/plan_bundle.ts
+allowed_paths:
+  - src/
+  - test/
+outputs:
+  - test/plan_approval.test.ts
+acceptance:
+  - cmd: node --test test/plan_approval.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-161
+  - C-162
+  - C-163
+  - C-164
+  - C-173
