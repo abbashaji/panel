@@ -1,0 +1,11 @@
+id: "C-167"
+title: "Team page shows the constant prompt and start link"
+priority: 21
+lease_minutes: 15
+goal: "Complete the Team page part of docs/v2/design-brief.md section 4.11, which C-163 cannot do because its allowed_paths exclude web/. web/src/inbox/TeamPage.tsx gains a section that shows the constant prompt to paste once into project instructions, and the start link <window.location.origin>/go/<owner>/<name> for the current repo (prop repo). C-163 serves that route; code against this URL form only. Import CONSTANT_PROMPT from src/prompt.ts (the one place, do not copy the string). No QR code unless it needs no new dependency and no external service; web/package.json has no QR library, so leave it out and say so in the summary."
+after: ["C-155"]
+read: ["web/src/inbox/TeamPage.tsx","web/src/inbox/InboxLauncher.tsx","src/prompt.ts","web/package.json"]
+allowed_paths: ["web/src/inbox/TeamPage.tsx","web/src/inbox/team_start.test.tsx"]
+outputs: ["web/src/inbox/team_start.test.tsx"]
+acceptance: [{"cmd":"cd web && npm ci && npx vitest run src/inbox/team_start.test.tsx"},{"cmd":"cd web && npm ci && npm test && npm run build"}]
+notes: "Missing: C-163's goal requires the Team page to show the constant prompt and start link, but that page is web/src/inbox/TeamPage.tsx and C-163 may only write src/ and test/."
