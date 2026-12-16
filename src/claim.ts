@@ -11,24 +11,25 @@ import { withAmendments, type Amendment } from "./selfheal.ts";
 import { carry, isFeedback, isRelease, parseTrailers } from "./trailers.ts";
 
 // ---------------------------------------------------------------- claim / takeover primitives
-export async function tryClaim(api: GitHubApi, repo: string, snap: Snapshot, id: string, opts: EngineOptions): Promise<string | null> {
+export async function tryClaim(api: GitHubApi, repo: string, snap: Snapshot, id: string, opts: EngineOptions, branch?: string): Promise<string | null> {
   // Each claimer makes its OWN lock commit, then creates the branch: GitHub refuses a second creation of the
   // same branch, so exactly one claimer wins. A losing claimer leaves one unreferenced commit (harmless).
   const oid = await api.commitEmpty(repo, snap.mainOid, snap.mainTreeOid, `claim(${id}): lock ${opts.uuid()}`);
-  return (await api.createBranch(repo, branchOf(id), oid)) === "created" ? oid : null;
+  return (await api.createBranch(repo, branch ?? branchOf(id), oid)) === "created" ? oid : null;
 }
 
-export async function tryTakeover(api: GitHubApi, repo: string, snap: Snapshot, id: string, opts: EngineOptions, kind: "takeover" | "adopt" = "takeover"): Promise<string | null> {
+export async function tryTakeover(api: GitHubApi, repo: string, snap: Snapshot, id: string, opts: EngineOptions, kind: "takeover" | "adopt" = "takeover", branch?: string): Promise<string | null> {
   // One new commit on the OLD tip, then a non-force ref update: only a fast-forward from the tip we read is
   // accepted, so two chats racing for the same dead cell cannot both win. The returned oid is the new owner's
   // fencing token: apply_changes must present the tip it believes is current (base), so a previous owner that
   // wakes up later is refused instead of writing on top of the new owner's work.
-  const b = snap.branches[branchOf(id)];
+  const name = branch ?? branchOf(id);
+  const b = snap.branches[name];
   if (!b) return null;
   // next: and attempt: are carried forward from the old tip; only a takeover of an expired lease counts as an attempt.
   const message = carry(b.message, `${kind}(${id}): lock ${opts.uuid()}`, kind === "takeover" ? { attempt: parseTrailers(b.message).attempt + 1 } : {});
   const oid = await api.commitEmpty(repo, b.oid, b.treeOid, message);
-  return (await api.fastForward(repo, branchOf(id), oid)) === "ok" ? oid : null;
+  return (await api.fastForward(repo, name, oid)) === "ok" ? oid : null;
 }
 
 export function claimedText(plan: Loaded, repo: string, id: string, tip: string, critical = false, amendments: Amendment[] = []): string {
