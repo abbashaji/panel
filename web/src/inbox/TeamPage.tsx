@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CONSTANT_PROMPT } from "../../../src/prompt";
 import { failure, ownerPost, thrown, type Answer } from "./api";
 import { btnClass, btnStyle, fieldClass, fieldStyle, KeyField, muted, Section, type Notify } from "./ui";
 
@@ -67,8 +68,16 @@ export default function TeamPage({ repo, adminKey, onBadKey, notify }: Props) {
     });
   }
 
+  const startLink = `${window.location.origin}/go/${repo}`;
+
   return (
     <>
+      <Section title="Start link">
+        <p className="m-0 text-[12px]">Paste this prompt once into the project instructions:</p>
+        <code className="mono block break-all" data-testid="constant-prompt">{CONSTANT_PROMPT}</code>
+        <p className="m-0 mt-2 text-[12px]">Start link for {repo}:</p>
+        <code className="mono block break-all" data-testid="start-link">{startLink}</code>
+      </Section>
       <Section title="Create invite">
         <label className="block text-[12px]">
           Name
