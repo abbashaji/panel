@@ -77,3 +77,29 @@ test("approving a plan commits the cells and the record in ONE commit", async ()
   assert.equal(fake.callCount("commitFiles"), 1);
   assert.equal(r.body.commit, fake.refs.get("main"));
 });
+
+test("the key is required again and checked before anything is read", async () => {
+  const fake = await setup();
+  for (const k of [undefined, "", "wrong"]) {
+    const r = await post(fake, { admin_key: k });
+    assert.deepEqual(r, { status: 403, body: { error: "forbidden" } });
+  }
+  assert.equal(fake.calls.length, 0);
+});
+
+test("a stale blob sha is refused", async () => {
+  const fake = await setup();
+  const r = await post(fake, { blob: "a".repeat(40) });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.code, "blob_mismatch");
+  assert.equal(fake.callCount("commitFiles"), 0);
+});
+
+test("validatePlan runs against current main: unaccepted assumption, taken id, unaccepted intent", async () => {
+  for (const fake of [await setup(planYaml("[D-009]")), await setup(planYaml("[]", "C-001")), await setup(planYaml(), false)]) {
+    const r = await post(fake);
+    assert.equal(r.status, 422, JSON.stringify(r.body));
+    assert.equal(r.body.code, "invalid_artifact");
+    assert.equal(fake.callCount("commitFiles"), 0);
+  }
+});
