@@ -83,7 +83,9 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
     next_cell: run(async (api, r, a) => {
       const kv = env.OAUTH_KV as unknown as ReserveKv | undefined;
       const who = typeof a.who === "string" && a.who.trim() ? a.who.trim().slice(0, 40) : undefined;
-      const claimed = (reply: string) => afterClaim(api, r, opts, kv, who ?? grantOf(props)?.name, reply);
+      // Empty props (a connection from before invites) name nobody: next_cell then writes no holder record.
+      const named = typeof props === "object" && props !== null && Object.keys(props).length > 0 ? grantOf(props)?.name : undefined;
+      const claimed = (reply: string) => afterClaim(api, r, opts, kv, who ?? named, reply);
       if (a.cell_id !== undefined && a.cell_id !== null) {
         // Pinned: exactly this cell or NOT_READY / RESERVED. Never falls back to another cell, never waits.
         const pinned: ClaimOptions = { ...opts, claim: { kv, who, pin: String(a.cell_id) } };
