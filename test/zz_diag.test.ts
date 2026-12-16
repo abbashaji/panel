@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const files = readdirSync(here).filter((f) => f.endsWith(".test.ts") && f !== "zz_diag.test.ts").map((f) => join(here, f));
-const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", ...files], { encoding: "utf-8", maxBuffer: 1 << 28 });
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== "NODE_TEST_CONTEXT"));
+const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", ...files], { encoding: "utf-8", maxBuffer: 1 << 28, env });
 const out = String(r.stdout ?? "");
 const rows = out.split(String.fromCharCode(10));
 const bad: string[] = [];
