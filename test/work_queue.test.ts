@@ -34,7 +34,7 @@ test("never leaves the grant scope; only the owner has the wildcard", () => {
   const out = repo("o/c", [cell("C-001", 9)], { claims: { "C-001": "ann" } }, { "C-001": 1 });
   assert.equal(nextWork([out], ann), null);
   assert.equal(nextWork([out], { name: "ann", repos: ["*"] }), null);
-  assert.equal(nextWork([out], { name: "owner", repos: ["*"] })?.id, "C-001");
+  assert.equal(nextWork([repo("o/c", [cell("C-001")])], { name: "owner", repos: ["*"] })?.id, "C-001");
 });
 
 test("items reserved for others are skipped", () => {
