@@ -57,9 +57,9 @@ async function stewardRig(fx: FakeGitHub, over: Partial<Env> = {}) {
   return { h: handlers(fx, env), session: /session=(\S+)/.exec(started)![1] };
 }
 
-test("toolHandlers has exactly the 11 tools", () => {
+test("toolHandlers has exactly the 12 tools", () => {
   const keys = Object.keys(handlers(seed(), envOf())).sort();
-  assert.deepEqual(keys, ["apply_changes", "cell_signal", "ci_result", "init_blueprint", "next_cell", "preflight", "publish_plan", "read_files", "ready_cells", "submit_cell", "takeover"]);
+  assert.deepEqual(keys, ["apply_changes", "cell_signal", "ci_result", "init_blueprint", "next_cell", "next_work", "preflight", "publish_plan", "read_files", "ready_cells", "submit_cell", "takeover"]);
 });
 
 test("no steward_session: takeover and publish_plan write nothing, even with ADMIN_TOKEN unset", async () => {
