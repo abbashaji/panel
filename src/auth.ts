@@ -10,7 +10,7 @@ export type Grant = { name: string; repos: string[] };
 export const OWNER_GRANT: Grant = { name: "owner", repos: ["*"] };
 
 /** Grants issued before invites existed have empty props and are the owner. Anything else must be well formed. */
-function grantOf(grant: unknown): Grant | null {
+export function grantOf(grant: unknown): Grant | null {
   if (typeof grant !== "object" || grant === null || Array.isArray(grant)) return null;
   if (Object.keys(grant).length === 0) return OWNER_GRANT;
   const { name, repos } = grant as Record<string, unknown>;

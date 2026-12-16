@@ -1,0 +1,136 @@
+// next_work.ts: the next_work tool (docs/v2/design-brief.md 4.4 and 4.11).
+// It schedules across the repositories of a grant with work_queue.ts, claims through the same atomic branch lock
+// as next_cell, and answers with the PROJECT block. Identity and scope come from the grant, never from an argument.
+
+import type { GitHubApi, Snapshot } from "./api.ts";
+import { canWork, type Grant } from "./auth.ts";
+import { getReservation, nextCell, type ReserveKv } from "./claim.ts";
+import { branchOf, type EngineOptions, type Loaded } from "./common.ts";
+import type { State } from "./plan.ts";
+import { withProject } from "./project_block.ts";
+import { resumeText } from "./resume.ts";
+import { parseTrailers } from "./trailers.ts";
+import { nextWork, type RepoState } from "./work_queue.ts";
+
+const NL = String.fromCharCode(10);
+const CLAIM_LINE = /^(?:CLAIMED|RESUME) (C-[0-9]+) /;
+const MAX_REPOS = 10;
+const MAX_RESERVATION_LOOKUPS = 25;
+export const HOLDER_TTL_SECONDS = 86400;
+
+type View = { state: State; plan: Loaded; snap: Snapshot };
+type RepoView = { r: RepoState; view: View };
+
+/** Who holds a cell branch. Advisory, like a reservation: written once per claim, never per request. */
+export const holderKey = (repo: string, id: string): string => `holder:${repo}:${id}`;
+
+/** Repositories a grant may work on and this Worker may touch: its own list, the allow-list and the default, policy applied. */
+export function reposInScope(
+  env: { DEFAULT_REPO?: string; ALLOWED_REPOS?: string },
+  grant: Grant,
+  resolve: (repo?: string) => { repo: string } | { error: string },
+): string[] {
+  const wanted: (string | undefined)[] = [...grant.repos.filter((x) => x !== "*"), ...(env.ALLOWED_REPOS ?? "").split(/[ ,]+/).filter(Boolean), undefined];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const w of wanted) {
+    const r = resolve(w);
+    if (!("repo" in r) || !canWork(grant, r.repo)) continue;
+    const key = r.repo.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r.repo);
+  }
+  return out.slice(0, MAX_REPOS);
+}
+
+/** After a CLAIMED or RESUME reply: remember the holder and put the PROJECT block under the first line. Other replies pass through. */
+export async function afterClaim(api: GitHubApi, repo: string, opts: EngineOptions, kv: ReserveKv | undefined, who: string | undefined, reply: string): Promise<string> {
+  const m = CLAIM_LINE.exec(reply);
+  if (!m) return reply;
+  if (kv && who) {
+    try {
+      await kv.put(holderKey(repo, m[1]), who, { expirationTtl: HOLDER_TTL_SECONDS });
+    } catch {
+      // advisory only: without a holder record a later next_work simply claims instead of resuming
+    }
+  }
+  return withProject(api, repo, opts, reply);
+}
+
+/** The computed state of one repo, read through next_cell's own peek so both tools decide from the same numbers. */
+async function loadRepo(api: GitHubApi, repo: string, opts: EngineOptions, kv: ReserveKv | undefined, who: string): Promise<RepoView | string> {
+  let seen: View | null = null;
+  const note = await nextCell(api, repo, { ...opts, claim: { kv, who, inspect: (v) => { seen = v; } } }, "peek");
+  const view = seen as View | null;
+  if (!view) return note;
+  const { state, plan } = view;
+  const claims: Record<string, string> = {};
+  const reserved: Record<string, string> = {};
+  if (kv) {
+    const active = [...state.locked.map((e) => e.id), ...state.ready.filter((e) => e.reclaim).map((e) => e.id)];
+    for (const id of active) {
+      try {
+        const holder = await kv.get(holderKey(repo, id));
+        if (holder) claims[id] = holder;
+      } catch {
+        // advisory
+      }
+    }
+    // Only the entries ahead of the first one she may take can matter.
+    for (const e of state.ready.slice(0, MAX_RESERVATION_LOOKUPS)) {
+      let res: { who: string } | null = null;
+      try {
+        res = await getReservation(kv, repo, e.id);
+      } catch {
+        res = null;
+      }
+      if (!res || !res.who) break;
+      reserved[e.id] = res.who;
+      if (res.who === who) break;
+    }
+  }
+  return { r: { repo, state, cells: plan.cells, claims, reserved }, view };
+}
+
+export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant: Grant; opts: EngineOptions; kv?: ReserveKv }): Promise<string> {
+  const { api, repos, grant, opts, kv } = a;
+  const who = grant.name;
+  const loaded: RepoView[] = [];
+  const notes: string[] = [];
+  for (const repo of repos) {
+    try {
+      const x = await loadRepo(api, repo, opts, kv, who);
+      if (typeof x === "string") notes.push(`${repo}: ${x.split(NL)[0]}`);
+      else loaded.push(x);
+    } catch (e) {
+      notes.push(`${repo}: ERROR ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    }
+  }
+  if (!repos.length) return `NONE_READY: no repository is in scope for ${who}. Ask the owner which repositories your invite covers.`;
+
+  const item = nextWork(loaded.map((l) => l.r), grant);
+  if (!item) {
+    if (loaded.length === 1 && !notes.length) {
+      // One repository: its own answer (all done, waiting, retry hints) says more than a summary would.
+      const only = loaded[0].r.repo;
+      return afterClaim(api, only, opts, kv, who, await nextCell(api, only, { ...opts, claim: { kv, who } }, "claim"));
+    }
+    return [`NONE_READY: nothing to claim for ${who} in ${repos.join(", ")}.`, ...notes.map((n) => `- ${n}`)].join(NL);
+  }
+
+  const l = loaded.find((x) => x.r.repo === item.repo)!;
+  const alive = item.resume && l.view.state.locked.some((e) => e.id === item.id);
+  let reply: string;
+  if (alive) {
+    // Her own live claim: hand it back as it stands (no takeover, no new attempt).
+    const b = l.view.snap.branches[branchOf(item.id)];
+    reply = b
+      ? await resumeText(api, item.repo, l.view.snap, l.view.plan, item.id, b.oid, parseTrailers(b.message).attempt, kv)
+      : `NOT_READY ${item.id} its branch is gone`;
+  } else {
+    reply = await nextCell(api, item.repo, { ...opts, claim: { kv, who, pin: item.id } }, "claim");
+  }
+  const out = await afterClaim(api, item.repo, opts, kv, who, reply);
+  return CLAIM_LINE.test(out) ? out : `${out}${NL}Another chat was faster: call next_work again.`;
+}
