@@ -355,12 +355,15 @@ export async function publishPlan(
   repo: string,
   opts: EngineOptions,
   args: { cells: { id: string; yaml: string }[]; message?: string },
+  /** Owner actions only, never filled from tool input: files for the same commit, and the main commit the caller validated against. */
+  extra: { files?: { path: string; content: string }[]; expectMain?: string } = {},
 ): Promise<string> {
   if (!args.cells?.length) return "NOTHING_TO_PUBLISH";
   if (args.cells.length > MAX_PLAN_CELLS) return `TOO_MANY_CELLS: at most ${MAX_PLAN_CELLS} per call`;
   const f = await freshSnapshot(api, repo, opts, 0);
   if (typeof f === "string") return f;
   if (f.blueprint === null) return NOT_INIT;
+  if (extra.expectMain !== undefined && f.mainOid !== extra.expectMain) return `PUBLISH_FAILED: ${opts.mainBranch} moved since it was validated. Retry once.`;
   const files: Record<string, string> = { ...f.cellFiles };
   const entries: { path: string; content: string }[] = [];
   for (const c of args.cells) {
@@ -378,7 +381,7 @@ export async function publishPlan(
   const errors = [...ce, ...le, ...v.errors];
   if (errors.length) return ["REJECTED (nothing committed): the plan would be invalid", ...errors.slice(0, 8).map((e) => ` - ${e}`)].join("\n");
   const msg = oneLine(args.message ?? "", 120) || `add ${entries.length} cell(s)`;
-  const oid = await api.commitFiles(repo, f.mainOid, f.mainTreeOid, entries, `plan: ${msg}`);
+  const oid = await api.commitFiles(repo, f.mainOid, f.mainTreeOid, [...entries, ...(extra.files ?? [])], `plan: ${msg}`);
   const r = await api.fastForward(repo, opts.mainBranch, oid);
   if (r !== "ok") return `PUBLISH_FAILED: ${opts.mainBranch} moved or is protected (${r}). Retry once.`;
   return `OK published ${entries.length} cell(s): ${entries.map((e) => e.path.slice(6, -5)).join(", ")}. ${v.warnings.length ? "WARN: " + v.warnings.slice(0, 3).join("; ") + ". " : ""}Call next_cell.`;

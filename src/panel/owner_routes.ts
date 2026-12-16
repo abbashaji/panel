@@ -14,6 +14,7 @@ import { promoteGate } from "../gate_pending.ts";
 import { DEFAULT_EXPIRY_DAYS, createInvites } from "../invites.ts";
 import type { InviteStore } from "../invites.ts";
 import { approveArtifact } from "../owner_actions.ts";
+import { PLAN_TARGET_RE, decidePlan } from "../plan_approval.ts";
 import { engineOptions } from "../tools.ts";
 import { json, readBounded, requirePanelAuth, timingSafeEqual } from "./auth.ts";
 import { bumpRepo } from "./hub.ts";
@@ -121,11 +122,11 @@ export async function handleOwnerRoute(req: Request, env: PanelEnv, path: string
     const opts = deps.opts ?? engineOptions(env);
     if (path === `${P}approvals`) {
       const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
-      const res = await approveArtifact(
-        ownerClientOf(api, repo, opts.mainBranch),
-        { target: body.target, blob: body.blob, verdict: body.verdict, note: typeof body.note === "string" ? body.note : undefined, by: "owner" },
-        { now: deps.now },
-      );
+      const request = { target: body.target, blob: body.blob, verdict: body.verdict, note: typeof body.note === "string" ? body.note.split(key).join("***") : undefined, by: "owner" };
+      const res =
+        typeof body.target === "string" && PLAN_TARGET_RE.test(body.target)
+          ? await decidePlan(api, repo, opts, request, { now: deps.now })
+          : await approveArtifact(ownerClientOf(api, repo, opts.mainBranch), request, { now: deps.now });
       if (res.ok) {
         clearPanelCache();
         await bumpRepo(env, repo);
