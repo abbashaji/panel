@@ -5,7 +5,8 @@ import { constants } from "node:os";
 import { join } from "node:path";
 import { BRANCH_RE, hardDeps, matches, pyRepr, slist, superseders, unmergedBlockers, validate } from "../src/plan.ts";
 import type { Cell, Config } from "../src/plan.ts";
-import { changedFiles, git, mergedFromGit, readCells, readConfigStrict } from "./io.ts";
+import { APPROVALS_DIR, protectedTargets } from "../src/approvals.ts";
+import { changedFiles, changedPathsExact, git, mergedFromGit, readApprovals, readCells, readConfigStrict } from "./io.ts";
 
 export const MAX_SUMMARY_LINES = 30;
 
@@ -39,6 +40,27 @@ export function unmergedDeps(cell: Cell, cells: Record<string, Cell>, merged: It
   const sup = superseders(cells);
   const done = new Set(merged);
   return hardDeps(cell).filter((d) => unmergedBlockers(d, sup, done).length > 0);
+}
+
+/**
+ * Problems for changed paths that the approval records protect. The records come from the trusted checkout only,
+ * so a PR cannot forge or remove one. A record that cannot be read fails the check.
+ */
+export function approvalProblems(trusted: string, changed: string[]): string[] {
+  const { records, errors } = readApprovals(trusted);
+  const problems = errors.map((e) => `invalid approval record ${e}`);
+  const targets = protectedTargets(records.map((r) => r.approval));
+  for (const f of changed) {
+    const target = targets.find((t) => (t.endsWith("/") ? f.startsWith(t) : f === t));
+    if (target === undefined) continue;
+    const inFolder = target === APPROVALS_DIR;
+    const ids = records
+      .filter((r) => (inFolder ? r.path === f : protectedTargets([r.approval]).includes(target)))
+      .map((r) => r.approval.id);
+    const id = ids.length ? ` (approval ${ids.join(", ")})` : "";
+    problems.push(`${inFolder ? "approval records are owner-only" : "approved file changed"}: ${f}${id}`);
+  }
+  return problems;
 }
 
 /**
@@ -86,6 +108,7 @@ export function staticCheck(
     if (matches(f, cfg.protected_paths)) problems.push(`protected file changed: ${f}`);
     else if (!matches(f, allowed)) problems.push(`outside allowed_paths: ${f}`);
   }
+  problems.push(...approvalProblems(trusted, changedPathsExact(work, baseRef)));
   for (const o of preflight ? [] : slist(cell, "outputs")) {
     try {
       git(work, ["cat-file", "-e", `HEAD:${o}`]);
