@@ -1,0 +1,27 @@
+id: C-318
+title: Check what the Worker installs and serves
+type: normal
+goal: |
+  Read-only research cell using the source map of C-316. Answer from source, with path and line range for each: (1) does the Worker's init_blueprint install the file set of src/kit.ts, and does that kit contain the Python gate or the TypeScript engine (NP-6)? (2) does the Worker serve next_work and the PROJECT block today (F6 of docs/v2/proposal-new-project.md)? (3) which GitHub credential type and permissions does the Worker code use (NP-4)? (4) which repository fields name the engine repo and tag for installed kits (NP-5)? Mark anything source cannot show as UNVERIFIED. Decide nothing.
+inputs:
+  - from: C-316
+    kind: implementation
+    contract: |
+      docs/v2/checks/source-map.md exists and lists, with path and line range, the Worker entry, the code behind init_blueprint, src/kit.ts and the panel page. Read only the files it names.
+after: []
+provides:
+  - "docs/v2/checks/worker-kit.md: four numbered answers (NP-6, F6, NP-4, NP-5), each with path:lines or UNVERIFIED"
+read:
+  - docs/v2/checks/source-map.md
+  - docs/v2/proposal-new-project.md
+allowed_paths:
+  - docs/v2/checks/worker-kit.md
+outputs:
+  - docs/v2/checks/worker-kit.md
+acceptance:
+  - cmd: "test -s docs/v2/checks/worker-kit.md"
+  - cmd: "grep -q 'NP-6' docs/v2/checks/worker-kit.md"
+  - cmd: "grep -q 'NP-4' docs/v2/checks/worker-kit.md"
+  - cmd: "grep -q 'NP-5' docs/v2/checks/worker-kit.md"
+notes: |
+  Never read a secret value. If a file only reads a secret by name, record the name, not a value. Do not call or ask for any key or code.
