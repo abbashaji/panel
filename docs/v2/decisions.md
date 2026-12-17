@@ -37,4 +37,7 @@ Decision: the workflows run the engine from the tag `gate`, not from the default
 Why: the first design (protect the engine by path) is impossible once cells that own those paths are merged, and it would also block every future change to the plan rules. A pinned tag protects the safety net without freezing it.
 
 ## OD-1 amendment (2026-12-11)
-The Python tools in `tools/` and the tests that execute them are deleted at the cutover, but the golden-fixture tests (`parity.test.ts`, `panel_parity.test.ts`, `fixtures.json.gz`) are kept. The kit that `init_blueprint` installs into other repositories still ships the Python gate until a later wave migrates it.
+The Python tools in `tools/` and the tests that execute them are deleted at the cutover, but the golden-fixture tests (`parity.test.ts`, `panel_parity.test.ts`, `fixtures.json.gz`) are kept. Correction of 2026-12-12: the kit in `src/kit.ts` installs the TypeScript engine pinned by the tag `gate`, with no Python gate references on main; the deployed Worker installs it only after the next release.
+
+## NP-1 to Q7 accepted (2026-12-12)
+The owner accepted Claude's recommendations for the New project choices NP-1 to NP-6 and Q7. They are recorded, with the evidence, in `docs/v2/decision-new-project.md`.
