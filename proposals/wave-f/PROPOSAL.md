@@ -19,6 +19,8 @@ Wave G takes New project for whichever choices the owner has made by then. Phase
 
 ## Cells
 
+The table shows dependencies inside the wave. C-301, C-302, C-303 and C-307 also wait for older cells that own the same paths; those edges are in their yaml files.
+
 | id | title | depends on | outputs |
 |---|---|---|---|
 | C-301 | Run the genesis gate from the gate command | none | engine/gate.ts, test/phase4_gate_genesis.test.ts |

@@ -18,6 +18,7 @@ acceptance:
   - cmd: grep -q 'owner-steps-phase4-wave-f' docs/v2/phase4-report.md
   - cmd: grep -q 'phase4-report' docs/v2/CONTINUE.md
 after:
+  - C-187
   - C-301
   - C-302
   - C-303
