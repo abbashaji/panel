@@ -1,0 +1,23 @@
+id: C-325
+title: Propose the New project panel and route design
+type: normal
+goal: |
+  Write a proposal, not a decision, for the New project form and its server step, built on the real files in the source map and the checks of this wave. Say which existing files would change and which would be new, how the existing init-blueprint route is reused, and which parts depend on each open choice NP-3, NP-4 and Q7. List the build cells that each option would need, with their paths.
+  Write docs/v2/proposal-new-project-panel.md with the heading '## Open choices'. Fill no Owner choice line. Change no source file. Mark unconfirmed claims UNVERIFIED.
+inputs: []
+after:
+  - C-323
+  - C-324
+provides: []
+read:
+  - docs/v2/proposal-new-project.md
+  - docs/v2/decision-new-project.md
+  - docs/v2/checks/source-map.md
+  - docs/v2/checks/genesis-start.md
+  - docs/v2/checks/panel-entry.md
+allowed_paths:
+  - docs/v2/proposal-new-project-panel.md
+outputs:
+  - docs/v2/proposal-new-project-panel.md
+acceptance:
+  - cmd: grep -q '^## Open choices' docs/v2/proposal-new-project-panel.md

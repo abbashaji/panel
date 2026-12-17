@@ -1,0 +1,26 @@
+id: C-322
+title: Test the gate command for genesis and first plan PRs
+type: normal
+goal: |
+  Add test/phase4_gate_command.test.ts, which runs the gate command engine/gate.ts itself on temporary git repositories (not only the functions it calls). Cover a genesis/I-001 branch with a valid output, a genesis PR that writes outside its paths, and a first plan/W-001 PR against a base whose cells/ folder holds only _TEMPLATE.yaml. Also run engine/validate_graph.ts with --waves on such a base.
+  Assert what the code does today. Do not change the engine. If a valid PR is refused, assert the refusal, name it a finding in docs/v2/checks/gate-command.md with the heading '## Findings', and propose no fix as decided. The note also says what stays unproven without real CI.
+inputs: []
+after:
+  - C-320
+provides: []
+read:
+  - engine/gate.ts
+  - engine/genesis_gate.ts
+  - engine/validate_graph.ts
+  - test/phase4_genesis_flow.test.ts
+  - test/phase4_plan_finish.test.ts
+  - docs/v2/phase4-report.md
+allowed_paths:
+  - test/phase4_gate_command.test.ts
+  - docs/v2/checks/gate-command.md
+outputs:
+  - test/phase4_gate_command.test.ts
+  - docs/v2/checks/gate-command.md
+acceptance:
+  - cmd: node --test test/phase4_gate_command.test.ts
+  - cmd: grep -q '^## Findings' docs/v2/checks/gate-command.md
