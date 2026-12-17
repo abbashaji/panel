@@ -1,0 +1,16 @@
+id: C-303
+title: Prove the first plan can be finished after genesis
+goal: |
+  test/phase4_genesis_flow.test.ts stops when the plan item is claimed. Add test/phase4_plan_finish.test.ts, using the same style of fakes and without editing the existing test, which continues from that claim on a repository with no cells: write plans/W-NNN.yaml for the claimed id, submit it, and assert the plan validator accepts it; also assert that a plan whose assumes names an unaccepted artifact is refused. Tests only. If the product code cannot do this, report it with cell_help instead of weakening an assertion.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/phase4-report.md
+  - test/phase4_genesis_flow.test.ts
+allowed_paths:
+  - test/phase4_plan_finish.test.ts
+outputs:
+  - test/phase4_plan_finish.test.ts
+acceptance:
+  - cmd: node --test test/phase4_plan_finish.test.ts
+  - cmd: node --test test/*.test.ts
+after: [C-162, C-163, C-172, C-173, C-174, C-175, C-178, C-184, C-185, C-187, C-188, C-300]
