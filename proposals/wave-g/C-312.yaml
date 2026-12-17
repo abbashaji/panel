@@ -1,0 +1,21 @@
+id: C-312
+title: Check the gate command on genesis and plan branches
+goal: |
+  Find out by test how the gate command engine/gate.ts treats (a) a genesis/ branch titled genesis(I-001): and (b) a plan/ branch titled plan(W-001): that has no acceptance commands: accepted or refused, and whether any command is left to run.
+  Write tests that run the gate command itself, using local fixtures and fakes only, and assert the behaviour as it is today. Write docs/v2/checks/gate-command.md with each answer, the file and line it rests on, and what stays unverified (real CI, the verdict job and merge).
+  Change no engine, source or workflow file and decide nothing. If the behaviour is wrong, record it in the document.
+read:
+  - engine/gate.ts
+  - engine/genesis_gate.ts
+  - test/phase4_genesis_flow.test.ts
+  - test/phase4_plan_finish.test.ts
+  - docs/v2/phase4-workflow-check.md
+allowed_paths:
+  - test/phase4_gate_command.test.ts
+  - docs/v2/checks/gate-command.md
+outputs:
+  - test/phase4_gate_command.test.ts
+  - docs/v2/checks/gate-command.md
+acceptance:
+  - cmd: node --test test/phase4_gate_command.test.ts
+  - cmd: test -s docs/v2/checks/gate-command.md

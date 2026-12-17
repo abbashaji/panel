@@ -1,0 +1,18 @@
+id: C-314
+title: Findings for the New project decisions
+goal: |
+  Write docs/v2/decision-new-project-findings.md, at most 60 lines: what the two checks in docs/v2/checks/ change for NP-1 (gate shape) and for the install step, and which risks remain open. Point the owner to the Owner choice lines in docs/v2/decision-new-project.md. Do not edit that file, do not fill any choice and do not decide.
+read:
+  - docs/v2/checks/gate-command.md
+  - docs/v2/checks/empty-repo.md
+  - docs/v2/decision-new-project.md
+allowed_paths:
+  - docs/v2/decision-new-project-findings.md
+outputs:
+  - docs/v2/decision-new-project-findings.md
+acceptance:
+  - cmd: test -s docs/v2/decision-new-project-findings.md
+  - cmd: grep -q NP-1 docs/v2/decision-new-project-findings.md
+after:
+  - C-312
+  - C-313
