@@ -31,7 +31,7 @@ Call `next_cell(repo=abbashaji/panel)`. Pass `repo` in every tool call. If you w
 | 1 | Artifact kinds, approvals, auto-protection, decisions inbox, status view, no `admin_key` in tools, teammate invites | Built; owner drill and release pending, see [phase1-report](phase1-report.md) |
 | 2 | `next_work`, PROJECT block, `context:` in `blueprint.yaml`, one constant prompt, launcher-free entry routes | Built; owner drill and release pending, see [phase2-report](phase2-report.md) |
 | 3 | Intents, plan items, plan validator, plan approval, rolling waves | Built; owner steps, drill and release pending, see [phase3-report](phase3-report.md) and `owner-steps-phase3.md` |
-| 4 | Genesis and New project | Partly built; gate wiring, owner steps and drill pending, see [phase4-report](phase4-report.md) and `owner-steps-phase4.md` |
+| 4 | Genesis and New project | Partly built; New project, owner steps and drill pending, see [phase4-report](phase4-report.md) and `owner-steps-phase4-wave-f.md` |
 | 5 | Triage kind replaces the Steward (optional) | not planned yet |
 
 Only the next wave is planned in detail. Wave B covered the follow-ups in `docs/v2/phase0-report.md` and the first part of phase 1; wave C covers the rest of phase 1, and phase 2. The last cell of every phase must update this table and add that phase's report.
