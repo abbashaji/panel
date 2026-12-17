@@ -150,6 +150,7 @@ test("plan/W-001 titled plan(W-001): whose planned cell has no acceptance comman
 });
 
 // PROBE (temporary)
+test("probe prints counts", () => assert.fail("probe"));
 {
   const base = { "blueprint.yaml": BLUEPRINT, ...OUTPUT, "approvals/A-0001.yaml": await approvalRecord() };
   const r = run("plan/W-001", "plan(W-001): first plan", base, { "plans/W-001.yaml": planText(true) });
