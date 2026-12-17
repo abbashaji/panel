@@ -1,0 +1,27 @@
+id: C-321
+title: Record the owner's accepted New project choices NP-1 to Q7 and fix the stale kit statement
+priority: 20
+lease_minutes: 30
+goal: |
+  The owner accepted Claude's recommendations for every choice of docs/v2/decision-new-project.md on 2026-12-12 ('you suggest the best recommendation and consider it accepted by me'). Record them. In docs/v2/decision-new-project.md replace the sentence 'Nothing here is decided; every `Owner choice:` line is empty on purpose.' by 'All choices below were accepted by the owner on 2026-12-12 on Claude's recommendation; the evidence is in each Owner choice line.', and fill each Owner choice line on the same line as the label: NP-1 G1 (cell/, plan/ and genesis/ branches start the one gate, edited in the kit template and in this repository; the merge passes the subject explicitly with gh pr merge --squash --subject <PR title> so a repository's squash default cannot change it); NP-2 U1 now (founder is the only other repository known to hold the Python kit, migrate it by hand once; build the Update kit button U2 only when more than two repositories exist); NP-3 N1, verbatim in intents/I-001.md with a 4 KB cap, the install commit includes cells/.gitkeep, and the squash-subject risk is closed by the explicit --subject of NP-1; NP-4 P1 (the owner creates the empty repository and adds it to the token; New project does not ask for the admin key again, the panel session and the typed key of the approval flow are enough; revisit a GitHub App when per-person grants are used); NP-5 nothing to build, abbashaji/panel is public (an anonymous clone succeeded on 2026-12-12) so installed repositories fetch the engine by tag without a token, choose E1 only if the panel repository ever becomes private; NP-6 src/kit.ts is current (on main it has no Python gate references and four engine references), the OD-1 amendment text is stale, and the deployed Worker installs it only after the next release so verify after releasing v1.2.0; Q7 no, the text 'New project' does not appear in the panel source, a genesis start card exists in web/src/inbox/InboxLauncher.tsx, so build the New project form and reuse that card. In docs/v2/decisions.md replace the sentence 'The kit that `init_blueprint` installs into other repositories still ships the Python gate until a later wave migrates it.' by 'Correction of 2026-12-12: the kit in `src/kit.ts` installs the TypeScript engine pinned by the tag `gate`, with no Python gate references on main; the deployed Worker installs it only after the next release.' and append a section '## NP-1 to Q7 accepted (2026-12-12)' saying the New project choices are recorded in docs/v2/decision-new-project.md. Change nothing else.
+after:
+  - C-320
+  - C-122
+  - C-305
+read:
+  - docs/v2/decision-new-project.md
+  - docs/v2/decisions.md
+allowed_paths:
+  - docs/v2/decision-new-project.md
+  - docs/v2/decisions.md
+outputs:
+  - docs/v2/decision-new-project.md
+  - docs/v2/decisions.md
+acceptance:
+  - cmd: |
+      f=docs/v2/decision-new-project.md
+      test $(grep -c '^Owner choice: ' $f) -eq 7
+      ! grep -q 'every `Owner choice:` line is empty' $f
+      for k in G1 U1 N1 P1 E1 'kit.ts' 'InboxLauncher'; do grep -q "$k" $f || { echo missing $k; exit 1; }; done
+      ! grep -q 'still ships the Python gate' docs/v2/decisions.md
+      grep -q 'NP-1 to Q7 accepted' docs/v2/decisions.md
