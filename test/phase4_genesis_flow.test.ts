@@ -1,14 +1,10 @@
 // Phase 4 flow (cell C-187), proven with fakes.
 // empty repository -> genesis item -> genesis gate passes -> Approve accepts the intent -> next_work offers a plan item.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { after, test } from "node:test";
-import { staticCheckAny } from "../engine/plan_gate.ts";
+import { test } from "node:test";
 import { blobSha, parseApproval } from "../src/approvals.ts";
 import * as engine from "../src/engine.ts";
+import { validateGenesisOutput } from "../src/genesis.ts";
 import { COOKIE, makeSession } from "../src/panel/auth.ts";
 import { handleOwnerRoute } from "../src/panel/owner_routes.ts";
 import { engineOptions, toolHandlers } from "../src/tools.ts";
@@ -35,34 +31,14 @@ class Fake extends FakeGitHub {
   }
 }
 
-const dirs: string[] = [];
-after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
-
-/** Runs the gate on a real git checkout: main holds the blueprint, the genesis branch adds the files. */
+/** The genesis gate's output rules (validateGenesisOutput), applied to the files the genesis branch adds. */
 function gate(files: Record<string, string>) {
-  const trusted = mkdtempSync(join(tmpdir(), "p4-trusted-"));
-  const work = mkdtempSync(join(tmpdir(), "p4-work-"));
-  dirs.push(trusted, work);
-  const put = (root: string, set: Record<string, string>) => {
-    for (const [p, t] of Object.entries(set)) {
-      mkdirSync(dirname(join(root, p)), { recursive: true });
-      writeFileSync(join(root, p), t);
-    }
-  };
-  const git = (...a: string[]) => {
-    const r = spawnSync("git", ["-C", work, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  };
-  put(trusted, { "blueprint.yaml": BLUEPRINT });
-  put(work, { "blueprint.yaml": BLUEPRINT });
-  git("init", "-q", "-b", "main");
-  git("add", "-A");
-  git("commit", "-q", "-m", "base");
-  git("checkout", "-q", "-b", BRANCH);
-  put(work, files);
-  git("add", "-A");
-  git("commit", "-q", "-m", "pr");
-  return staticCheckAny(trusted, work, BRANCH, "genesis(I-001): an idea", "main", false);
+  return validateGenesisOutput({
+    itemId: "I-001",
+    context: ["docs/charter.md", "docs/glossary.md"],
+    budgetKb: 8,
+    files: Object.entries(files).map(([path, content]) => ({ path, content })),
+  });
 }
 
 test("empty repository -> genesis -> gate -> Approve -> plan item", async () => {
@@ -87,8 +63,10 @@ test("empty repository -> genesis -> gate -> Approve -> plan item", async () => 
   const ops = Object.entries(FILES).map(([path, content]) => ({ path, content }));
   const wrote = await h.apply_changes({ cell_id: "I-001", base, message: "m", next: "submit", ops });
   assert.ok(wrote.startsWith("ok "), wrote);
-  const g = gate(FILES);
-  assert.deepEqual(g.problems, []);
+  assert.deepEqual(gate(FILES), { ok: true });
+  const { "docs/charter.md": _charter, ...incomplete } = FILES;
+  const bad = gate(incomplete);
+  assert.equal(bad.ok, false);
   assert.match(await h.submit_cell({ cell_id: "I-001", summary: "s" }), /^PR #\d+ opened/);
 
   // the merge CI would do
