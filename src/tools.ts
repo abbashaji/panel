@@ -10,6 +10,7 @@ import { ID_RE } from "./plan.ts";
 import { nextCellWait } from "./longpoll.ts";
 import { grantOf } from "./auth.ts";
 import { afterClaim, claimNextWork, reposInScope } from "./next_work.ts";
+import { genesisApply, genesisStatus, genesisSubmit, isGenesisId } from "./next_work_genesis.ts";
 import { NO_CLAIM_TEXT } from "./prompt.ts";
 import { SERVER_INSTRUCTIONS } from "./protocol.ts";
 import { cellSignal } from "./signal.ts";
@@ -96,10 +97,10 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
     }),
     ready_cells: run((api, r) => engine.nextCell(api, r, opts, "peek")),
     read_files: run((api, r, a) => engine.readFiles(api, r, opts, a, env.OAUTH_KV as unknown as LedgerKv | undefined)),
-    apply_changes: run((api, r, a) => engine.applyChanges(api, r, opts, a)),
-    submit_cell: run((api, r, a) => engine.submitCell(api, r, opts, a)),
-    preflight: run((api, r, a) => engine.preflight(api, r, opts, a.cell_id)),
-    ci_result: run((api, r, a) => engine.ciResult(api, r, opts, a)),
+    apply_changes: run((api, r, a) => (isGenesisId(a.cell_id) ? genesisApply(api, r, opts, a) : engine.applyChanges(api, r, opts, a))),
+    submit_cell: run((api, r, a) => (isGenesisId(a.cell_id) ? genesisSubmit(api, r, opts, a) : engine.submitCell(api, r, opts, a))),
+    preflight: run(async (api, r, a) => (isGenesisId(a.cell_id) ? `NOT_NEEDED ${a.cell_id}: a genesis item has no acceptance commands; submit_cell validates its files.` : engine.preflight(api, r, opts, a.cell_id))),
+    ci_result: run((api, r, a) => (isGenesisId(a.cell_id) ? genesisStatus(api, r, a.cell_id) : engine.ciResult(api, r, opts, a))),
     init_blueprint: run((api, r, a) => engine.initBlueprint(api, r, opts, a)),
     publish_plan: run(async (api, r, a) => (await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts)) ?? engine.publishPlan(api, r, opts, a)),
     takeover: run(async (api, r, a) => (await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts)) ?? engine.takeoverCell(api, r, opts, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback })),
@@ -241,7 +242,7 @@ function withBump(env: Env, h: Record<string, (args: any) => Promise<string>>): 
 
 /** next_work takes no repo argument: the repo is the one named in its CLAIMED or RESUME line. */
 function claimedRepo(reply: string): { repo: string } | { error: string } {
-  const m = /^(?:CLAIMED|RESUME) C-[0-9]+ base=[A-Za-z0-9]+ repo=([^ ]+)/.exec(reply);
+  const m = /^(?:CLAIMED|RESUME) [CI]-[0-9]+ base=[A-Za-z0-9]+ repo=([^ ]+)/.exec(reply);
   return m ? { repo: m[1] } : { error: "no claim" };
 }
 
