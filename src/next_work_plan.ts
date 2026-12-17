@@ -37,7 +37,7 @@ function newest(approvals: Approval[], target: string, sha: string, approvers: s
   return best;
 }
 
-async function dueOf(api: GitHubApi, repo: string, opts: EngineOptions, snap: Snapshot, plan: Loaded): Promise<{ res: PlanDueResult; intent: Intent } | null> {
+export async function dueOf(api: GitHubApi, repo: string, opts: EngineOptions, snap: Snapshot, plan: Loaded): Promise<{ res: PlanDueResult; intent: Intent } | null> {
   if (!api.listTree) return null;
   const main = opts.mainBranch;
   const files = treeFiles((await api.listTree(repo, main)).entries);
