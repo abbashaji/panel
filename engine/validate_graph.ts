@@ -2,6 +2,7 @@
 // Port of tools/validate_graph.py (the oracle for output text and exit codes).
 // Usage: node engine/validate_graph.ts [--root .] [--waves]
 // Exit code 0 = OK, 1 = errors, 2 = bad arguments.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { validate, waves } from "../src/plan.ts";
@@ -24,7 +25,14 @@ function main(argv: string[]): number {
   }
 
   const cfg = readConfig(root);
-  const { cells, errors: loadErrors } = readCells(join(root, "cells"));
+  const dir = join(root, "cells");
+  const { cells, errors: loadErrors } = readCells(dir);
+  // Deliberate deviation from the Python oracle: a freshly installed repository has no cells
+  // (no cells/ directory, or only _TEMPLATE.yaml) and must pass validation on its first push.
+  if (Object.keys(cells).length === 0 && (!existsSync(dir) || loadErrors.length === 0)) {
+    console.log("OK: 0 cells, 0 warning(s)");
+    return 0;
+  }
   const result = validate(cells, cfg);
   const errors = [...loadErrors, ...result.errors];
 
