@@ -6,7 +6,7 @@ Read in this cell: `.github/workflows/cell-gate.yml` (38 lines), `.github/workfl
 
 Not read, so every claim about them is UNVERIFIED: `engine/gate.ts` (the engine the workflows call), `.github/workflows/cell-preflight.yml` and `validate-plan.yml` in this repo, `src/kit.ts` lines 367-540, `blueprint.yaml`, `BLUEPRINT.md`.
 
-Line numbers are counted from the file text as read. `kit.ts:N` refers to lines inside the template strings. The kit templates equal the repo files except for the `@{{ }}` escaping and three extra `repository: @@ENGINE_REPO@@` lines (one per gate-code checkout: kit.ts:95, kit.ts:~150 and kit.ts:~223 region, see section 4), so template line numbers run 1 to 3 higher than repo line numbers after each of those.
+Line numbers are counted from the file text as read. `kit.ts:N` refers to lines inside the template strings. The kit templates equal the repo files except for the `@{{ }}` escaping and three extra `repository: @@ENGINE_REPO@@` lines (one per gate-code checkout: kit.ts:95, kit.ts:150 and kit.ts:220), so template line numbers run 1 to 3 higher than repo line numbers after each of those.
 
 ## 1. Which head branches and titles trigger and pass the gate
 
@@ -56,7 +56,7 @@ Pre-condition that no line change removes: `pull_request_target` takes the workf
 
 ## 4. Note on template line numbers
 
-The three `repository: @@ENGINE_REPO@@` lines are in the plan, accept and verdict gate-code checkouts, each directly before its `ref: refs/tags/@@ENGINE_TAG@@` line. The first is `kit.ts:95` (plan job); the template line numbers quoted above for the accept and verdict jobs include the one or two extra lines added before them. The repo file `cell-checks.yml` has no `repository:` line there because it checks out the tag `gate` of its own repository (`cell-checks.yml:66-71`).
+The three `repository: @@ENGINE_REPO@@` lines are in the plan, accept and verdict gate-code checkouts, each directly before its `ref: refs/tags/@@ENGINE_TAG@@` line: `kit.ts:95` (plan job), `kit.ts:150` (accept job) and `kit.ts:220` (verdict job). Template line numbers quoted above for lines after each of these include the extra lines added before them (plus 26 before the first, plus 27 after it, plus 28 after the second, plus 29 after the third, counted from the line in `cell-checks.yml`). The repo file `cell-checks.yml` has no `repository:` line there because it checks out the tag `gate` of its own repository (`cell-checks.yml:66-71`).
 
 ## 5. Unverified points left
 
