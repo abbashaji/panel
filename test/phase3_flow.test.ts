@@ -47,7 +47,7 @@ async function repoWith(extra: Record<string, string> = {}): Promise<Fake> {
   return fake;
 }
 
-const inbox = async (fake: Fake, states: Record<string, string>) => (await ownerViewOf(fake, REPO, "main", BLUEPRINT, states)).inbox!;
+const inbox = async (fake: Fake, states: Record<string, string>): Promise<any> => (await ownerViewOf(fake, REPO, "main", BLUEPRINT, states)).inbox;
 
 async function approve(fake: Fake): Promise<{ status: number; body: any }> {
   const b = { repo: REPO, target: TARGET, blob: await blobSha(fake.file("main", TARGET)!), verdict: "approve", admin_key: ADMIN };
@@ -118,8 +118,8 @@ test("intent -> plan item -> gate -> Approve -> next plan due when the wave merg
   assert.equal(fake.callCount("commitFiles"), 1);
 
   // 5. wave still running: nothing due; wave merged: the next plan is due
-  assert.equal((await inbox(fake, { "C-001": "done" })).plan_due, undefined);
-  assert.deepEqual((await inbox(fake, { "C-001": "done", "C-002": "done" })).plan_due, [{ intent: "I-001", reason: "next_wave", after: "W-001" }]);
+  assert.equal((await inbox(fake, { "C-001": "done" }))?.plan_due, undefined);
+  assert.deepEqual((await inbox(fake, { "C-001": "done", "C-002": "done" }))?.plan_due, [{ intent: "I-001", reason: "next_wave", after: "W-001" }]);
 });
 
 test("a plan assuming an unaccepted decision is refused by the gate and by Approve", async () => {
