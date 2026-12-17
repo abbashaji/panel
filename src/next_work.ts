@@ -5,8 +5,8 @@
 import type { GitHubApi, Snapshot } from "./api.ts";
 import { canWork, type Grant } from "./auth.ts";
 import { getReservation, nextCell, type ReserveKv } from "./claim.ts";
-import { branchOf, type EngineOptions, type Loaded } from "./common.ts";
-import type { State } from "./plan.ts";
+import { branchOf, freshSnapshot, type EngineOptions, type Loaded } from "./common.ts";
+import { loadConfig, type State } from "./plan.ts";
 import { claimGenesisWork } from "./next_work_genesis.ts";
 import { claimPlanWork } from "./next_work_plan.ts";
 import { withProject } from "./project_block.ts";
@@ -116,6 +116,20 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
     if (!notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
     try {
       const reply = await claimGenesisWork({ api, repo, opts, kv, who });
+      if (reply !== null) return reply;
+    } catch (e) {
+      notes.push(`${repo}: ERROR ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    }
+  }
+
+  // A repository without cells is not in loaded[], yet an accepted intent there needs its first plan.
+  for (const repo of repos) {
+    if (!notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
+    try {
+      const snap = await freshSnapshot(api, repo, opts, 0);
+      if (typeof snap === "string" || snap.blueprint === null) continue;
+      const plan = { cfg: loadConfig(snap.blueprint).cfg, cells: {} } as unknown as Loaded;
+      const reply = await claimPlanWork({ api, repo, opts, kv, who, snap, state: {} as unknown as State, plan });
       if (reply !== null) return reply;
     } catch (e) {
       notes.push(`${repo}: ERROR ${String((e as Error)?.message ?? e).slice(0, 200)}`);
