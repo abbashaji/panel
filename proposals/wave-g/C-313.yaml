@@ -16,3 +16,14 @@ outputs:
 acceptance:
   - cmd: node --test test/phase4_empty_repo.test.ts
   - cmd: test -s docs/v2/checks/empty-repo.md
+after:
+  - C-151
+  - C-162
+  - C-163
+  - C-173
+  - C-174
+  - C-175
+  - C-178
+  - C-184
+  - C-185
+  - C-188

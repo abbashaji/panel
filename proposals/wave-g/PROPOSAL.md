@@ -4,8 +4,8 @@ Final: no
 
 | id | title | depends on | outputs |
 |---|---|---|---|
-| C-312 | Check the gate command on genesis and plan branches | none | test/phase4_gate_command.test.ts, docs/v2/checks/gate-command.md |
-| C-313 | Check graph validation on a repo with no cells | none | test/phase4_empty_repo.test.ts, docs/v2/checks/empty-repo.md |
+| C-312 | Check the gate command on genesis and plan branches | merged cells that own test/ | test/phase4_gate_command.test.ts, docs/v2/checks/gate-command.md |
+| C-313 | Check graph validation on a repo with no cells | merged cells that own test/ | test/phase4_empty_repo.test.ts, docs/v2/checks/empty-repo.md |
 | C-314 | Findings for the New project decisions | C-312, C-313 | docs/v2/decision-new-project-findings.md |
 | C-315 | Plan wave H | C-314 | proposals/wave-h/PROPOSAL.md |
 
