@@ -14,6 +14,6 @@ acceptance:
   - cmd: test -s docs/v2/owner-steps-phase4-wave-f.md
   - cmd: grep -q 'gate' docs/v2/owner-steps-phase4-wave-f.md
 after:
-  - C-301
   - C-302
+  - C-308
   - C-304

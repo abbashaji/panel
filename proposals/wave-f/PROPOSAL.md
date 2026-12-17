@@ -19,15 +19,15 @@ Wave G takes New project for whichever choices the owner has made by then. Phase
 
 ## Cells
 
-The table shows dependencies inside the wave. C-301, C-302, C-303 and C-307 also wait for older cells that own the same paths; those edges are in their yaml files.
+The table shows dependencies inside the wave. C-302, C-303, C-307 and C-308 also wait for older cells that own the same paths; those edges are in their yaml files.
 
 | id | title | depends on | outputs |
 |---|---|---|---|
-| C-301 | Run the genesis gate from the gate command | none | engine/gate.ts, test/phase4_gate_genesis.test.ts |
 | C-302 | Accept a repository with no cells in validate_graph | none | test/phase4_empty_graph.test.ts |
 | C-303 | Prove the first plan can be finished after genesis | none | test/phase4_plan_finish.test.ts |
 | C-304 | Check the workflows and kit templates for genesis PRs | none | docs/v2/phase4-workflow-check.md |
 | C-305 | Decision sheet for the New project choices | C-304 | docs/v2/decision-new-project.md |
-| C-306 | Owner steps for wave F | C-301, C-302, C-304 | docs/v2/owner-steps-phase4-wave-f.md |
-| C-307 | Update the phase 4 report and CONTINUE | C-301, C-302, C-303, C-304, C-305, C-306 | docs/v2/phase4-report.md, docs/v2/CONTINUE.md |
-| C-308 | Plan wave G | C-307 | proposals/wave-g/PROPOSAL.md |
+| C-306 | Owner steps for wave F | C-302, C-304, C-308 | docs/v2/owner-steps-phase4-wave-f.md |
+| C-307 | Update the phase 4 report and CONTINUE | C-302, C-303, C-304, C-305, C-306, C-308 | docs/v2/phase4-report.md, docs/v2/CONTINUE.md |
+| C-308 | Run the genesis gate from the gate command | none | engine/gate.ts, test/phase4_gate_genesis.test.ts |
+| C-309 | Plan wave G | C-307 | proposals/wave-g/PROPOSAL.md |
