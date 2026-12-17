@@ -178,6 +178,7 @@ export interface PendingGate {
 }
 export interface PanelInbox {
   plan_due?: PanelPlanDue[];
+  genesis_due?: { intentId: string; rejectNote?: string };
   artifacts?: Record<string, PanelInboxArtifact[]>;
   decisions_in_force?: DecisionInForce[];
   pending_gate?: PendingGate;

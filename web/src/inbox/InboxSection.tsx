@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PanelInbox, PanelInboxArtifact, PendingGate } from "../core/types";
 import { failure, ownerPost, thrown } from "./api";
+import { genesisNote, genesisText, startPath } from "./genesis_model";
 import PlanItem from "./PlanItem";
 import { dueText, isPlan } from "./plan_model";
 import { btnClass, btnStyle, fieldClass, fieldStyle, KeyField, muted, Section, type Notify } from "./ui";
@@ -120,8 +121,23 @@ export default function InboxSection({ inbox, ...p }: Common & KeyProps & { inbo
   const decisions = inbox?.decisions_in_force ?? [];
   if (!inbox) return <p style={muted}>Nothing waits for you.</p>;
   const due = inbox.plan_due ?? [];
+  const genesis = inbox.genesis_due;
+  const note = genesis ? genesisNote(genesis) : null;
   return (
     <>
+      {genesis && (
+        <Section title="Genesis due">
+          <p className="m-0 text-[12.5px]">{genesisText(genesis)}</p>
+          {note && (
+            <p className="m-0 mt-1 whitespace-pre-wrap break-words text-[12px]" style={muted}>
+              Reject note: {note}
+            </p>
+          )}
+          <a href={startPath(p.repo)} target="_blank" rel="noreferrer" className={`${btnClass} mt-2 inline-block no-underline`} style={btnStyle}>
+            Start
+          </a>
+        </Section>
+      )}
       {due.length > 0 && (
         <Section title="Plan due">
           <ul className="m-0 list-none p-0 text-[12.5px]">
