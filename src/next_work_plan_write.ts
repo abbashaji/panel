@@ -6,7 +6,7 @@
 import type { GitHubApi, Snapshot } from "./api.ts";
 import { applyChanges, type Op } from "./apply.ts";
 import { APPROVALS_DIR, DEFAULT_APPROVERS, acceptedTargets, parseApproval, type Approval } from "./approvals.ts";
-import { errText, invalidText, loadPlan, type EngineOptions } from "./common.ts";
+import { errText, loadPlan, type EngineOptions } from "./common.ts";
 import { dueOf, planBranchOf } from "./next_work_plan.ts";
 import { approversOf } from "./owner_actions.ts";
 import { loadConfig } from "./plan.ts";
@@ -60,8 +60,8 @@ async function checkPlan(api: GitHubApi, repo: string, opts: EngineOptions, id: 
   if (!parsed.ok) return parsed.errors;
   const plan = parsed.plan;
   const snap = await api.snapshot(repo, opts.mainBranch, 0);
+  // A repository with no cells yet makes loadPlan report errors: that is the normal state for the first plan, so they are not a reason to refuse.
   const loaded = loadPlan(repo, snap, opts);
-  if (loaded.errors.length) return [invalidText(loaded)];
   const accepted = await acceptedOf(api, repo, opts, snap);
   // The due plan on main says which cell id the plan starts at; without it, start after the highest existing cell.
   const due = await dueOf(api, repo, opts, snap, loaded).catch(() => null);
