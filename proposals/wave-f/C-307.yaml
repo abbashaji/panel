@@ -19,6 +19,7 @@ acceptance:
   - cmd: grep -q 'phase4-report' docs/v2/CONTINUE.md
 after:
   - C-187
+  - C-301
   - C-308
   - C-302
   - C-303
