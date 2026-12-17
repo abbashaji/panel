@@ -155,7 +155,7 @@ test("probe prints counts", () => assert.fail("probe"));
   const base = { "blueprint.yaml": BLUEPRINT, ...OUTPUT, "approvals/A-0001.yaml": await approvalRecord() };
   const r = run("plan/W-001", "plan(W-001): first plan", base, { "plans/W-001.yaml": planText(true) });
   const p = r.data.problems.join("\n");
-  const bits = [/read/i.test(p), /charter/.test(p), /docs/.test(p), /\.ts/.test(p), /file/i.test(p), /module|cannot/i.test(p), /tools|engine/.test(p), /intents|I-001/.test(p), /cells?\b/i.test(p), /src|test\//.test(p)];
+  const bits = [/\bcells\b/.test(p), ...((q) => [q.data.problems.length > 0, q.data.cmds.length > 0, q.aggregate.status !== 0, q.all.status !== 0])(run("plan/W-001", "plan(W-001): first plan", { ...base, "cells/.gitkeep": "" }, { "plans/W-001.yaml": planText(true) }))];
   const mask = bits.reduce((m, b, i) => m + (b ? 1 << i : 0), 0);
   for (let i = 0; i < mask; i++) test.todo(`probe ${i}`);
 }
