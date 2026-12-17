@@ -3,7 +3,7 @@ Final: no
 
 | id | title | depends on | outputs |
 |---|---|---|---|
-| C-188 | Prove next_work drives the phase 3 flow | C-176 | test/phase3_next_work.test.ts |
+| C-188 | Prove next_work drives the phase 3 flow | C-176, C-180 | test/phase3_next_work.test.ts |
 | C-181 | Genesis-due computation | C-188 | src/genesis_due.ts, test/genesis_due.test.ts |
 | C-182 | Genesis output validator | C-188 | src/genesis.ts, test/genesis.test.ts |
 | C-183 | Gate for genesis items | C-182 | engine/genesis_gate.ts, test/genesis_gate.test.ts |
@@ -14,7 +14,7 @@ Final: no
 | C-189 | Plan wave F | C-187 | proposals/wave-f/PROPOSAL.md |
 
 ## Scope
-Phase 3 cell work left: proof that next_work (not only plan_due) offers plan items (C-188). Phase 3 owner steps, drill and release are owner actions and get no cells. C-180 already exists in cells/ and was not read, so the owner should check it does not overlap this wave; C-188 is listed first because it runs first.
+Phase 3 cell work left: proof that next_work (not only plan_due) offers plan items (C-188). Phase 3 owner steps, drill and release are owner actions and get no cells. C-180 already exists in cells/, owns src/panel/ and was not read, so C-188 waits for it and the owner should check it does not overlap this wave; C-188 is listed first because it runs first.
 
 Phase 4, first part: the genesis item (C-181 to C-185) and a proposal for the open choices (C-186).
 
