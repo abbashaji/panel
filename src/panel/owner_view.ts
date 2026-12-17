@@ -14,7 +14,9 @@ import { approversOf } from "../owner_actions.ts";
 import { statusView, treeFiles } from "../status_view.ts";
 import type { StatusView } from "../status_view.ts";
 import { gateClientOf } from "./owner_wiring.ts";
-import type { PanelInbox, PanelInboxArtifact } from "./types.ts";
+import { planDueOf, readPlan } from "./plan_view.ts";
+import type { PlanFile } from "./plan_view.ts";
+import type { PanelInbox, PanelInboxArtifact, PanelPlan } from "./types.ts";
 
 const ARTIFACT_FILE_RE = /[.](md|ya?ml)$/;
 const READ_MAX = 60; // proposed artifacts whose text is read for the title
@@ -75,7 +77,8 @@ export async function ownerViewOf(
     const accepted = new Set(acceptedTargets(artifactFiles, approvals, approvers));
     const proposed = Object.keys(artifactFiles).filter((p) => !accepted.has(p));
     const decisions = [...accepted].filter((p) => kindOf.get(p) === "decision");
-    const toRead = [...new Set([...proposed.slice(0, READ_MAX), ...decisions])];
+    const planPaths = Object.keys(artifactFiles).filter((p) => kindOf.get(p) === "plan");
+    const toRead = [...new Set([...proposed.slice(0, READ_MAX), ...decisions, ...planPaths])];
     const contents: Record<string, string> = {};
     if (toRead.length) {
       const got = await api.readFiles(repo, mainBranch, toRead);
@@ -97,6 +100,20 @@ export async function ownerViewOf(
       pendingGate: pending ? pending.changed_files.length : 0,
     });
 
+    const planFiles: PlanFile[] = [];
+    const plans = new Map<string, PanelPlan>();
+    for (const p of planPaths) {
+      const plan = await readPlan(p, contents[p], files[p]);
+      if (plan) plans.set(p, plan);
+      const refused = approvals.some((a) => a.target === p && a.blob === files[p] && a.verdict !== "approve");
+      planFiles.push({ path: p, plan, accepted: accepted.has(p), refused });
+    }
+    const intents = [...accepted]
+      .filter((p) => kindOf.get(p) === "intent")
+      .map((p) => p.slice(p.lastIndexOf("/") + 1).replace(/[.](md|ya?ml)$/, ""))
+      .sort();
+    const planDue = planDueOf(intents, planFiles, cellStates);
+
     const artifacts: Record<string, PanelInboxArtifact[]> = {};
     for (const p of proposed.slice(0, LIST_MAX)) {
       const kind = kindOf.get(p)!;
@@ -106,10 +123,12 @@ export async function ownerViewOf(
         blob: files[p],
         id: p.slice(p.lastIndexOf("/") + 1).replace(/[.](md|ya?ml)$/, ""),
         ...(title ? { title } : {}),
+        ...(plans.has(p) ? { plan: plans.get(p)! } : {}),
       });
     }
     const inbox: PanelInbox = {
       ...(Object.keys(artifacts).length ? { artifacts } : {}),
+      ...(planDue.length ? { plan_due: planDue } : {}),
       ...(status.decisions_in_force.length ? { decisions_in_force: status.decisions_in_force } : {}),
       ...(pending
         ? { pending_gate: { tag_sha: pending.tag_sha, main_sha: pending.main_sha, changed_files: pending.changed_files, ahead: pending.ahead } }

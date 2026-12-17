@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { PanelInbox, PanelInboxArtifact, PendingGate } from "../core/types";
 import { failure, ownerPost, thrown } from "./api";
+import PlanItem from "./PlanItem";
+import { dueText, isPlan } from "./plan_model";
 import { btnClass, btnStyle, fieldClass, fieldStyle, KeyField, muted, Section, type Notify } from "./ui";
 
 interface Common {
@@ -117,12 +119,27 @@ export default function InboxSection({ inbox, ...p }: Common & KeyProps & { inbo
   const groups = Object.entries(inbox?.artifacts ?? {}).filter(([, items]) => items.length > 0);
   const decisions = inbox?.decisions_in_force ?? [];
   if (!inbox) return <p style={muted}>Nothing waits for you.</p>;
+  const due = inbox.plan_due ?? [];
   return (
     <>
+      {due.length > 0 && (
+        <Section title="Plan due">
+          <ul className="m-0 list-none p-0 text-[12.5px]">
+            {due.map((d) => (
+              <li key={d.intent}>{dueText(d)}</li>
+            ))}
+          </ul>
+          <p className="m-0 mt-1 text-[12px]" style={muted}>
+            Start a planning chat to write it.
+          </p>
+        </Section>
+      )}
       {groups.length > 0 && (
         <Section title="Waiting for approval">
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {groups.flatMap(([kind, items]) => items.map((item) => <Item key={`${item.path}@${item.blob}`} kind={kind} item={item} {...p} />))}
+            {groups.flatMap(([kind, items]) => items.map((item) =>
+              isPlan(kind, item) ? <PlanItem key={`${item.path}@${item.blob}`} kind={kind} item={item} repo={p.repo} notify={p.notify} onDone={p.onDone} /> : <Item key={`${item.path}@${item.blob}`} kind={kind} item={item} {...p} />,
+            ))}
           </ul>
         </Section>
       )}

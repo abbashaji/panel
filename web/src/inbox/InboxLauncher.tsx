@@ -17,7 +17,7 @@ export default function InboxLauncher() {
   const [adminKey, setAdminKey] = useState("");
 
   const inbox = state?.inbox;
-  const waiting = Object.values(inbox?.artifacts ?? {}).reduce((n, l) => n + l.length, 0) + (inbox?.pending_gate ? 1 : 0);
+  const waiting = Object.values(inbox?.artifacts ?? {}).reduce((n, l) => n + l.length, 0) + (inbox?.pending_gate ? 1 : 0) + (inbox?.plan_due?.length ?? 0);
   const shared = { repo: panel.repo, adminKey, onBadKey: () => setAdminKey(""), notify: panel.toast };
 
   return (
