@@ -177,7 +177,15 @@ export interface PanelPlanDue {
   after?: string;
 }
 
+export interface PanelGenesisDue {
+  intentId: string;
+  /** the owner's note on the rejected intent, when there is one */
+  rejectNote?: string;
+}
+
 export interface PanelInbox {
+  /** set when the repo has no cells and no live intent: the owner starts genesis (src/genesis_due.ts) */
+  genesis_due?: PanelGenesisDue;
   plan_due?: PanelPlanDue[];
   /** artifacts with no accepting approval, by kind name; kinds without any are left out */
   artifacts?: Record<string, PanelInboxArtifact[]>;
