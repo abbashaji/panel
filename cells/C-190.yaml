@@ -1,0 +1,11 @@
+id: "C-190"
+title: "Inbox card for genesis due"
+priority: 21
+lease_minutes: 15
+goal: "Add the Inbox half of genesis due; C-185 computes the value on the server and adds the same field to src/panel/types.ts. In web/src/core/types.ts add the optional inline field PanelInbox.genesis_due?: { intentId: string; rejectNote?: string } (no new exported name). InboxSection shows a 'Genesis due' section when it is set: a short text naming intentId, the rejectNote if any (hidden characters shown with visible()), and a Start button linking to /go/<repo> (the existing start link, which uses CONSTANT_PROMPT). InboxLauncher counts it in the waiting number. Put the text and link logic in a pure module web/src/inbox/genesis_model.ts and test it with vitest in web/src/inbox/genesis_model.test.ts."
+after: ["C-004","C-012","C-040","C-042","C-045","C-184"]
+read: ["web/src/inbox/InboxSection.tsx","web/src/inbox/InboxLauncher.tsx","web/src/inbox/plan_model.ts","web/src/inbox/TeamPage.tsx","src/genesis_due.ts"]
+allowed_paths: ["web/src/inbox/","web/src/core/types.ts"]
+outputs: ["web/src/inbox/genesis_model.ts","web/src/inbox/genesis_model.test.ts"]
+acceptance: [{"cmd":"npm --prefix web install && npm --prefix web test -- src/inbox/genesis_model.test.ts"},{"cmd":"npm --prefix web run build"}]
+notes: "Missing: C-185 asks for an Inbox card with a start button, but the Inbox UI lives in web/src/, outside C-185 allowed_paths (src/, public/, test/)."
