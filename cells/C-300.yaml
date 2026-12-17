@@ -1,0 +1,23 @@
+id: C-300
+title: next_work offers a plan item for a repository without cells
+goal: |
+  Contract gap found by C-187: claimNextWork() in src/next_work.ts calls loadRepo() per repository, and for a repository with no cells the peek answers NO_PLAN, so the repo is never in loaded[] and claimPlanWork() never runs. Fix: after the genesis loop (genesis still comes first and a non-null reply still wins), for each repo whose note starts with NO_PLAN, call claimPlanWork with an empty plan (no cells, empty state, a snapshot of the repo, plan.cfg from blueprint.yaml with its defaults) so an accepted intent without cells yields PLAN W-001 for that intent. Keep build work and all other behaviour unchanged. If claimPlanWork needs a small change in src/next_work_plan.ts to accept an empty plan, make it there. Add test/next_work_plan_nocells.test.ts (fakes as in test/next_work_genesis.test.ts): accepted intent and no cells gives CLAIMED W-001 with the quoted intent; a proposed or rejected intent and no cells gives no plan; a repo with cells behaves as before.
+read:
+  - src/next_work.ts
+  - src/next_work_plan.ts
+  - src/next_work_genesis.ts
+  - test/next_work_genesis.test.ts
+allowed_paths:
+  - src/next_work.ts
+  - src/next_work_plan.ts
+  - test/next_work_plan_nocells.test.ts
+outputs:
+  - src/next_work.ts
+  - test/next_work_plan_nocells.test.ts
+acceptance:
+  - cmd: node --test test/next_work_plan_nocells.test.ts
+  - cmd: node --test test/next_work_genesis.test.ts
+after:
+  - C-184
+  - C-185
+  - C-186
