@@ -1,0 +1,24 @@
+id: C-323
+title: Check the genesis start path
+type: normal
+goal: |
+  Read-only check of what happens after an install. Answer from source: how the panel state sets inbox.genesis_due, which link startPath builds, and whether a handler for /go/ exists and where.
+  Write docs/v2/checks/genesis-start.md with the headings '## Answer' and '## Evidence', citing file and line. Mark anything not found as UNVERIFIED. Change no source file and decide nothing.
+inputs: []
+after:
+  - C-320
+provides: []
+read:
+  - docs/v2/checks/source-map.md
+  - src/panel/state.ts
+  - src/auth.ts
+  - src/index.ts
+  - web/src/inbox/genesis_model.ts
+  - web/src/inbox/InboxSection.tsx
+allowed_paths:
+  - docs/v2/checks/genesis-start.md
+outputs:
+  - docs/v2/checks/genesis-start.md
+acceptance:
+  - cmd: grep -q '^## Answer' docs/v2/checks/genesis-start.md
+  - cmd: grep -q '^## Evidence' docs/v2/checks/genesis-start.md

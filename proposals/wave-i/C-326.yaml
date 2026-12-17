@@ -1,0 +1,23 @@
+id: C-326
+title: Owner checklist after wave I
+type: normal
+goal: |
+  Write docs/v2/owner-steps-phase4-wave-i.md, at most 60 lines. List each still open choice (NP-1 to NP-6, Q7) with its options in one line, what wave I newly showed about it, and what it blocks. Add any finding from the gate command and empty matrix checks. Include the heading '## Open choices'. Fill no Owner choice line and recommend nothing new. Say that the admin key is only ever typed into the panel.
+inputs: []
+after:
+  - C-321
+  - C-322
+  - C-325
+provides: []
+read:
+  - docs/v2/decision-new-project.md
+  - docs/v2/owner-steps-phase4-wave-h.md
+  - docs/v2/checks/empty-matrix.md
+  - docs/v2/checks/gate-command.md
+  - docs/v2/proposal-new-project-panel.md
+allowed_paths:
+  - docs/v2/owner-steps-phase4-wave-i.md
+outputs:
+  - docs/v2/owner-steps-phase4-wave-i.md
+acceptance:
+  - cmd: grep -q '^## Open choices' docs/v2/owner-steps-phase4-wave-i.md

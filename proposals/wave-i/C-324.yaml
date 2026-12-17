@@ -1,0 +1,24 @@
+id: C-324
+title: Check the unread panel files for New project
+type: normal
+goal: |
+  The source map answered that no New project control exists but left files unread. Read those listed below and say whether any of them holds a create or install control or calls init-blueprint. Record the PanelState fields a New project card would need and where an unselected repository is handled.
+  Write docs/v2/checks/panel-entry.md with the headings '## Answer' and '## Evidence', citing file and line. Mark anything not checked as UNVERIFIED. Change no source file and decide nothing.
+inputs: []
+after:
+  - C-320
+provides: []
+read:
+  - docs/v2/checks/source-map.md
+  - web/src/launch/index.tsx
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/core/store.tsx
+  - web/src/core/types.ts
+  - src/panel/types.ts
+allowed_paths:
+  - docs/v2/checks/panel-entry.md
+outputs:
+  - docs/v2/checks/panel-entry.md
+acceptance:
+  - cmd: grep -q '^## Answer' docs/v2/checks/panel-entry.md
+  - cmd: grep -q '^## Evidence' docs/v2/checks/panel-entry.md
