@@ -1,0 +1,16 @@
+id: C-302
+title: Accept a repository with no cells in validate_graph
+goal: |
+  A freshly installed repository has zero cells and validate-plan runs on its first push. It is unverified that engine/validate_graph.ts --waves accepts that. Add test/phase4_empty_graph.test.ts, which runs the command in temporary repositories with (a) no cells/ directory and (b) a cells/ directory holding only _TEMPLATE.yaml, and asserts exit code 0. If either fails, make the smallest fix in engine/validate_graph.ts. If the cause is in another file, call cell_help and do not widen the change.
+read:
+  - docs/v2/proposal-new-project.md
+  - engine/validate_graph.ts
+allowed_paths:
+  - engine/validate_graph.ts
+  - test/phase4_empty_graph.test.ts
+outputs:
+  - test/phase4_empty_graph.test.ts
+acceptance:
+  - cmd: node --test test/phase4_empty_graph.test.ts
+  - cmd: node --test test/*.test.ts
+after: []

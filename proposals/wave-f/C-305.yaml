@@ -1,0 +1,16 @@
+id: C-305
+title: Decision sheet for the New project choices
+goal: |
+  Write docs/v2/decision-new-project.md, at most one page, that lets the owner answer NP-1 to NP-6 of docs/v2/proposal-new-project.md in one sitting. For each: the question in plain words, the options, the existing recommendation, any fact from docs/v2/phase4-workflow-check.md that changes it, what stays blocked until it is answered, and an empty line 'Owner choice:'. Add one more question: does a New project button or page already exist in the panel? This is a decision cell: fill in no choice and record nothing as decided.
+read:
+  - docs/v2/proposal-new-project.md
+  - docs/v2/phase4-workflow-check.md
+allowed_paths:
+  - docs/v2/decision-new-project.md
+outputs:
+  - docs/v2/decision-new-project.md
+acceptance:
+  - cmd: test -s docs/v2/decision-new-project.md
+  - cmd: for n in 1 2 3 4 5 6; do grep -q "NP-$n" docs/v2/decision-new-project.md || exit 1; done
+after:
+  - C-304
