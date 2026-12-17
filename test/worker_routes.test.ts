@@ -338,7 +338,7 @@ test("the owner view leaves absent what it cannot read", async () => {
   const broken: any = { async listTree() { throw new Error("boom"); } };
   assert.deepEqual(await ownerViewOf(broken, REPO, "main", null, {}), {});
   const quiet = fakeRepo({ "blueprint.yaml": "project: demo\n" });
-  const view = await ownerViewOf(quiet.api, REPO, "main", "project: demo\n", {});
+  const view = await ownerViewOf(quiet.api, REPO, "main", "project: demo\n", { "C-001": "done" });
   assert.equal(view.inbox, undefined, "nothing waits for the owner");
   assert.equal(view.status?.artifacts.total, 0);
 });
