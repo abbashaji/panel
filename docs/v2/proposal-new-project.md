@@ -118,7 +118,7 @@ With N1 the install commit carries the intent as **proposed**; nothing marks it 
 | Contents: read and write | bootstrap commit, install commit, approvals, plan publish | **[CHECKED]** for the Contents and Git Database API behaviour; whether today's token already has it is **[UNVERIFIED]** |
 | Workflows: write | creating or changing files under `.github/workflows/` | The automatic `GITHUB_TOKEN` cannot change workflow files; a PAT needs the Workflows permission (classic: `workflow` scope). **[CHECKED]** in three third-party documents, not on GitHub's own page |
 | Pull requests: read and write | cell PRs, `kit/<version>` update PRs | already used for cells **[UNVERIFIED]** for the exact token |
-| Actions: read and write | preflight dispatch, `validate-plan` dispatch (F-list: `cell-gate.yml` declares `actions: write`) | already used for cells **[UNVERIFIED]** for the exact token |
+| Actions: read and write | preflight dispatch, `validate-plan` dispatch (`cell-gate.yml` declares `actions: write`) | already used for cells **[UNVERIFIED]** for the exact token |
 | Push to the default branch | install commit, approvals, plan publish | needs no branch protection that blocks the token. New repositories have none by default **[UNVERIFIED]** |
 | Repository settings | Actions enabled; squash merge allowed (the verdict job squash-merges) | defaults **[UNVERIFIED]**; an owner or org policy can change them |
 | Create a repository | only if the Worker creates the repo | see P2 |
