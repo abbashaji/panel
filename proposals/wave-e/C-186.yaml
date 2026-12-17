@@ -1,0 +1,16 @@
+id: C-186
+title: Kit gate and New project proposal
+goal: |
+  Write docs/v2/proposal-new-project.md for the owner to choose from. Do not decide and do not change code. Cover: (1) how the kit installed into other repositories moves from the Python gate to the TypeScript engine, including plan and genesis gating, updates and protected files; (2) what the New project action does with the owner's idea paragraph so that it is git state and typed once; (3) what permissions installing into an empty repository needs. Give options, costs, a recommendation, and mark unverified points.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/decisions.md
+  - src/kit.ts
+allowed_paths:
+  - docs/v2/proposal-new-project.md
+outputs:
+  - docs/v2/proposal-new-project.md
+acceptance:
+  - cmd: test -s docs/v2/proposal-new-project.md
+after:
+  - C-176

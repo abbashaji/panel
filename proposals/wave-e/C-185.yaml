@@ -1,0 +1,19 @@
+id: C-185
+title: Owner view shows genesis due
+goal: |
+  The panel state and Inbox show when a genesis item is due, with a start button that uses the constant prompt, in the same way the plan due signal is shown. A merged genesis intent appears in the Inbox for Approve or Reject like any intent. Test the state in test/genesis_view.test.ts.
+read:
+  - docs/v2/design-brief.md
+  - test/plan_inbox.test.ts
+  - src/genesis_due.ts
+allowed_paths:
+  - src/
+  - public/
+  - test/
+outputs:
+  - test/genesis_view.test.ts
+acceptance:
+  - cmd: node --test test/genesis_view.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-184

@@ -1,0 +1,20 @@
+id: C-184
+title: next_work hands out genesis items
+goal: |
+  Make next_work return a genesis item when src/genesis_due.ts says one is due, ahead of plan and build items (design brief 4.4). It claims the branch genesis/I-NNN with the same lock, lease and resume as plan items. The reply gives generic interview instructions (purpose, users, hard constraints, non-goals, success test), the exact files to write (intents/I-NNN.md and the context files) and any reject note, shown as quoted data. Nothing project-specific goes in the text. Writes and submit are limited to those files. Test in test/next_work_genesis.test.ts.
+read:
+  - docs/v2/design-brief.md
+  - test/next_work_plan.test.ts
+  - src/genesis_due.ts
+  - src/genesis.ts
+allowed_paths:
+  - src/
+  - test/
+outputs:
+  - test/next_work_genesis.test.ts
+acceptance:
+  - cmd: node --test test/next_work_genesis.test.ts
+  - cmd: node --test test/*.test.ts
+after:
+  - C-181
+  - C-183
