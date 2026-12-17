@@ -1,0 +1,18 @@
+id: C-183
+title: Gate for genesis items
+goal: |
+  Add engine/genesis_gate.ts, which gates a genesis/I-NNN branch by running the validator of src/genesis.ts on the changed files of a git checkout, and rejects protected and approved paths. Build it the way engine/plan_gate.ts is built, with the merge subject genesis(I-NNN): (decision OD-4). Do not edit workflows. Test on a real temporary git checkout, as test/plan_gate.test.ts does.
+read:
+  - engine/plan_gate.ts
+  - test/plan_gate.test.ts
+  - src/genesis.ts
+allowed_paths:
+  - engine/genesis_gate.ts
+  - test/genesis_gate.test.ts
+outputs:
+  - engine/genesis_gate.ts
+  - test/genesis_gate.test.ts
+acceptance:
+  - cmd: node --test test/genesis_gate.test.ts
+after:
+  - C-182

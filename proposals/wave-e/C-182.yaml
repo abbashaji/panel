@@ -1,0 +1,17 @@
+id: C-182
+title: Genesis output validator
+goal: |
+  In src/genesis.ts add a pure validator for the output of a genesis item (design brief 4.6 and 4.9). Inputs: the item id, the context list and size budget, and the changed files with contents. It requires intents/<id>.md, valid under the rules of src/intent.ts, and every context file present and not empty, within the budget. Any other changed path is an error. With an empty context list only the intent is required. It returns all errors at once. Test each rule in test/genesis.test.ts.
+read:
+  - docs/v2/design-brief.md
+  - src/intent.ts
+allowed_paths:
+  - src/genesis.ts
+  - test/genesis.test.ts
+outputs:
+  - src/genesis.ts
+  - test/genesis.test.ts
+acceptance:
+  - cmd: node --test test/genesis.test.ts
+after:
+  - C-180
