@@ -14,4 +14,4 @@ outputs:
 acceptance:
   - cmd: node --test test/genesis.test.ts
 after:
-  - C-180
+  - C-188
