@@ -60,7 +60,7 @@ Evidence (each file read in full unless marked):
 - `web/src/shell/RepoSwitcher.tsx:1-147`: opens an existing repo; `go()` at 42-49 rejects anything that is not `owner/name`.
 - `web/src/shell/Header.tsx:1-210`, `Sidebar.tsx:1-98`, `Palette.tsx:1-158` (cell search only), `Settings.tsx:1-149` (display name, theme, launcher explanation): no New project entry.
 - `web/src/inbox/InboxLauncher.tsx:1-58`: tabs are Inbox, Status, Team (line 9).
-- `web/src/inbox/InboxSection.tsx:1-176`: approvals, gate promote, and the genesis Start link (128-140), which only appears when a genesis item is already due in a repo that has the kit.
+- `web/src/inbox/InboxSection.tsx:1-176`: approvals, gate promote, and the genesis Start link (128-140), which renders only when `inbox.genesis_due` is set (124, 128); how the Worker sets that field was not read (**UNVERIFIED**).
 - `web/src/inbox/StatusSection.tsx:1-40`, `TeamPage.tsx:1-132` (invites and a start link), `web/src/inbox/api.ts:1-34`, `web/src/core/api.ts:1-292`: no `init-blueprint` call and no install function.
 - `src/panel/router.ts:1-70`, `actions.ts:1-337`, `owner_routes.ts:1-187`: the server routes listed in the map; `init-blueprint` is the only install-related one.
 
