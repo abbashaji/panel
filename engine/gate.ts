@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } f
 import { dirname, join } from "node:path";
 import { acceptanceCmds } from "../src/plan.ts";
 import { runCmd, summarize } from "./gate_core.ts";
-import { staticCheckAny } from "./plan_gate.ts";
+import { staticCheckAny } from "./genesis_gate.ts";
 import type { AcceptanceResult } from "./gate_core.ts";
 
 const PROG = "gate.ts";
