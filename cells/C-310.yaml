@@ -1,0 +1,11 @@
+id: "C-310"
+title: "Let a claimed plan item be written and submitted"
+priority: 21
+lease_minutes: 15
+goal: "next_work claims W-NNN on plan/W-NNN, but apply_changes and submit_cell answer BAD_CELL_ID because src/tools.ts routes only I-NNN away from the cell path. Route W-NNN too, following src/next_work_genesis.ts: apply_changes writes only plans/W-NNN.yaml on plan/W-NNN; submit_cell runs parsePlan and validatePlan (src/plan_bundle.ts) against current main and accepted artifacts, refuses with the errors (including an unaccepted assumes), else opens the PR; preflight and ci_result answer sensibly for W ids. Check whether cell_signal and the claim guard also need the W id. Add a test with fakes. Not verified: whether engine/gate.ts can pass a plan/ PR in CI; report it, do not edit outside allowed_paths."
+after: ["C-114","C-142","C-147","C-148","C-149","C-151","C-153","C-154","C-162","C-163","C-172","C-173","C-174","C-175","C-178","C-184","C-185","C-187","C-188","C-300"]
+read: ["docs/v2/design-brief.md","src/tools.ts","src/next_work_genesis.ts","src/next_work_plan.ts","src/apply.ts","src/plan_bundle.ts","src/signal.ts","test/phase4_genesis_flow.test.ts"]
+allowed_paths: ["src/tools.ts","src/next_work_plan.ts","src/next_work_plan_write.ts","src/signal.ts","test/next_work_plan_write.test.ts"]
+outputs: ["src/next_work_plan_write.ts","test/next_work_plan_write.test.ts"]
+acceptance: [{"cmd":"node --test test/next_work_plan_write.test.ts"},{"cmd":"node --test test/*.test.ts"}]
+notes: "Blocks C-303: src/tools.ts sends W-NNN to engine.applyChanges/submitCell, whose ID_RE is C-NNN only, so a claimed plan cannot be written or submitted (BAD_CELL_ID). Found by reading the code, not by running it."
