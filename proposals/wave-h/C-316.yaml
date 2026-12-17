@@ -1,0 +1,24 @@
+id: C-316
+title: Map the source files that New project would touch
+type: normal
+goal: |
+  Read-only research cell. Find and record the real source paths a New project build would need to read or change: the panel page, the Worker entry, the code behind init_blueprint, src/kit.ts, and the panel state API. Also answer Q7 of docs/v2/decision-new-project.md from source: does a New project button or page already exist in the panel? Record the answer and the evidence (path and line range). Decide nothing and change no source file.
+inputs: []
+after: []
+provides:
+  - "docs/v2/checks/source-map.md: table of role, path, line range, one-line fact; a heading 'Q7' with the answer"
+read:
+  - docs/v2/proposal-new-project.md
+  - docs/v2/decision-new-project.md
+  - package.json
+  - src/kit.ts
+allowed_paths:
+  - docs/v2/checks/source-map.md
+outputs:
+  - docs/v2/checks/source-map.md
+acceptance:
+  - cmd: "test -s docs/v2/checks/source-map.md"
+  - cmd: "grep -q 'Q7' docs/v2/checks/source-map.md"
+  - cmd: "grep -q 'init_blueprint' docs/v2/checks/source-map.md"
+notes: |
+  Start from package.json (main, scripts, wrangler entry) and the imports of src/kit.ts to find the Worker entry and the panel page; use read_files on directories' files by name. If a file cannot be found, write 'not found' with what was tried. Never guess a path. Mark anything not confirmed in source as UNVERIFIED.

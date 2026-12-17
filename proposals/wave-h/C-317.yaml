@@ -1,0 +1,22 @@
+id: C-317
+title: Locate the engine rule that refuses a plan without cells/
+type: normal
+goal: |
+  Read-only research cell. docs/v2/checks/gate-command.md reports that the gate command refuses a valid first plan when the trusted checkout has no cells/ directory, and accepts it when cells/.gitkeep exists. Find the line in the engine that causes this and record it: file, line range, the condition, and which of the two validators (plan gate in engine/, submit_cell in src/) disagree. List which files a fix would touch and whether any is protected. Propose no fix as decided; change no source file.
+inputs: []
+after: []
+provides:
+  - "docs/v2/checks/missing-cells.md: cause with path:lines, the disagreement, files a fix would touch"
+read:
+  - docs/v2/checks/gate-command.md
+  - docs/v2/checks/empty-repo.md
+  - engine/gate.ts
+allowed_paths:
+  - docs/v2/checks/missing-cells.md
+outputs:
+  - docs/v2/checks/missing-cells.md
+acceptance:
+  - cmd: "test -s docs/v2/checks/missing-cells.md"
+  - cmd: "grep -q 'engine/' docs/v2/checks/missing-cells.md"
+notes: |
+  Use outline mode and line ranges for files over 400 lines. If the cause is not in engine/gate.ts, follow its imports one level and say so. If it is not found, write 'not found' with what was read.
