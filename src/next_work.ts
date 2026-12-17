@@ -7,6 +7,7 @@ import { canWork, type Grant } from "./auth.ts";
 import { getReservation, nextCell, type ReserveKv } from "./claim.ts";
 import { branchOf, type EngineOptions, type Loaded } from "./common.ts";
 import type { State } from "./plan.ts";
+import { claimGenesisWork } from "./next_work_genesis.ts";
 import { claimPlanWork } from "./next_work_plan.ts";
 import { withProject } from "./project_block.ts";
 import { resumeText } from "./resume.ts";
@@ -109,6 +110,17 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
     }
   }
   if (!repos.length) return `NONE_READY: no repository is in scope for ${who}. Ask the owner which repositories your invite covers.`;
+
+  // Genesis first (design brief 4.4). It needs a repository without cells, which is exactly the NO_PLAN answer of the peek.
+  for (const repo of repos) {
+    if (!notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
+    try {
+      const reply = await claimGenesisWork({ api, repo, opts, kv, who });
+      if (reply !== null) return reply;
+    } catch (e) {
+      notes.push(`${repo}: ERROR ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    }
+  }
 
   // Plan before build (design brief 4.4): the first repository with a plan due answers; null means none is due.
   for (const l of loaded) {

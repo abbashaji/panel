@@ -50,9 +50,13 @@ export async function applyChanges(
   repo: string,
   opts: EngineOptions,
   args: { cell_id: string; base: string; message: string; next: string; ops: Op[] },
+  /** A work item that is not a cell (genesis): its own branch and an exact list of writable files. */
+  target?: { branch: string; files: string[]; protectedPaths: string[] },
 ): Promise<string> {
   const id = args.cell_id;
-  if (!ID_RE.test(id)) return `BAD_CELL_ID ${id}`;
+  if (!target && !ID_RE.test(id)) return `BAD_CELL_ID ${id}`;
+  const name = target ? target.branch : branchOf(id);
+  const missingText = async () => (target ? `NOT_CLAIMED ${id}: there is no branch ${name}. Call next_work first.` : notClaimed(api, repo, id));
   if (!args.ops?.length) return "NOTHING_TO_COMMIT";
   if (args.ops.length > MAX_OPS) return `TOO_MANY_OPS: at most ${MAX_OPS} per call`;
   const next = oneLine(args.next ?? "", 300);
@@ -63,19 +67,23 @@ export async function applyChanges(
 
   const snap = await api.snapshot(repo, opts.mainBranch, 0);
   const plan = loadPlan(repo, snap, opts);
-  if (plan.errors.length) return invalidText(plan);
+  if (!target && plan.errors.length) return invalidText(plan);
   const cell = plan.cells[id];
-  if (!cell) return `UNKNOWN_CELL ${id}`;
-  const branch = snap.branches[branchOf(id)];
-  if (!branch) return notClaimed(api, repo, id);
+  if (!target && !cell) return `UNKNOWN_CELL ${id}`;
+  let branch: { oid: string; treeOid: string; message: string } | undefined = snap.branches[name];
+  if (target) {
+    const tip = (await api.branchCommits(repo, name, 1, 1))?.[0];
+    branch = tip ? { oid: tip.oid, treeOid: tip.treeOid, message: tip.message } : undefined;
+  }
+  if (!branch) return missingText();
   const base = String(args.base ?? "").trim().toLowerCase();
   if (!/^[0-9a-f]{7,40}$/.test(base)) return "MISSING_BASE: pass base = the 7-character sha from the last CLAIMED / RESUME / ok response";
   let baseOk = branch.oid.startsWith(base);
   let bySync = false;
-  if (!baseOk && (await movedBySync(api, repo, id, base))) baseOk = bySync = true;
-  const conflictText = `CONFLICT ${id}: ${branchOf(id)} is at ${short(branch.oid)}, not ${base.slice(0, 7)}. ${CONFLICT_HINT} Nothing was written. Stop and call next_cell.`;
+  if (!baseOk && !target && (await movedBySync(api, repo, id, base))) baseOk = bySync = true;
+  const conflictText = `CONFLICT ${id}: ${name} is at ${short(branch.oid)}, not ${base.slice(0, 7)}. ${CONFLICT_HINT} Nothing was written. Stop and call next_cell.`;
 
-  const allowed = slist(cell, "allowed_paths");
+  const allowed = target ? target.files : slist(cell, "allowed_paths");
   const problems: string[] = [];
   const clean: Op[] = [];
   for (const op of args.ops) {
@@ -84,8 +92,8 @@ export async function applyChanges(
       problems.push(`bad path: ${String(op.path)}`);
       continue;
     }
-    if (matches(p, plan.cfg.protected_paths)) problems.push(`protected: ${p}`);
-    else if (!matches(p, allowed)) problems.push(`outside allowed_paths: ${p}`);
+    if (matches(p, target ? target.protectedPaths : plan.cfg.protected_paths)) problems.push(`protected: ${p}`);
+    else if (target ? !allowed.includes(p) : !matches(p, allowed)) problems.push(`outside allowed_paths: ${p}`);
     const kinds = [op.delete === true, typeof op.content === "string", typeof op.old === "string" || typeof op.new === "string", typeof op.append === "string"];
     if (kinds.filter(Boolean).length !== 1) problems.push(`${p}: give exactly one of content | old+new | delete | append`);
     else if (kinds[2] && !(typeof op.old === "string" && typeof op.new === "string" && op.old.length > 0)) problems.push(`${p}: an edit needs non-empty old and new`);
@@ -107,7 +115,7 @@ export async function applyChanges(
   const work = new Map<string, string | null>();
   const editPaths = [...new Set(clean.filter((o) => typeof o.old === "string" || typeof o.append === "string").map((o) => o.path))];
   if (editPaths.length) {
-    const current = await api.readFiles(repo, branchOf(id), editPaths);
+    const current = await api.readFiles(repo, name, editPaths);
     for (const p of editPaths) work.set(p, current[p]);
   }
   for (const op of clean) {
@@ -116,7 +124,7 @@ export async function applyChanges(
     else if (typeof op.append === "string") work.set(op.path, (work.get(op.path) ?? "") + op.append);
     else {
       const cur = work.get(op.path);
-      if (cur === null || cur === undefined) return `EDIT_FAILED ${op.path}: file does not exist on ${branchOf(id)} (nothing committed)`;
+      if (cur === null || cur === undefined) return `EDIT_FAILED ${op.path}: file does not exist on ${name} (nothing committed)`;
       const n = cur.split(op.old as string).length - 1;
       if (n === 0) return `EDIT_FAILED ${op.path}: old text not found (nothing committed)`;
       if (n > 1) return `EDIT_FAILED ${op.path}: old text occurs ${n} times, make it unique (nothing committed)`;
@@ -139,8 +147,8 @@ export async function applyChanges(
   } catch (e) {
     return `ERROR: could not create the commit: ${errText(e)}`;
   }
-  const moved = await api.fastForward(repo, branchOf(id), oid);
+  const moved = await api.fastForward(repo, name, oid);
   if (moved === "ok") return `ok ${short(oid)} ${entries.length} file${entries.length === 1 ? "" : "s"} (next base=${short(oid)})${bySync ? `\nbase moved by an automatic sync; new base=${short(oid)}` : ""}`;
-  if (moved === "missing") return notClaimed(api, repo, id);
-  return `CONFLICT ${id}: ${branchOf(id)} moved while you were writing (taken over, or another chat is writing). Nothing was written. Stop and call next_cell.`;
+  if (moved === "missing") return missingText();
+  return `CONFLICT ${id}: ${name} moved while you were writing (taken over, or another chat is writing). Nothing was written. Stop and call next_cell.`;
 }
