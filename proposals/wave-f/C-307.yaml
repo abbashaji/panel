@@ -1,0 +1,28 @@
+id: C-307
+title: Update the phase 4 report and CONTINUE
+goal: |
+  Update docs/v2/phase4-report.md with what wave F built, what is still unverified and what remains, and update the phase 4 row of the table in docs/v2/CONTINUE.md. Phase 4 stays partly built: New project, the owner steps and the drill are not done by this wave. State only what the merged tests and documents show.
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/phase4-report.md
+  - docs/v2/phase4-workflow-check.md
+  - docs/v2/decision-new-project.md
+  - docs/v2/owner-steps-phase4-wave-f.md
+allowed_paths:
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+outputs:
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+acceptance:
+  - cmd: grep -q 'owner-steps-phase4-wave-f' docs/v2/phase4-report.md
+  - cmd: grep -q 'phase4-report' docs/v2/CONTINUE.md
+after:
+  - C-187
+  - C-301
+  - C-308
+  - C-302
+  - C-303
+  - C-304
+  - C-305
+  - C-306

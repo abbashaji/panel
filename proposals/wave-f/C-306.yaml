@@ -1,0 +1,19 @@
+id: C-306
+title: Owner steps for wave F
+goal: |
+  Write docs/v2/owner-steps-phase4-wave-f.md: the numbered owner-only steps that make genesis PRs work for real. Cover the workflow edits found in docs/v2/phase4-workflow-check.md, moving the tag gate to a commit containing the merged wave F engine changes, and a drill on an empty test repository with the expected result of each step and how to roll back. Start from docs/v2/owner-steps-phase4.md and say which of its steps this replaces. Where a step depends on an unanswered NP choice, say so and do not pick an option.
+read:
+  - docs/v2/owner-steps-phase4.md
+  - docs/v2/phase4-workflow-check.md
+  - docs/v2/proposal-new-project.md
+allowed_paths:
+  - docs/v2/owner-steps-phase4-wave-f.md
+outputs:
+  - docs/v2/owner-steps-phase4-wave-f.md
+acceptance:
+  - cmd: test -s docs/v2/owner-steps-phase4-wave-f.md
+  - cmd: grep -q 'gate' docs/v2/owner-steps-phase4-wave-f.md
+after:
+  - C-302
+  - C-308
+  - C-304

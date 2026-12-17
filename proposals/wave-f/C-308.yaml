@@ -1,0 +1,20 @@
+id: C-308
+title: Run the genesis gate from the gate command
+goal: |
+  engine/gate.ts does not call engine/genesis_gate.ts, so a genesis/I-NNN PR cannot pass in CI. Make the gate command dispatch a head branch genesis/I-NNN with title prefix 'genesis(I-NNN):' to the existing genesis gate. Behaviour for cell/ branches must not change. A genesis branch with a mismatched title, or a diff the genesis gate rejects, must fail. Add test/phase4_gate_genesis.test.ts, which runs the gate command itself (not the imported genesis function) against temporary git repositories for: valid genesis PR, wrong title, path outside the genesis allowance. Do not edit workflows or the tag.
+read:
+  - docs/v2/design-brief.md
+  - docs/v2/phase4-report.md
+  - engine/gate.ts
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+allowed_paths:
+  - engine/gate.ts
+  - test/phase4_gate_genesis.test.ts
+outputs:
+  - engine/gate.ts
+  - test/phase4_gate_genesis.test.ts
+acceptance:
+  - cmd: node --test test/phase4_gate_genesis.test.ts
+  - cmd: node --test test/*.test.ts
+after: [C-162, C-163, C-172, C-173, C-174, C-175, C-178, C-184, C-185, C-187, C-188, C-300]

@@ -1,0 +1,17 @@
+id: C-304
+title: Check the workflows and kit templates for genesis PRs
+goal: |
+  Read the gate workflows of this repository and the workflow templates in src/kit.ts, and write docs/v2/phase4-workflow-check.md answering, each with path:line evidence or the word UNVERIFIED: (1) which head branch prefixes and title formats trigger and pass the gate workflows here and in the kit templates; (2) whether the verdict job merges a PR whose acceptance matrix is empty; (3) which exact workflow lines the owner would have to change for a genesis/I-NNN PR to be gated and merged. Report only. Change no workflow and choose none of G1, G2, G3.
+read:
+  - docs/v2/proposal-new-project.md
+  - src/kit.ts
+  - .github/workflows/cell-gate.yml
+  - .github/workflows/cell-checks.yml
+allowed_paths:
+  - docs/v2/phase4-workflow-check.md
+outputs:
+  - docs/v2/phase4-workflow-check.md
+acceptance:
+  - cmd: test -s docs/v2/phase4-workflow-check.md
+  - cmd: grep -q 'genesis/' docs/v2/phase4-workflow-check.md
+after: []
