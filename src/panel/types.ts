@@ -152,9 +152,33 @@ export interface PanelInboxArtifact {
   blob: string;
   id: string;
   title?: string;
+  /** proposed plans only; absent when this blob cannot be read in full, and then it cannot be approved */
+  plan?: PanelPlan;
+}
+
+export interface PanelPlanCell {
+  id: string;
+  title: string;
+  dependencies: string[];
+  allowed_paths: string[];
+  commands: string[];
+}
+
+export interface PanelPlan {
+  intent: string;
+  continues: boolean;
+  cells: PanelPlanCell[];
+}
+
+export interface PanelPlanDue {
+  intent: string;
+  reason: "no_plan" | "rejected" | "next_wave";
+  /** the plan whose wave is complete (next_wave only) */
+  after?: string;
 }
 
 export interface PanelInbox {
+  plan_due?: PanelPlanDue[];
   /** artifacts with no accepting approval, by kind name; kinds without any are left out */
   artifacts?: Record<string, PanelInboxArtifact[]>;
   decisions_in_force?: { id: string; rule: string }[];

@@ -147,6 +147,24 @@ export interface PanelInboxArtifact {
   blob: string;
   id: string;
   title?: string;
+  plan?: PanelPlan;
+}
+export interface PanelPlanCell {
+  id: string;
+  title: string;
+  dependencies: string[];
+  allowed_paths: string[];
+  commands: string[];
+}
+export interface PanelPlan {
+  intent: string;
+  continues: boolean;
+  cells: PanelPlanCell[];
+}
+export interface PanelPlanDue {
+  intent: string;
+  reason: "no_plan" | "rejected" | "next_wave";
+  after?: string;
 }
 export interface DecisionInForce {
   id: string;
@@ -159,6 +177,7 @@ export interface PendingGate {
   ahead: number;
 }
 export interface PanelInbox {
+  plan_due?: PanelPlanDue[];
   artifacts?: Record<string, PanelInboxArtifact[]>;
   decisions_in_force?: DecisionInForce[];
   pending_gate?: PendingGate;
