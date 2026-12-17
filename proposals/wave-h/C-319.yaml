@@ -1,0 +1,32 @@
+id: C-319
+title: Owner checklist for the New project choices
+type: normal
+goal: |
+  Write one checklist for the owner. For each of NP-1 to NP-6 and Q7 of docs/v2/decision-new-project.md give: the choice still open, what the findings of C-317 and C-318 and docs/v2/decision-new-project-findings.md changed about it, and the facts only GitHub or the deployed Worker can show (is abbashaji/panel public, branch protection and required checks on the default branch, squash-merge subject setting, token permissions, Actions enabled). Give exact places in the GitHub settings to look and the line to fill in. Fill no Owner choice line and recommend nothing new.
+inputs:
+  - from: C-317
+    kind: implementation
+    contract: |
+      docs/v2/checks/missing-cells.md exists with the cause of the missing cells/ refusal and the files a fix would touch.
+  - from: C-318
+    kind: implementation
+    contract: |
+      docs/v2/checks/worker-kit.md exists with four numbered answers (NP-6, F6, NP-4, NP-5), each with path:lines or UNVERIFIED.
+after: []
+provides:
+  - "docs/v2/owner-steps-phase4-wave-h.md: checklist with headings NP-1 to NP-6 and Q7"
+read:
+  - docs/v2/decision-new-project.md
+  - docs/v2/decision-new-project-findings.md
+  - docs/v2/checks/missing-cells.md
+  - docs/v2/checks/worker-kit.md
+  - docs/v2/checks/source-map.md
+allowed_paths:
+  - docs/v2/owner-steps-phase4-wave-h.md
+outputs:
+  - docs/v2/owner-steps-phase4-wave-h.md
+acceptance:
+  - cmd: "test -s docs/v2/owner-steps-phase4-wave-h.md"
+  - cmd: "for h in NP-1 NP-2 NP-3 NP-4 NP-5 NP-6 Q7; do grep -q \"$h\" docs/v2/owner-steps-phase4-wave-h.md || exit 1; done"
+notes: |
+  The owner never types an admin key into a chat. Steps that need a key are owner actions in the panel; say so, do not ask for one.
