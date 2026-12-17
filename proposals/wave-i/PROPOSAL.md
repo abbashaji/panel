@@ -11,7 +11,7 @@ Every `Owner choice:` line in `docs/v2/decision-new-project.md` is empty, so NP-
 | id | title | depends on | outputs |
 |---|---|---|---|
 | C-321 | Check how the gate treats a PR with no acceptance commands | - | docs/v2/checks/empty-matrix.md |
-| C-322 | Test the gate command for genesis and first plan PRs | - | test/phase4_gate_command.test.ts, docs/v2/checks/gate-command.md |
+| C-322 | Test a first plan PR on a freshly installed base | C-312 and the older cells that own test/ | test/phase4_gate_command.test.ts, docs/v2/checks/gate-command.md |
 | C-323 | Check the genesis start path | - | docs/v2/checks/genesis-start.md |
 | C-324 | Check the unread panel files for New project | - | docs/v2/checks/panel-entry.md |
 | C-325 | Propose the New project panel and route design | C-323, C-324 | docs/v2/proposal-new-project-panel.md |
