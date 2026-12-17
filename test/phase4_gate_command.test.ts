@@ -127,8 +127,21 @@ test("control: the same genesis branch with another title is refused", () => {
   assert.equal(r.all.status, 1, r.seen);
 });
 
-test.skip("plan/W-001 titled plan(W-001): leaves no command to run, even when its planned cell names one", async () => {
+test("plan/W-001 titled plan(W-001): is refused when the repository has no cells/ directory", async () => {
   const base = { "blueprint.yaml": BLUEPRINT, ...OUTPUT, "approvals/A-0001.yaml": await approvalRecord() };
+  const r = run("plan/W-001", "plan(W-001): first plan", base, { "plans/W-001.yaml": planText(true) });
+  assert.equal(r.data.problems.length, 1, r.seen);
+  assert.match(r.data.problems[0], /\bcells\b/, r.seen);
+  assert.match(r.data.problems[0], /not found/i, r.seen);
+  assert.deepEqual(r.data.cmds, [], r.seen);
+  assert.equal(r.output, NOTHING_TO_RUN);
+  assert.equal(r.check.status, 0, r.seen);
+  assert.equal(r.aggregate.status, 1, r.seen);
+  assert.equal(r.all.status, 1, r.seen);
+});
+
+test("plan/W-001 titled plan(W-001): is accepted once cells/ exists, and the planned cell's command is not run", async () => {
+  const base = { "blueprint.yaml": BLUEPRINT, ...OUTPUT, "cells/.gitkeep": "", "approvals/A-0001.yaml": await approvalRecord() };
   const r = run("plan/W-001", "plan(W-001): first plan", base, { "plans/W-001.yaml": planText(true) });
   assert.deepEqual(r.data.problems, [], r.seen);
   assert.deepEqual(r.data.cmds, [], r.seen);
@@ -139,7 +152,7 @@ test.skip("plan/W-001 titled plan(W-001): leaves no command to run, even when it
 });
 
 test("plan/W-001 titled plan(W-001): whose planned cell has no acceptance commands is refused", async () => {
-  const base = { "blueprint.yaml": BLUEPRINT, ...OUTPUT, "approvals/A-0001.yaml": await approvalRecord() };
+  const base = { "blueprint.yaml": BLUEPRINT, ...OUTPUT, "cells/.gitkeep": "", "approvals/A-0001.yaml": await approvalRecord() };
   const r = run("plan/W-001", "plan(W-001): first plan", base, { "plans/W-001.yaml": planText(false) });
   assert.ok(r.data.problems.some((p) => /acceptance/i.test(p)), r.seen);
   assert.deepEqual(r.data.cmds, [], r.seen);
@@ -148,14 +161,3 @@ test("plan/W-001 titled plan(W-001): whose planned cell has no acceptance comman
   assert.equal(r.aggregate.status, 1, r.seen);
   assert.equal(r.all.status, 1, r.seen);
 });
-
-// PROBE (temporary)
-test("probe prints counts", () => assert.fail("probe"));
-{
-  const base = { "blueprint.yaml": BLUEPRINT, ...OUTPUT, "approvals/A-0001.yaml": await approvalRecord() };
-  const r = run("plan/W-001", "plan(W-001): first plan", base, { "plans/W-001.yaml": planText(true) });
-  const p = r.data.problems.join("\n");
-  const bits = [/\bcells\b/.test(p), ...((q) => [q.data.problems.length > 0, q.data.cmds.length > 0, q.aggregate.status !== 0, q.all.status !== 0])(run("plan/W-001", "plan(W-001): first plan", { ...base, "cells/.gitkeep": "" }, { "plans/W-001.yaml": planText(true) }))];
-  const mask = bits.reduce((m, b, i) => m + (b ? 1 << i : 0), 0);
-  for (let i = 0; i < mask; i++) test.todo(`probe ${i}`);
-}
