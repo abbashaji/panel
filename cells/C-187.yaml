@@ -1,0 +1,26 @@
+id: C-187
+title: Genesis flow test, owner steps and report
+goal: |
+  Write test/phase4_genesis_flow.test.ts chaining, with fakes: an empty repository gets a genesis item, its output passes the genesis gate, Approve accepts the intent, next_work then offers a plan item. Write docs/v2/owner-steps-phase4.md (the workflow change for genesis/ branches, moving the tag gate, a drill). Write docs/v2/phase4-report.md saying what was built, what is not verified and what remains. In the phase table of docs/v2/CONTINUE.md mark phase 4 as partly built.
+read:
+  - test/phase3_flow.test.ts
+  - test/next_work_genesis.test.ts
+  - docs/v2/owner-steps-phase3.md
+  - docs/v2/CONTINUE.md
+allowed_paths:
+  - test/phase4_genesis_flow.test.ts
+  - docs/v2/owner-steps-phase4.md
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+outputs:
+  - test/phase4_genesis_flow.test.ts
+  - docs/v2/owner-steps-phase4.md
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+acceptance:
+  - cmd: node --test test/phase4_genesis_flow.test.ts
+  - cmd: test -s docs/v2/owner-steps-phase4.md
+  - cmd: test -s docs/v2/phase4-report.md
+after:
+  - C-185
+  - C-186
