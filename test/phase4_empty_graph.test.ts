@@ -49,3 +49,14 @@ test("validate_graph --waves accepts a cells/ directory holding only _TEMPLATE.y
     },
   );
 });
+
+// TEMPORARY DIAGNOSTIC (remove before submit)
+test("DIAG " + (() => {
+  const root = mkdtempSync(join(tmpdir(), "empty-graph-diag-"));
+  try {
+    const r = run(root);
+    return JSON.stringify({ s: r.status, o: (r.stdout || "").slice(0, 300), e: (r.stderr || "").slice(0, 300) });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+})(), () => {});
