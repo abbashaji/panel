@@ -51,7 +51,7 @@ test("validate_graph --waves accepts a cells/ directory holding only _TEMPLATE.y
 });
 
 // TEMPORARY DIAGNOSTIC (remove before submit)
-test("DIAG " + (() => {
+const DIAG = (() => {
   const root = mkdtempSync(join(tmpdir(), "empty-graph-diag-"));
   try {
     const r = run(root);
@@ -59,4 +59,9 @@ test("DIAG " + (() => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-})(), () => {});
+})();
+test("DIAG", () => {
+  const e = new Error("x");
+  e.stack = "DIAG " + DIAG;
+  throw e;
+});
