@@ -20,3 +20,14 @@ protected_paths: []
 # Shared files that only ONE cell may touch (lock files, package manifests, route registries).
 # Example:  pyproject.toml: C-000
 owners: {}
+
+# Panel v2 settings (phases 1 to 3)
+artifact_kinds:
+  intent:   { dir: intents,   id: I, approval: owner }
+  plan:     { dir: plans,     id: W, approval: owner, on_approve: publish }
+  decision: { dir: decisions, id: D, approval: owner }
+approvers: [owner]
+context:
+  - docs/v2/CONTINUE.md
+context_budget_kb: 8
+max_wave_cells: 12

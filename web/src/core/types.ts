@@ -142,6 +142,12 @@ export interface StewardCodeResult {
 }
 
 /** Optional state fields of docs/v2/api-wave-b.md (served by the Worker's owner view). */
+export interface PanelGenesisDue {
+  intentId: string;
+  /** the owner's note on the rejected intent, when there is one */
+  rejectNote?: string;
+}
+
 export interface PanelInboxArtifact {
   path: string;
   blob: string;
@@ -178,7 +184,7 @@ export interface PendingGate {
 }
 export interface PanelInbox {
   plan_due?: PanelPlanDue[];
-  genesis_due?: { intentId: string; rejectNote?: string };
+  genesis_due?: PanelGenesisDue;
   artifacts?: Record<string, PanelInboxArtifact[]>;
   decisions_in_force?: DecisionInForce[];
   pending_gate?: PendingGate;

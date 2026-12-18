@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { URL, fileURLToPath } from "node:url";
 import { blobSha } from "../src/approvals.ts";
 import { COOKIE, makeSession } from "../src/panel/auth.ts";
 import { handleOwnerRoute } from "../src/panel/owner_routes.ts";

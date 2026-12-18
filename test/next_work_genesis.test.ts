@@ -58,7 +58,7 @@ test("installed, no intent, no cells: genesis I-001 is claimed with the intervie
 test("not due with cells, a proposed intent or an accepted intent", async () => {
   const cell = lines("id: C-001", "title: t", "goal: g", "provides:", '  - "src/a.py: def f()"', "allowed_paths: [src/a.py]", "outputs: [src/a.py]", "acceptance:", '  - cmd: "true"');
   const t = intent("I-001");
-  const cases = [{ "cells/C-001.yaml": cell }, { "intents/I-001.md": t }, { "intents/I-001.md": t, ...(await approval("intents/I-001.md", t, "approve")) }];
+  const cases: Record<string, string>[] = [{ "cells/C-001.yaml": cell }, { "intents/I-001.md": t }, { "intents/I-001.md": t, ...(await approval("intents/I-001.md", t, "approve")) }];
   for (const files of cases) {
     const fx = seed(files);
     await handlers(fx).next_work({});
