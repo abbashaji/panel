@@ -1,0 +1,25 @@
+id: C-328
+title: 'Worker action: install the kit, the intent and cells/.gitkeep in one commit'
+type: normal
+goal: |
+  Create src/new_project.ts with three exports. validateIdea(text): normalises line endings to \n and changes nothing else; rejects text that is empty after trimming or longer than 4096 bytes in UTF-8, with a message. buildIntentFile(text): the content of intents/I-001.md, with the idea verbatim under the heading '## Owner''s words', in the intent format of src/genesis.ts (see docs/v2/checks/build-map.md), the text never placed inside front matter. newProject(api, {repo, idea}, deps): refuses a repository that already holds .github/blueprint-kit.version (answer ALREADY_INITIALIZED, and say that kit updates are done by hand), refuses a repository that holds more than a README; otherwise calls initBlueprint with extra_files {intents/I-001.md, cells/.gitkeep} so one install commit holds everything, then reads intents/I-001.md back from main and fails if it differs from what was sent. On success it answers OK and the item id I-001, which next_work offers as the genesis item. It asks for no admin key and holds no credential beyond the api it is given. Write test/new_project_action.test.ts with a fake api (style in docs/v2/checks/build-map.md): size limit 4096 passes and 4097 fails; idea verbatim in the file; one install commit with the three kinds of file; a repository with the marker is refused and nothing is written; a read-back mismatch fails.
+inputs: []
+after:
+  - C-325
+  - C-326
+  - C-327
+provides: []
+read:
+  - docs/v2/checks/build-map.md
+  - docs/v2/decision-new-project.md
+  - src/engine.ts
+  - src/genesis.ts
+allowed_paths:
+  - src/new_project.ts
+  - test/new_project_action.test.ts
+outputs:
+  - src/new_project.ts
+  - test/new_project_action.test.ts
+acceptance:
+  - cmd: node --test test/new_project_action.test.ts
+  - cmd: test -s src/new_project.ts
