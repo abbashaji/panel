@@ -1,23 +1,26 @@
 id: C-325
-title: Propose the New project panel and route design
+title: 'Engine rule: the owner''s words in intents/I-001.md stay unchanged and within 4 KB'
 type: normal
 goal: |
-  Write a proposal, not a decision, for the New project form and its server step, built on the real files in the source map and the checks of this wave. Say which existing files would change and which would be new, how the existing init-blueprint route is reused, and which parts depend on each open choice NP-3, NP-4 and Q7. List the build cells that each option would need, with their paths.
-  Write docs/v2/proposal-new-project-panel.md with the heading '## Open choices'. Fill no Owner choice line. Change no source file. Mark unconfirmed claims UNVERIFIED.
+  Decision N1. The install writes intents/I-001.md with the owner's idea verbatim under the heading '## Owner''s words'; the genesis chat appends its interview below it. Add the gate rule to the genesis validation (engine/genesis_gate.ts; put the size constant 4096 and the block extraction in src/genesis.ts if that is where the intent format lives, see docs/v2/checks/build-map.md). For a genesis PR that touches intents/I-001.md: the block from the line '## Owner''s words' up to the next line starting with '## ' (or the end of the file) must be byte-identical to the same block on main when main has the file, and must be at most 4096 bytes in UTF-8. Report failures in the result style the gate already uses, with a reason naming the rule. When main has no such file the size rule still applies and the identity rule does not. Write test/new_project_intent_rule.test.ts: unchanged block passes; an interview appended after the block passes; an edited word fails; a deleted block fails; a block of 4096 bytes passes and of 4097 fails; multibyte text is counted in bytes; existing genesis gate tests still pass (run test/phase4_genesis_flow.test.ts). Note in your final reply that this change takes effect only when the owner moves the tag gate.
 inputs: []
 after:
   - C-323
-  - C-324
 provides: []
 read:
-  - docs/v2/proposal-new-project.md
+  - docs/v2/checks/build-map.md
   - docs/v2/decision-new-project.md
-  - docs/v2/checks/source-map.md
-  - docs/v2/checks/genesis-start.md
-  - docs/v2/checks/panel-entry.md
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - test/phase4_genesis_flow.test.ts
 allowed_paths:
-  - docs/v2/proposal-new-project-panel.md
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - test/new_project_intent_rule.test.ts
 outputs:
-  - docs/v2/proposal-new-project-panel.md
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - test/new_project_intent_rule.test.ts
 acceptance:
-  - cmd: grep -q '^## Open choices' docs/v2/proposal-new-project-panel.md
+  - cmd: node --test test/new_project_intent_rule.test.ts
+  - cmd: node --test test/phase4_genesis_flow.test.ts

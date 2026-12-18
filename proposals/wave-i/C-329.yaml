@@ -1,0 +1,22 @@
+id: C-329
+title: Panel route POST /panel/api/new-project
+type: normal
+goal: |
+  In src/panel/owner_routes.ts add the route POST /panel/api/new-project with the JSON body {repo, idea}. It authenticates exactly as docs/v2/checks/build-map.md records for the existing owner routes (panel session, and the key the panel already holds for approvals) and adds no further key prompt or key field; if the existing owner-route authentication cannot be satisfied that way, stop with cell_signal feedback and do not invent a mechanism. The repository must pass the same allow-list check as the other owner routes. The route calls newProject from src/new_project.ts and answers with the text result in the style of the init-blueprint route; an invalid idea answers 400 with the validation message; ALREADY_INITIALIZED answers with its message and no write. The route never logs the idea text. Write test/new_project_route.test.ts in the style of the existing route tests: unauthenticated refused; repository outside the allow-list refused; idea of 4097 bytes answers 400; success answers OK with I-001; the existing init-blueprint route still behaves as before.
+inputs: []
+after:
+  - C-328
+provides: []
+read:
+  - docs/v2/checks/build-map.md
+  - src/panel/owner_routes.ts
+  - src/new_project.ts
+allowed_paths:
+  - src/panel/owner_routes.ts
+  - test/new_project_route.test.ts
+outputs:
+  - src/panel/owner_routes.ts
+  - test/new_project_route.test.ts
+acceptance:
+  - cmd: node --test test/new_project_route.test.ts
+  - cmd: grep -q 'new-project' src/panel/owner_routes.ts
