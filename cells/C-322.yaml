@@ -1,0 +1,27 @@
+id: C-322
+title: Re-plan wave I as a build wave now that the New project choices are accepted
+priority: 15
+lease_minutes: 40
+goal: |
+  This is a planning cell. The previous proposal in proposals/wave-i/ was written while every owner choice was open and it collides with the cell ids now in use, so REPLACE it: delete every old file in proposals/wave-i/ and write a new proposal there (PROPOSAL.md and one yaml file per cell). Follow the section 'Planning protocol' of docs/v2/proposals.md exactly.
+  All owner choices of docs/v2/decision-new-project.md are now filled and recorded in docs/v2/decisions.md (accepted 2026-12-12): G1 one gate for cell/, plan/ and genesis/ branches, with the merge passing the subject explicitly (gh pr merge --squash --subject <PR title>); U1 (kit updates by hand, founder migrated once by hand, no Update kit button); N1 (the idea verbatim in intents/I-001.md, 4 KB cap, the install commit includes cells/.gitkeep); P1 (the owner creates the empty repository and adds it to the token; New project does not ask for the admin key again); nothing to build for engine access (abbashaji/panel is public); src/kit.ts is current; no New project button exists yet, build the form and reuse the genesis start card of web/src/inbox/InboxLauncher.tsx. Plan the BUILD of New project from these decisions: the kit template change in src/kit.ts for G1 and --subject; the engine rule that intents/I-001.md stays unchanged and within 4 KB; the Worker action that installs the kit into an empty repository, writes the intent and cells/.gitkeep in one install commit and starts the genesis item; the web New project form reusing the genesis start card; tests for each. Live workflow files and blueprint.yaml are protected, so every such change is written as an exact owner step in one owner-steps document, never as a cell output. Facts that only GitHub or the owner can show (branch protection and required checks on a new repository, token grants) become a short owner checklist in that same document, not research cells. Use docs/v2/checks/source-map.md for real source paths in read lists; if a path is missing there, plan a small check cell instead of guessing. The deployed Worker is still v1.1.0 until the owner releases the next version, so plan against main and say so in PROPOSAL.md.
+  The protocol, repeated: plan at most 10 cells plus the closing cell titled 'Plan wave J ...' that repeats this protocol for what remains; every cell self-sufficient (goal, read list, allowed_paths, at most 8 outputs, acceptance runnable by a plain shell on the CI runner); parallel cells never share paths and a cell touching a file owned by an older merged cell depends on it; never put protected paths in allowed_paths; cells never decide; ids start after C-322; write only under proposals/wave-i/ and run nothing else. The owner publishes from the panel; you never publish and never ask anyone for a code or a key.
+after:
+  - C-320
+  - C-321
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - docs/v2/phase4-report.md
+  - docs/v2/proposals.md
+  - docs/v2/proposal-new-project.md
+  - docs/v2/decision-new-project.md
+  - docs/v2/checks/source-map.md
+allowed_paths:
+  - proposals/wave-i/
+outputs:
+  - proposals/wave-i/PROPOSAL.md
+acceptance:
+  - cmd: node engine/validate_proposal.ts proposals/wave-i
+  - cmd: test -s proposals/wave-i/PROPOSAL.md
