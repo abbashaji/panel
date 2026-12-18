@@ -1,24 +1,46 @@
 id: C-323
-title: Check the genesis start path
+title: Check the real paths and facts the New project build needs
 type: normal
 goal: |
-  Read-only check of what happens after an install. Answer from source: how the panel state sets inbox.genesis_due, which link startPath builds, and whether a handler for /go/ exists and where.
-  Write docs/v2/checks/genesis-start.md with the headings '## Answer' and '## Evidence', citing file and line. Mark anything not found as UNVERIFIED. Change no source file and decide nothing.
+  Write docs/v2/checks/build-map.md. Read-only research: change no source file and decide nothing. Mark anything you could not confirm in the files you read as UNVERIFIED. Give every fact as path:line. The file must contain these headings, each with its facts:
+  '## Paths': the real path and the exported names of the gate dispatch for branch prefixes and PR titles (engine/gate.ts), of the genesis PR validation (engine/genesis_gate.ts) including how the version of a file on main is available to it, of the intent format and size limits (src/genesis.ts), of the file that decides whether next_work offers a genesis item (imported at src/tools.ts:13; give its exact path), the signature and behaviour of initBlueprint (src/engine.ts), and the trigger condition line and the merge command line of the CELL_GATE template in src/kit.ts.
+  '## Test conventions': how test/phase4_genesis_flow.test.ts builds its fakes of the GitHub API, its import style, and the shell command that runs one test file.
+  '## Auth of owner routes': how src/panel/owner_routes.ts authenticates a request (cookie, admin key in the body or not), how web/src/inbox/api.ts sends it, and where the web app holds the key typed for approvals.
+  '## Genesis due': whether next_work offers the genesis item when intents/I-001.md exists without approval and cells/ holds only .gitkeep, and how inbox.genesis_due is computed in src/panel/state.ts.
+  '## Web checks': the test and typecheck commands in web/package.json, and whether node can import web/src/inbox/genesis_model.ts as a plain TypeScript file.
+  '## Live workflow': the exact lines of .github/workflows/cell-gate.yml holding the trigger condition and the merge command.
+  Keep the file under 120 lines.
 inputs: []
 after:
   - C-320
+  - C-321
 provides: []
 read:
   - docs/v2/checks/source-map.md
+  - docs/v2/decision-new-project.md
+  - engine/gate.ts
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - src/tools.ts
+  - src/engine.ts
+  - src/kit.ts
+  - src/panel/owner_routes.ts
   - src/panel/state.ts
-  - src/auth.ts
-  - src/index.ts
+  - web/src/inbox/api.ts
   - web/src/inbox/genesis_model.ts
-  - web/src/inbox/InboxSection.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/package.json
+  - .github/workflows/cell-gate.yml
+  - test/phase4_genesis_flow.test.ts
 allowed_paths:
-  - docs/v2/checks/genesis-start.md
+  - docs/v2/checks/build-map.md
 outputs:
-  - docs/v2/checks/genesis-start.md
+  - docs/v2/checks/build-map.md
 acceptance:
-  - cmd: grep -q '^## Answer' docs/v2/checks/genesis-start.md
-  - cmd: grep -q '^## Evidence' docs/v2/checks/genesis-start.md
+  - cmd: test -s docs/v2/checks/build-map.md
+  - cmd: grep -q '^## Paths' docs/v2/checks/build-map.md
+  - cmd: grep -q '^## Test conventions' docs/v2/checks/build-map.md
+  - cmd: grep -q '^## Auth of owner routes' docs/v2/checks/build-map.md
+  - cmd: grep -q '^## Genesis due' docs/v2/checks/build-map.md
+  - cmd: grep -q '^## Web checks' docs/v2/checks/build-map.md
+  - cmd: grep -q '^## Live workflow' docs/v2/checks/build-map.md

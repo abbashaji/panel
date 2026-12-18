@@ -1,29 +1,47 @@
-# Wave I: facts and design for New project
+# Wave I: build New project
 
 Final: no
 
-## Why there is no New project build cell
+## Basis
 
-Every `Owner choice:` line in `docs/v2/decision-new-project.md` is empty, so NP-1 to NP-6 and Q7 are open. Cells never decide. This wave only does work that holds under any choice: close facts that source and tests can show, write the panel and route design with the choices left open, and give the owner a short list.
+All owner choices of `docs/v2/decision-new-project.md` are filled and recorded in `docs/v2/decisions.md` (accepted 2026-12-12): G1 (one gate for `cell/`, `plan/`, `genesis/`; the merge passes `--subject <PR title>`), U1 (kit updates by hand, `founder` migrated once by hand, no Update kit button), N1 (the idea verbatim in `intents/I-001.md`, 4 KB cap, the install commit includes `cells/.gitkeep`), P1 (the owner creates the empty repository and adds it to the token; New project does not ask for the admin key again). Engine access needs no build: `abbashaji/panel` is public. `src/kit.ts` is current. No New project button exists yet; the form is new and reuses the genesis start card.
+
+This wave is planned against `main`. The deployed Worker is still v1.1.0 until the owner releases the next version, so nothing below is live until the owner releases it and moves the gate tag (see the owner steps cell).
 
 ## Cells
 
 | id | title | depends on | outputs |
 |---|---|---|---|
-| C-321 | Check how the gate treats a PR with no acceptance commands | - | docs/v2/checks/empty-matrix.md |
-| C-322 | Test a first plan PR on a freshly installed base | C-312 and the older cells that own test/ | test/phase4_gate_command.test.ts, docs/v2/checks/gate-command.md |
-| C-323 | Check the genesis start path | - | docs/v2/checks/genesis-start.md |
-| C-324 | Check the unread panel files for New project | - | docs/v2/checks/panel-entry.md |
-| C-325 | Propose the New project panel and route design | C-323, C-324 | docs/v2/proposal-new-project-panel.md |
-| C-326 | Owner checklist after wave I | C-321, C-322, C-325 | docs/v2/owner-steps-phase4-wave-i.md |
-| C-327 | Plan wave J | C-326 | proposals/wave-j/PROPOSAL.md |
+| C-323 | Check the real paths and facts the New project build needs | C-320, C-321 | docs/v2/checks/build-map.md |
+| C-324 | Kit template: one gate for cell/, plan/ and genesis/, and merge with --subject | C-323 | src/kit.ts, test/new_project_kit.test.ts |
+| C-325 | Engine rule: the owner's words in intents/I-001.md stay unchanged and within 4 KB | C-323 | engine/genesis_gate.ts, src/genesis.ts, test/new_project_intent_rule.test.ts |
+| C-326 | Install commit can carry extra files | C-323 | src/engine.ts, test/new_project_install.test.ts |
+| C-327 | Genesis is offered for a seeded, unapproved intent | C-323 | src/next_work_genesis.ts, test/new_project_genesis_offer.test.ts |
+| C-328 | Worker action: install the kit, the intent and cells/.gitkeep in one commit | C-325, C-326, C-327 | src/new_project.ts, test/new_project_action.test.ts |
+| C-329 | Panel route POST /panel/api/new-project | C-328 | src/panel/owner_routes.ts, test/new_project_route.test.ts |
+| C-330 | Panel New project form reusing the genesis start card | C-329 | web/src/inbox/new_project_model.ts, web/src/inbox/api.ts, web/src/inbox/NewProject.tsx, web/src/inbox/InboxLauncher.tsx, test/new_project_model.test.ts |
+| C-331 | Flow test from form body to an accepted genesis PR | C-324, C-325, C-327, C-328 | test/new_project_flow.test.ts |
+| C-332 | Owner steps document: protected edits, checklist, drill | C-324, C-325, C-330, C-331 | docs/v2/owner-steps-new-project.md |
+| C-333 | Plan wave J | C-332 | proposals/wave-j/PROPOSAL.md |
 
-## What remains of phase 4 after this wave
+C-324, C-325, C-326 and C-327 run in parallel after C-323; their paths are disjoint. C-331 runs in parallel with C-329 and C-330.
 
-- The New project form and its install step, after NP-3, NP-4 and Q7.
-- The kit gate condition in `src/kit.ts`, after NP-1. Update kit, after NP-2. Engine access, after NP-5. Kit text, after NP-6.
-- The owner steps in `owner-steps-phase4-wave-f.md`, the drill, and the closing phase 4 report with the CONTINUE table update.
+## Where each part of the request is planned
 
-## Path note
+- Kit template change for G1 and `--subject`: C-324.
+- Engine rule for `intents/I-001.md` (unchanged, 4 KB): C-325.
+- Worker action (install commit with kit, intent and `cells/.gitkeep`, then genesis start): C-326, C-327, C-328, C-329.
+- Web form reusing the genesis start card: C-330.
+- Tests: one test file in every build cell, plus the flow test C-331. Web rendering is not run by CI (no verified web test command); the owner drill checks it.
+- Protected files (`.github/workflows/*`, `blueprint.yaml`): no cell writes them. Every such change is an exact owner step in C-332, together with the short owner checklist for GitHub facts (branch protection and required checks on a new repository, token grants).
 
-`docs/v2/checks/source-map.md` lists no `engine/`, `test/` or workflow files. C-321 and C-322 take those paths from `phase4-report.md`, `proposal-new-project.md` and `decision-new-project.md`, which name them. If one is missing, the cell records it and does not guess.
+## Risks the cells will show
+
+- `next_work` is documented to offer genesis to a repository with no cells and no intent, but N1 installs an intent. C-323 records how the code behaves; C-327 makes the offer work for a seeded, unapproved intent.
+- Paths of engine, test and web files that `docs/v2/checks/source-map.md` does not list come from `phase4-report.md` and the source map text. C-323 confirms them. The path `src/next_work_genesis.ts` is inferred from the import at `src/tools.ts:13`; if C-323 shows another path, C-327 reports it by feedback and does not guess.
+- Files this wave edits were created by older merged cells. Every build cell depends on C-323, which depends on C-320 and C-321, the latest merged cells; the plan validator reports any missing dependency on publish.
+- Engine changes (C-325) take effect only when the owner moves the tag `gate`.
+
+## What remains after this wave
+
+Owner drill and release of v1.2.0; migrating `founder` by hand (U1); the phase 4 closing report and the `CONTINUE.md` table update. The Update kit button waits until more than two repositories exist. C-333 plans these as wave J.

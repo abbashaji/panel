@@ -1,24 +1,23 @@
 id: C-324
-title: Check the unread panel files for New project
+title: 'Kit template: one gate for cell/, plan/ and genesis/, and merge with --subject'
 type: normal
 goal: |
-  The source map answered that no New project control exists but left files unread. Read those listed below and say whether any of them holds a create or install control or calls init-blueprint. Record the PanelState fields a New project card would need and where an unselected repository is handled.
-  Write docs/v2/checks/panel-entry.md with the headings '## Answer' and '## Evidence', citing file and line. Mark anything not checked as UNVERIFIED. Change no source file and decide nothing.
+  Decision G1 and its --subject rule, in the kit template of src/kit.ts only. (1) The CELL_GATE template starts the gate for head branches that begin with cell/, plan/ or genesis/ (today only cell/). (2) Its merge step runs gh pr merge --squash --subject with the PR title, taken from an environment variable set from the pull request event (never interpolate the title into the shell text). (3) The documentation of the title input in the cell-checks template names the three title forms cell(C-NNN):, plan(W-NNN): and genesis(I-NNN):. (4) KIT_VERSION gets a new unique value. Change nothing else in src/kit.ts: no Python references, no new files in kitFiles(). Write test/new_project_kit.test.ts: import kitFiles from ../src/kit.ts (see docs/v2/checks/build-map.md for the params and the test command) and assert the three prefixes in the gate file, the --subject merge with the title from an env variable, no inline title interpolation in a run line, the new KIT_VERSION differing from c4a81d5e, and that kitFiles() still returns the same eight paths.
 inputs: []
 after:
-  - C-320
+  - C-323
 provides: []
 read:
-  - docs/v2/checks/source-map.md
-  - web/src/launch/index.tsx
-  - web/src/shell/ProposalsCard.tsx
-  - web/src/core/store.tsx
-  - web/src/core/types.ts
-  - src/panel/types.ts
+  - docs/v2/checks/build-map.md
+  - docs/v2/decision-new-project.md
+  - src/kit.ts
 allowed_paths:
-  - docs/v2/checks/panel-entry.md
+  - src/kit.ts
+  - test/new_project_kit.test.ts
 outputs:
-  - docs/v2/checks/panel-entry.md
+  - src/kit.ts
+  - test/new_project_kit.test.ts
 acceptance:
-  - cmd: grep -q '^## Answer' docs/v2/checks/panel-entry.md
-  - cmd: grep -q '^## Evidence' docs/v2/checks/panel-entry.md
+  - cmd: node --test test/new_project_kit.test.ts
+  - cmd: grep -q 'genesis/' src/kit.ts
+  - cmd: grep -q -- '--subject' src/kit.ts
