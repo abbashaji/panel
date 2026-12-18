@@ -12,7 +12,7 @@ This wave is planned against `main`. The deployed Worker is still v1.1.0 until t
 
 | id | title | depends on | outputs |
 |---|---|---|---|
-| C-323 | Check the real paths and facts the New project build needs | C-320, C-321 | docs/v2/checks/build-map.md |
+| C-323 | Check the real paths and facts the New project build needs | C-184, C-185, C-188, C-190, C-320, C-321 | docs/v2/checks/build-map.md |
 | C-324 | Kit template: one gate for cell/, plan/ and genesis/, and merge with --subject | C-323 | src/kit.ts, test/new_project_kit.test.ts |
 | C-325 | Engine rule: the owner's words in intents/I-001.md stay unchanged and within 4 KB | C-323 | engine/genesis_gate.ts, src/genesis.ts, test/new_project_intent_rule.test.ts |
 | C-326 | Install commit can carry extra files | C-323 | src/engine.ts, test/new_project_install.test.ts |
@@ -39,7 +39,7 @@ C-324, C-325, C-326 and C-327 run in parallel after C-323; their paths are disjo
 
 - `next_work` is documented to offer genesis to a repository with no cells and no intent, but N1 installs an intent. C-323 records how the code behaves; C-327 makes the offer work for a seeded, unapproved intent.
 - Paths of engine, test and web files that `docs/v2/checks/source-map.md` does not list come from `phase4-report.md` and the source map text. C-323 confirms them. The path `src/next_work_genesis.ts` is inferred from the import at `src/tools.ts:13`; if C-323 shows another path, C-327 reports it by feedback and does not guess.
-- Files this wave edits were created by older merged cells. Every build cell depends on C-323, which depends on C-320 and C-321, the latest merged cells; the plan validator reports any missing dependency on publish.
+- Files this wave edits were created by older merged cells. Every build cell depends on C-323, which depends on C-184, C-185, C-188 and C-190 (older cells whose paths cover src/, test/ and web/src/inbox/, named by the validator) and on C-320 and C-321. The validator passed with these edges.
 - Engine changes (C-325) take effect only when the owner moves the tag `gate`.
 
 ## What remains after this wave
