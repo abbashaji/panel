@@ -1,0 +1,22 @@
+id: C-120
+title: Record the v1.2.0 release checklist (first cell through the freshly pinned gate)
+priority: 20
+lease_minutes: 30
+goal: |
+  Write docs/v2/release-v1.2.0-steps.md, the repository record of the release of phases 1 to 3 as one release (v1.1.0 was already used by phase 0). Section '## Done' (2026-12-12, by the owner with the prepared script): the gate tag moved to the reviewed commit 3a432fd after a review of the 14 files the gate executes; one commit 9eb303c with the settings block in blueprint.yaml (artifact_kinds, approvers, context, context_budget_kb, max_wave_cells), the next_work wording in BLUEPRINT.md, the cell-gate.yml trigger for cell/, plan/ and genesis/ branches, and six small fixes (web type PanelGenesisDue, five test type errors). Section '## Remaining' as a numbered list: 1 staging check (deploy/staging/OWNER-STEPS.md, then the five checks of step 4 in docs/v2/owner-steps-phase2.md); 2 release: git tag v1.2.0 on the main commit, git push origin v1.2.0, then bash scripts/release.sh from the tagged commit (Git Bash or WSL); 3 in a fresh chat confirm that next_work exists, otherwise remove and re-add the connector; 4 in the panel Inbox approve decisions D-001 to D-008 with the key typed in the panel, then add the closing line of step 4 in docs/v2/owner-steps-phase1.md to docs/decisions.md; 5 set the launcher stored prompt to exactly 'Call next_work and follow it.'; 6 rotate the admin key (npx wrangler secret put ADMIN_TOKEN), because after the release no connector tool takes it; 7 run docs/v2/phase1-drill.md, phase2-drill.md and phase3-drill.md and record the results; 8 publish the wave I proposal (re-planned by C-322) with the Publish button of the panel. Section '## Known follow-ups': add an lstat symlink check to engine/plan_gate.ts like engine/genesis_gate.ts has; pass --subject to gh pr merge in the kit template and workflow (decision NP-1); include src/genesis.ts, src/intent.ts, src/plan_bundle.ts and src/proposals.ts in the gate-review file list of the owner-steps documents, since the gate imports them. Plain Markdown, under 60 lines.
+after:
+  - C-322
+read:
+  - docs/v2/owner-steps-phase1.md
+  - docs/v2/owner-steps-phase2.md
+  - docs/v2/owner-steps-phase3.md
+allowed_paths:
+  - docs/v2/release-v1.2.0-steps.md
+outputs:
+  - docs/v2/release-v1.2.0-steps.md
+acceptance:
+  - cmd: |
+      f=docs/v2/release-v1.2.0-steps.md
+      test -s $f
+      for s in 'Done' 'Remaining' 'Known follow-ups'; do grep -q "## $s" $f || { echo missing $s; exit 1; }; done
+      test $(wc -l < $f) -le 60
