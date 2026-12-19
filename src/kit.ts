@@ -1,7 +1,7 @@
 // The Blueprint Kit that init_blueprint installs. Edited by hand: scripts/embed_kit.py regenerates the old Python kit, do not run it.
 // The workflows check the engine out from a git tag (kit parameters KIT_ENGINE_REPO and KIT_ENGINE_TAG) and run
 // `node gate/engine/gate.ts`; the plan and the config are read from the default branch. No Python tool is part of the kit.
-export const KIT_VERSION = "c4a81d5e";
+export const KIT_VERSION = "e7b3a915";
 /** Defaults of the kit parameters: the repository and the git tag the engine is checked out from. */
 export const KIT_ENGINE_REPO = "abbashaji/panel";
 export const KIT_ENGINE_TAG = "gate";
@@ -53,7 +53,7 @@ on:
         type: string
         default: ""
       title:
-        description: PR title (must start with cell(C-NNN):)
+        description: PR title (must start with cell(C-NNN):, plan(W-NNN): or genesis(I-NNN):)
         type: string
         required: true
       pr_number:
@@ -207,6 +207,7 @@ jobs:
       GH_TOKEN: @{{ github.token }}
       PR_NUMBER: @{{ inputs.pr_number }}
       HEAD_SHA: @{{ inputs.sha }}
+      PR_TITLE: @{{ inputs.title }}
     steps:
       - name: Trusted checkout (plan and config; the agent's code is never run in this job)
         uses: actions/checkout@v4
@@ -269,7 +270,7 @@ jobs:
           for attempt in 1 2 3 4 5 6; do
             state=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state || echo UNKNOWN)
             if [ "$state" = "MERGED" ]; then merged=1; break; fi
-            if gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"; then
+            if gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --subject "$PR_TITLE" --delete-branch --match-head-commit "$HEAD_SHA"; then
               merged=1; break
             fi
             echo "merge attempt $attempt failed; retrying"
@@ -309,7 +310,7 @@ concurrency:
 
 jobs:
   gate:
-    if: startsWith(github.head_ref, 'cell/') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (startsWith(github.head_ref, 'cell/') || startsWith(github.head_ref, 'plan/') || startsWith(github.head_ref, 'genesis/')) && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: write
       pull-requests: write
