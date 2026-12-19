@@ -39,12 +39,35 @@ function settingsOf(blueprint: string | null, id: string): Settings {
   return { config, context, budgetKb: kb > 0 ? kb : DEFAULT_BUDGET_KB, files: [...new Set([`intents/${id}.md`, ...context])] };
 }
 
-async function dueOf(api: GitHubApi, repo: string, opts: EngineOptions, config: unknown): Promise<GenesisDueResult | null> {
+// Subjects of main's recent commits that start with genesis(I-NNN):. null = history unreadable (fail closed: counts as merged).
+async function mergedSubjects(api: GitHubApi, repo: string, opts: EngineOptions): Promise<Set<string> | null> {
+  const out = new Set<string>();
+  try {
+    for (const c of (await api.branchCommits(repo, opts.mainBranch, 1, 100)) ?? []) {
+      const m = /^genesis\((I-\d{3,})\):/.exec(String(c.message ?? "").split(NL)[0]);
+      if (m) out.add(m[1]);
+    }
+  } catch {
+    return null;
+  }
+  return out;
+}
+
+async function genesisMerged(api: GitHubApi, repo: string, id: string, subjects: Set<string> | null): Promise<boolean> {
+  if (subjects === null || subjects.has(id)) return true;
+  try {
+    return (await api.findPr(repo, genesisBranchOf(id)))?.merged === true;
+  } catch {
+    return true;
+  }
+}
+
+async function dueOf(api: GitHubApi, repo: string, opts: EngineOptions, config: unknown): Promise<{ res: GenesisDueResult; seeded: boolean } | null> {
   if (!api.listTree) return null;
   const main = opts.mainBranch;
   const files = treeFiles((await api.listTree(repo, main)).entries);
   const paths = Object.keys(files);
-  if (paths.some((p) => /^cells\/[^_/][^/]*$/.test(p))) return null;
+  if (paths.some((p) => /^cells\/[^_./][^/]*$/.test(p))) return null;
   const approvalPaths = paths.filter((p) => p.startsWith(APPROVALS_DIR) && /[.]ya?ml$/.test(p)).sort();
   const texts = approvalPaths.length ? await api.readFiles(repo, main, approvalPaths) : {};
   const approvals: Approval[] = [];
@@ -55,6 +78,8 @@ async function dueOf(api: GitHubApi, repo: string, opts: EngineOptions, config: 
   }
   const configured = approversOf(config);
   const approvers = configured.length ? configured : DEFAULT_APPROVERS;
+  const subjects = await mergedSubjects(api, repo, opts);
+  const seededIds = new Set<string>();
   const intents: GenesisDueIntent[] = [];
   for (const p of paths) {
     const m = INTENT_RE.exec(p);
@@ -65,16 +90,21 @@ async function dueOf(api: GitHubApi, repo: string, opts: EngineOptions, config: 
       const d = best ? Date.parse(a.at) - Date.parse(best.at) || (a.id > best.id ? 1 : -1) : 1;
       if (d > 0) best = a;
     }
-    if (!best) intents.push({ id: m[1], status: "proposed" });
+    if (!best) {
+      // An unapproved intent that no merged genesis wrote was seeded by the owner: it still needs its genesis item.
+      if (await genesisMerged(api, repo, m[1], subjects)) intents.push({ id: m[1], status: "proposed" });
+      else seededIds.add(m[1]);
+    }
     else if (best.verdict === "approve") intents.push({ id: m[1], status: "accepted" });
     else intents.push({ id: m[1], status: "rejected", ...(best.note ? { rejectNote: best.note } : {}) });
   }
-  return genesisDue({ intents, existingCellIds: [] });
+  const res = genesisDue({ intents, existingCellIds: [] });
+  return res ? { res, seeded: seededIds.has(res.intentId) } : null;
 }
 
 const quote = (s: string): string => s.split(NL).map((l) => `> ${l}`).join(NL);
 
-function body(res: GenesisDueResult, s: Settings, repo: string): string {
+function body(res: GenesisDueResult, s: Settings, repo: string, seeded: boolean): string {
   const id = res.intentId;
   const out = [
     `GENESIS ${id}. Branch ${genesisBranchOf(id)}. Repo ${repo}.`,
@@ -91,7 +121,9 @@ function body(res: GenesisDueResult, s: Settings, repo: string): string {
     "4. non-goals: what is deliberately left out",
     "5. success test: how they will know it works",
     "",
-    `intents/${id}.md starts with a front matter block between --- lines holding id (${id}), kind (intent) and title, followed by their answers.`,
+    seeded
+      ? `Read the owner's words in intents/${id}.md, run the interview, append it below the '## Owner's words' block and never edit that block.`
+      : `intents/${id}.md starts with a front matter block between --- lines holding id (${id}), kind (intent) and title, followed by their answers.`,
     s.context.length ? `Every context file listed above must exist and not be empty; together they must stay within ${s.budgetKb} KB.` : "blueprint.yaml names no context files: the intent is the only file.",
     `Write with apply_changes (cell_id ${id}, base from the first line, next: the exact next step), then call submit_cell with cell_id ${id}. Call read_files without cell_id. The owner approves or rejects the intent.`,
   );
@@ -102,8 +134,9 @@ export async function claimGenesisWork(a: { api: GitHubApi; repo: string; opts: 
   const { api, repo, opts, kv, who } = a;
   const snap = await freshSnapshot(api, repo, opts, 0);
   if (typeof snap === "string" || snap.blueprint === null) return null;
-  const res = await dueOf(api, repo, opts, settingsOf(snap.blueprint, "I-001").config);
-  if (!res) return null;
+  const due = await dueOf(api, repo, opts, settingsOf(snap.blueprint, "I-001").config);
+  if (!due) return null;
+  const res = due.res;
   const id = res.intentId;
   const branch = genesisBranchOf(id);
   const lease = loadConfig(snap.blueprint).cfg.lease_minutes;
@@ -142,7 +175,7 @@ export async function claimGenesisWork(a: { api: GitHubApi; repo: string; opts: 
     }
   }
   const head = `${verb} ${id} base=${short(tip)} repo=${repo}${verb === "RESUME" ? ` on ${branch}${attempt > 0 ? ` attempt ${attempt}` : ""}` : ""} (lease ${lease} min, renewed by every apply_changes)`;
-  return withProject(api, repo, opts, `${head}${NL}${NL}${body(res, settingsOf(snap.blueprint, id), repo)}`);
+  return withProject(api, repo, opts, `${head}${NL}${NL}${body(res, settingsOf(snap.blueprint, id), repo, due.seeded)}`);
 }
 
 export async function genesisApply(api: GitHubApi, repo: string, opts: EngineOptions, args: { cell_id: string; base: string; message: string; next: string; ops: Op[] }): Promise<string> {
