@@ -68,6 +68,13 @@ test("idea of 4097 bytes answers 400 with the validation message", async () => {
   assert.equal(f.installs.length, 0);
 });
 
+test("idea of exactly 4096 bytes is accepted", async () => {
+  const f = fake();
+  const res = await call(PATH, { repo: REPO, idea: "a".repeat(4096), admin_key: KEY }, { api: f.api, opts, newProjectInit: f.newProjectInit });
+  assert.equal(res.status, 200);
+  assert.equal(f.installs.length, 1);
+});
+
 test("success answers OK with I-001 and writes the intent once", async () => {
   const f = fake();
   const res = await call(PATH, { repo: REPO, idea: "A small panel for my notes.", admin_key: KEY }, { api: f.api, opts, newProjectInit: f.newProjectInit });
@@ -102,24 +109,3 @@ test("init-blueprint still behaves as before", async () => {
   assert.deepEqual(await res.json(), { ok: true, result: "OK installed" });
   assert.deepEqual(seen, [{ repo: REPO, upgrade: true }]);
 });
-
-// TEMPORARY DIAG (remove before submit): one line with each scenario's status and start of body.
-const diag: Record<string, string> = {};
-{
-  const f = fake();
-  const deps = { api: f.api, opts, newProjectInit: f.newProjectInit };
-  const grab = async (label: string, p: Promise<Response>) => {
-    try {
-      const r = await p;
-      diag[label] = `${r.status}:${(await r.text()).slice(0, 70).replace(/[^\w:,{}\/ .-]/g, "")}`;
-    } catch (e) {
-      diag[label] = `THROW ${String((e as Error).message).slice(0, 70)}`;
-    }
-  };
-  await grab("unauth", call(PATH, { repo: REPO, idea: "x", admin_key: KEY }, deps, false));
-  await grab("nokey", call(PATH, { repo: REPO, idea: "x" }, deps));
-  await grab("badrepo", call(PATH, { repo: "someone/else", idea: "x", admin_key: KEY }, deps));
-  await grab("big", call(PATH, { repo: REPO, idea: "a".repeat(4097), admin_key: KEY }, deps));
-  await grab("ok", call(PATH, { repo: REPO, idea: "x", admin_key: KEY }, deps));
-}
-test(`DIAG ${JSON.stringify(diag)}`, () => {});

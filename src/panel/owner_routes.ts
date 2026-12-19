@@ -95,12 +95,41 @@ function engineCalls(env: PanelEnv, api: GitHubApi, repo: string, opts: EngineOp
   };
 }
 
+/** new-project carries an idea of up to 4096 bytes plus JSON overhead, so it reads up to 16 KiB; every other route keeps readBounded. */
+const NEW_PROJECT_BODY_MAX = 16 * 1024;
+
+async function readBodyUpTo(req: Request, max: number): Promise<string | null> {
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > max) return null;
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return new TextDecoder().decode(all);
+}
+
 export async function handleOwnerRoute(req: Request, env: PanelEnv, path: string, deps: OwnerDeps = {}): Promise<Response | null> {
   if (!OWNED.has(path)) return null;
   const denied = await requirePanelAuth(req, env);
   if (denied) return denied;
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, { allow: "POST" });
-  const raw = await readBounded(req);
+  const raw = path === `${P}new-project` ? await readBodyUpTo(req, NEW_PROJECT_BODY_MAX) : await readBounded(req);
   if (raw === null) return json(413, { error: "body_too_large" });
   let body: any;
   try {
