@@ -58,7 +58,12 @@ export function genesisCheck(
   }
   problems.push(...approvalProblems(trusted, changed));
 
-  const result = validateGenesisOutput({ itemId: iid, ...readContext(trusted), files });
+  // The intent as it is on main (the trusted base checkout), for the owner's-words identity rule.
+  const basePath = join(trusted, "intents", `${iid}.md`);
+  const baseStat = lstatSync(basePath, { throwIfNoEntry: false });
+  const baseIntent = baseStat?.isFile() ? readFileSync(basePath, "utf8") : null;
+
+  const result = validateGenesisOutput({ itemId: iid, ...readContext(trusted), files, baseIntent });
   if (!result.ok) problems.push(...result.errors);
   return { cid: iid, cell: null, problems, cfg };
 }
