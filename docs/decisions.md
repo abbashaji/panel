@@ -11,3 +11,4 @@ Source of truth: the Blueprint Panel build plan (blueprint-panel-build-plan.md).
 - Browser data (profiles, cookies, history) never reaches a web page or service.
 - Status colors: done #3DD6A3, running #5B9DFF, ready #FFC857, waiting #9AA3B8, expired #FF6B5E, needs_human #C792FF, needs_split #FF8FB1. Every status also has an icon and a text label.
 - CI setup (`.github/blueprint-setup.sh`) runs `npm ci` at the root and `npm --prefix web install` when `web/package.json` exists. Agents cannot run npm, so they never commit lockfiles for `web/`.
+Closed on 2026-12-16: decisions are accepted artifacts in decisions/ (D-001 and following), approved in the panel. Nothing is added to this log after this line.
