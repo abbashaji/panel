@@ -1,4 +1,5 @@
 // Owner routes of docs/v2/api-wave-b.md. The admin key goes only into a request body; it is never stored.
+import type { NewProjectBody } from "./new_project_model";
 
 export interface Answer {
   status: number;
@@ -22,6 +23,11 @@ export async function ownerPost(path: string, body: unknown): Promise<Answer> {
     /* not JSON */
   }
   return { status: res.status, ok: res.ok && data.ok !== false, data };
+}
+
+/** Creates the project: POST /panel/api/new-project. The body carries the repository and the idea, never a key. */
+export function newProject(body: NewProjectBody): Promise<Answer> {
+  return ownerPost("/new-project", body);
 }
 
 export function failure(a: Answer): string {
