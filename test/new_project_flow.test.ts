@@ -64,3 +64,86 @@ function gate(base: Record<string, string>, changes: Record<string, string>) {
   git("commit", "-q", "-m", "pr");
   return staticCheckAny(trusted, work, "genesis/I-001", "genesis(I-001): an idea", "main", false);
 }
+
+test("form body -> install commit -> genesis item -> genesis gate; a second install is refused", async () => {
+  engine.clearPlanCache();
+  const fake = new FakeGitHub();
+  let n = 0;
+  const opts: engine.EngineOptions = { mainBranch: "main", historyPages: 5, now: () => fake.clock, sleep: async (ms) => fake.tick(ms), uuid: () => `u${++n}` };
+
+  // 1. the request body goes to newProject on an empty repository
+  const form = JSON.parse(JSON.stringify({ repo: REPO, idea: IDEA }));
+  const made = await newProject(fake, { repo: form.repo, idea: form.idea }, { opts });
+  assert.equal(made.answer, "OK", made.message);
+  assert.equal(made.itemId, "I-001");
+  patchListTree(fake);
+
+  // 2. exactly one commit holds the kit, the intent and cells/.gitkeep
+  const installs = [...fake.commits.values()].filter((c: any) => (fake.trees.get(c.tree) as any)?.[INTENT_PATH] !== undefined);
+  assert.equal(installs.length, 1, "one install commit");
+  const tree = mainTree(fake);
+  assert.equal(tree[INTENT_PATH], buildIntentFile(IDEA));
+  assert.ok(tree[INTENT_PATH].includes(IDEA), "the idea is verbatim");
+  assert.ok(CELLS_KEEP_PATH in tree, "cells/.gitkeep");
+  const kit: any = await import("../src/kit.ts");
+  const kf: any = kit.KIT_FILES;
+  const kitPaths: string[] = kf
+    ? Array.isArray(kf) ? kf.map((e: any) => (typeof e === "string" ? e : e.path ?? e[0])) : kf instanceof Map ? [...kf.keys()] : Object.keys(kf)
+    : ["blueprint.yaml", "cells/_TEMPLATE.yaml", "docs/decisions.md"];
+  for (const p of [...kitPaths, KIT_MARKER]) assert.ok(p in tree, `kit file installed: ${p}`);
+
+  // 3. the gate template in the installed kit starts for cell/, plan/ and genesis/ and merges with --subject
+  const gateFiles = Object.entries(tree).filter(([p, t]) => p.startsWith(".github/") && t.includes("startsWith(github.head_ref, 'cell/')"));
+  assert.ok(gateFiles.length >= 1, "a workflow starts for cell/");
+  for (const [p, t] of gateFiles) {
+    assert.ok(t.includes("startsWith(github.head_ref, 'plan/')"), `${p} starts for plan/`);
+    assert.ok(t.includes("startsWith(github.head_ref, 'genesis/')"), `${p} starts for genesis/`);
+  }
+  assert.ok(Object.entries(tree).some(([p, t]) => p.startsWith(".github/") && t.includes("--subject")), "the merge uses --subject");
+
+  // 4. next_work offers the genesis item I-001 for the seeded, unapproved intent
+  const env: any = { PANEL_TOKEN: "pw", ADMIN_TOKEN: "k3y-Zq9-unique-admin-secret", ALLOWED_REPOS: REPO, DEFAULT_REPO: REPO, GITHUB_TOKEN: "x" };
+  const h = toolHandlers(env, opts, () => fake, { name: "alice", repos: [REPO] });
+  const claim = await h.next_work({});
+  assert.ok(claim.startsWith("CLAIMED I-001 base="), claim);
+  const base = /base=([0-9a-f]+)/.exec(claim)![1];
+
+  // 5. a genesis change appends an interview below the owner's words and passes the gate
+  const settings: any = parseYaml(tree["blueprint.yaml"]) ?? {};
+  const context: string[] = Array.isArray(settings.context) ? settings.context.filter((c: unknown) => typeof c === "string") : [];
+  const ctxFiles: Record<string, string> = {};
+  for (const p of context) if (!(tree[p] ?? "").trim()) ctxFiles[p] = `${p}: notes from the interview\n`;
+  const intent = tree[INTENT_PATH];
+  const interview = `\n## Interview\n\n1. purpose: lend books and keep track of them\n2. users: a small library\n`;
+  const good = { [INTENT_PATH]: intent + interview, ...ctxFiles };
+  const ops = Object.entries(good).map(([path, content]) => ({ path, content }));
+  const wrote = await h.apply_changes({ cell_id: "I-001", base, message: "genesis", next: "submit", ops });
+  assert.ok(wrote.startsWith("ok "), wrote);
+  assert.match(await h.submit_cell({ cell_id: "I-001", summary: "s" }), /^PR #\d+ opened/);
+  const passed = gate(tree, good);
+  assert.deepEqual(passed.problems, []);
+  assert.equal(passed.cid, "I-001");
+
+  // 6. a change that edits the owner's words fails
+  assert.ok(intent.includes(IDEA.trim()));
+  const edited = intent.replace(IDEA.trim(), "Different words from somebody else.");
+  assert.notEqual(edited, intent);
+  const editedRes = gate(tree, { [INTENT_PATH]: edited + interview, ...ctxFiles });
+  assert.ok(editedRes.problems.length > 0, "editing the owner's words must fail");
+
+  // 7. a change that grows the owner's words past the limit fails
+  assert.ok(intent.includes(OWNER_WORDS_HEADING));
+  const grown = intent.replace(IDEA.trim(), IDEA.trim() + "\n" + "x".repeat(OWNER_WORDS_MAX_BYTES + 1));
+  const grownRes = gate(tree, { [INTENT_PATH]: grown + interview, ...ctxFiles });
+  assert.ok(grownRes.problems.length > 0, "growing the owner's words past the limit must fail");
+
+  // 8. a second newProject is refused and writes nothing
+  const refsBefore = JSON.stringify([...fake.refs.entries()]);
+  const commitsBefore = fake.commits.size;
+  const again = await newProject(fake, { repo: REPO, idea: "Another idea entirely." }, { opts });
+  assert.equal(again.answer, "ALREADY_INITIALIZED", again.message);
+  assert.ok(again.message.startsWith("ALREADY_INITIALIZED"), again.message);
+  assert.equal(JSON.stringify([...fake.refs.entries()]), refsBefore);
+  assert.equal(fake.commits.size, commitsBefore);
+  assert.equal(mainTree(fake)[INTENT_PATH], intent);
+});
