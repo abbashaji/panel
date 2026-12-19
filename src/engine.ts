@@ -23,9 +23,29 @@ import { footerFor, recordRead, type LedgerKv, type ReadRecord } from "./readled
 const KIT_MARKER = ".github/blueprint-kit.version";
 const NEVER_UPGRADED = new Set(["blueprint.yaml", "cells/_TEMPLATE.yaml", "docs/decisions.md"]); // belong to the project
 
+/** Why an extra_files map is refused (null = acceptable). Paths must be relative, free of .., outside .github/ and not a kit file. */
+function extraFilesProblem(extra: Record<string, string>): string | null {
+  if (extra === null || typeof extra !== "object" || Array.isArray(extra)) return "extra_files must be an object mapping path to text content";
+  for (const [path, content] of Object.entries(extra)) {
+    if (typeof content !== "string") return `extra file ${JSON.stringify(path)} must have text content`;
+    if (path === "") return "extra file path is empty";
+    if (path.startsWith("/")) return `extra file ${path} is absolute`;
+    if (path.includes("..")) return `extra file ${path} contains ..`;
+    if (path.startsWith(".github/")) return `extra file ${path} is under .github/`;
+    if (Object.prototype.hasOwnProperty.call(KIT_FILES, path)) return `extra file ${path} is a kit file`;
+  }
+  return null;
+}
+
 /** Install the kit (workflows, tools, config) on main in ONE commit. Never overwrites an existing Blueprint, except
- *  with upgrade:true, which replaces only the kit's own files (workflows, tools, BLUEPRINT.md), never the project's. */
-export async function initBlueprint(api: GitHubApi, repo: string, opts: EngineOptions, args: { upgrade?: boolean } = {}): Promise<string> {
+ *  with upgrade:true, which replaces only the kit's own files (workflows, tools, BLUEPRINT.md), never the project's.
+ *  extra_files (fresh install only) are written in the same install commit; a refused map writes nothing. */
+export async function initBlueprint(api: GitHubApi, repo: string, opts: EngineOptions, args: { upgrade?: boolean; extra_files?: Record<string, string> } = {}): Promise<string> {
+  if (args.extra_files !== undefined) {
+    if (args.upgrade) return "REFUSED: extra_files cannot be combined with upgrade:true; nothing was written.";
+    const why = extraFilesProblem(args.extra_files);
+    if (why) return `REFUSED: ${why}; nothing was written.`;
+  }
   let f = await freshSnapshot(api, repo, opts, 0);
   if (typeof f === "string" && f.startsWith("EMPTY_REPO")) {
     await api.putFile(repo, "README.md", `# ${repo.split("/")[1]}\n`, "chore: initial commit");
@@ -47,6 +67,7 @@ export async function initBlueprint(api: GitHubApi, repo: string, opts: EngineOp
     if (!args.upgrade) return `ALREADY_INITIALIZED: installed kit is ${have}, this connector has ${KIT_VERSION}. Call init_blueprint with upgrade:true to update workflows and tools (cells and blueprint.yaml are never touched).`;
     entries = Object.entries(KIT_FILES).filter(([p]) => !NEVER_UPGRADED.has(p)).map(([path, content]) => ({ path, content }));
   }
+  if (!installed && args.extra_files) for (const [path, content] of Object.entries(args.extra_files)) entries.push({ path, content });
   entries.push({ path: KIT_MARKER, content: KIT_VERSION + "\n" });
   const oid = await api.commitFiles(repo, snap.mainOid, snap.mainTreeOid, entries, `chore: ${installed ? "upgrade" : "install"} blueprint kit ${KIT_VERSION}`);
   const r = await api.fastForward(repo, opts.mainBranch, oid);
