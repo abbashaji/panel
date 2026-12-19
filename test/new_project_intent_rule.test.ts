@@ -32,7 +32,7 @@ test("a deleted block fails", () => {
 });
 
 test("a block of 4096 bytes passes and of 4097 fails", () => {
-  const room = OWNER_WORDS_MAX_BYTES - new TextEncoder().encode(`${HEAD}\n\n`).length;
+  const room = OWNER_WORDS_MAX_BYTES - new TextEncoder().encode(`${HEAD}\n`).length;
   const ok = withWords("a".repeat(room));
   assert.deepEqual(ownerWordsProblems(P, ok, null), []);
   const big = withWords("a".repeat(room + 1));
@@ -42,7 +42,7 @@ test("a block of 4096 bytes passes and of 4097 fails", () => {
 });
 
 test("multibyte text is counted in bytes", () => {
-  const room = OWNER_WORDS_MAX_BYTES - new TextEncoder().encode(`${HEAD}\n\n`).length;
+  const room = OWNER_WORDS_MAX_BYTES - new TextEncoder().encode(`${HEAD}\n`).length;
   // 2-byte characters: half the room in characters is exactly the room in bytes.
   const ok = withWords("é".repeat(room / 2));
   assert.deepEqual(ownerWordsProblems(P, ok, null), []);

@@ -35,7 +35,8 @@ export function extractOwnerWordsBlock(source: string): string | null {
   const rest = source.slice(start.index + start[0].length);
   const next = /^## /m.exec(rest);
   const end = next ? start.index + start[0].length + next.index : source.length;
-  return source.slice(start.index, end);
+  // Line breaks at the end belong to the gap before the next heading, not to the owner's words.
+  return source.slice(start.index, end).replace(/[\r\n]+$/, "");
 }
 
 /**
