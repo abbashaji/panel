@@ -1,7 +1,8 @@
 // owner_routes.ts
 //
 // Owner POST routes of wave B (docs/v2/api-wave-b.md): approvals, gate promote, invites, and one route each for
-// publish_plan, takeover and init_blueprint. Returns null for every path it does not own.
+// publish_plan, takeover and init_blueprint, plus new-project (C-329: the New project action, one install commit).
+// Returns null for every path it does not own.
 // The key is in the body only, compared timing-safe to ADMIN_TOKEN, and is never stored, logged or echoed
 // (exactly as POST /panel/api/proposals/publish). Errors from GitHub are never passed on.
 
@@ -13,6 +14,7 @@ import { createGitHubApi } from "../github.ts";
 import { promoteGate } from "../gate_pending.ts";
 import { DEFAULT_EXPIRY_DAYS, createInvites } from "../invites.ts";
 import type { InviteStore } from "../invites.ts";
+import { newProject } from "../new_project.ts";
 import { approveArtifact } from "../owner_actions.ts";
 import { PLAN_TARGET_RE, decidePlan } from "../plan_approval.ts";
 import { engineOptions } from "../tools.ts";
@@ -23,7 +25,7 @@ import { clearPanelCache } from "./state.ts";
 import type { PanelEnv } from "./types.ts";
 
 const P = "/panel/api/";
-const OWNED = new Set(["approvals", "gate/promote", "invites", "publish-plan", "takeover", "init-blueprint"].map((x) => P + x));
+const OWNED = new Set(["approvals", "gate/promote", "invites", "publish-plan", "takeover", "init-blueprint", "new-project"].map((x) => P + x));
 const CELL_RE = /^C-\d{3,5}$/;
 
 /** Injectable for tests; the defaults use the real GitHub client and call the engine directly. */
@@ -32,6 +34,8 @@ export interface OwnerDeps {
   opts?: EngineOptions;
   handlers?: Record<string, (args: any) => Promise<string>>;
   now?: () => Date;
+  /** The installer behind new-project; defaults to initBlueprint. Tests pass a fake. */
+  newProjectInit?: typeof initBlueprint;
 }
 
 const APPROVE_STATUS: Record<string, number> = {
@@ -150,6 +154,20 @@ export async function handleOwnerRoute(req: Request, env: PanelEnv, path: string
         ...(res.main_sha ? { main_sha: res.main_sha } : {}),
         ...(res.instructions ? { instructions: res.instructions } : {}),
       });
+    }
+
+    // New project: same session and key gate as the routes above, no extra key. The idea text is never logged or echoed.
+    if (path === `${P}new-project`) {
+      const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
+      const res = await newProject(api, { repo, idea: body.idea }, { opts, init: deps.newProjectInit });
+      if (res.answer === "INVALID") return json(400, { error: "bad_idea", message: res.message });
+      const result = res.message.split(key).join("***").slice(0, 2000);
+      const ok = res.answer === "OK" || res.answer === "ALREADY_INITIALIZED";
+      if (res.answer === "OK") {
+        clearPanelCache();
+        await bumpRepo(env, repo);
+      }
+      return json(200, { ok, result, ...(res.itemId ? { item_id: res.itemId } : {}) });
     }
 
     // The three tool routes call the engine directly: the key was checked above and goes no further.
