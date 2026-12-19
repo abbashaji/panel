@@ -1,0 +1,22 @@
+id: C-326
+title: Install commit can carry extra files
+type: normal
+goal: |
+  In src/engine.ts, let initBlueprint take an optional extra_files map (path to text content) that a fresh install writes in the same single install commit as the kit files, so one commit holds kit files, intents/I-001.md and cells/.gitkeep. Refuse (without writing anything) extra paths that are absolute, contain .., start with .github/, or equal a kit file path. Refuse extra_files together with upgrade:true. Behaviour without extra_files, the README bootstrap of an empty repository, the version marker and the fast-forward of the main branch stay exactly as they are. Write test/new_project_install.test.ts with a fake of the GitHub API in the style of the existing tests (see docs/v2/checks/build-map.md): one commit contains the kit files plus the extra files with exact content; a call without extra_files produces the same tree as before; each refused path writes nothing; upgrade with extra_files is refused.
+inputs: []
+after:
+  - C-323
+provides: []
+read:
+  - docs/v2/checks/build-map.md
+  - src/engine.ts
+  - src/kit.ts
+allowed_paths:
+  - src/engine.ts
+  - test/new_project_install.test.ts
+outputs:
+  - src/engine.ts
+  - test/new_project_install.test.ts
+acceptance:
+  - cmd: node --test test/new_project_install.test.ts
+  - cmd: grep -q 'extra_files' src/engine.ts

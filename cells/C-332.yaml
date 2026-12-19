@@ -1,0 +1,28 @@
+id: C-332
+title: 'Owner steps document: protected edits, checklist, drill'
+type: normal
+goal: |
+  Write docs/v2/owner-steps-new-project.md, at most 90 lines, for the owner. Decide nothing; every protected change is an exact owner step and no cell output touches a protected file. Headings: '## Before you start' (say that the deployed Worker is v1.1.0 and nothing is live until the release); '## Exact edits' (the edit of the live .github/workflows/cell-gate.yml as old text and new text, taken from the live file and from the CELL_GATE template as changed in src/kit.ts: trigger for cell/, plan/ and genesis/, and the merge with --subject from the PR title; plus the blueprint.yaml change only if the build cells showed one is needed, else say none); '## Release and tag' (move the tag gate after the engine change of C-325, then release the next version with scripts/release.sh, and verify the deployed Worker installs the new kit); '## Founder migration' (U1: migrate founder by hand once; list the checks to make in that repository, and mark the Python file list there UNVERIFIED); '## Owner checklist' (short list of facts only GitHub or the owner can show: create the empty repository; add it to the token with Contents, Pull requests, Actions and Workflows write; Actions enabled; squash merge allowed; branch protection and required checks on the new repository do not block the token and, if a check is required, its name; the engine tag is fetched without a token from the public abbashaji/panel); '## Drill' (create a project from the panel form, confirm one install commit with kit files, intents/I-001.md and cells/.gitkeep, press Start, see the genesis PR gated and merged with subject genesis(I-001):, and look at the form itself because CI does not render it). Say that the admin key is only ever typed into the panel.
+inputs: []
+after:
+  - C-324
+  - C-325
+  - C-330
+  - C-331
+provides: []
+read:
+  - docs/v2/decision-new-project.md
+  - docs/v2/owner-steps-phase4-wave-f.md
+  - docs/v2/checks/build-map.md
+  - .github/workflows/cell-gate.yml
+  - src/kit.ts
+allowed_paths:
+  - docs/v2/owner-steps-new-project.md
+outputs:
+  - docs/v2/owner-steps-new-project.md
+acceptance:
+  - cmd: test -s docs/v2/owner-steps-new-project.md
+  - cmd: test "$(wc -l < docs/v2/owner-steps-new-project.md)" -le 90
+  - cmd: grep -q '^## Exact edits' docs/v2/owner-steps-new-project.md
+  - cmd: grep -q '^## Owner checklist' docs/v2/owner-steps-new-project.md
+  - cmd: grep -q '^## Drill' docs/v2/owner-steps-new-project.md

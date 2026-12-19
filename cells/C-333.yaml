@@ -1,0 +1,25 @@
+id: C-333
+title: Plan wave J, what remains of phase 4 after New project
+type: normal
+goal: |
+  This is a planning cell. Follow the section 'Planning protocol' of docs/v2/proposals.md exactly: read docs/v2/CONTINUE.md, docs/v2/decisions.md, docs/v2/design-brief.md and the previous phase report; plan one wave of at most 10 cells plus a closing cell titled 'Plan wave K ...' (or set Final: yes in PROPOSAL.md if nothing remains); make every cell self-sufficient (goal, read list, allowed_paths, at most 8 outputs, acceptance runnable by a plain shell on the CI runner, since agents have no shell); parallel cells never share paths and a cell touching a file owned by an older merged cell depends on it; never put protected paths in allowed_paths (changes to them are exact owner steps in an owner-steps document); cells never decide, so open choices become proposal or decision cells; ids start after the highest existing id; write only under proposals/wave-j/ and run nothing else; the closing cell's goal repeats this protocol for the next wave. Use docs/v2/checks/source-map.md and docs/v2/checks/build-map.md for real source paths, and plan a small check cell for a missing path instead of guessing. Plan what remains of phase 4: the phase 4 report and the update of the phase table in docs/v2/CONTINUE.md, what the owner drill of docs/v2/owner-steps-new-project.md showed, any gap found by the New project cells, and the Update kit button only if more than two repositories exist. The owner publishes from the panel; you never publish and never ask anyone for a code or a key.
+inputs: []
+after:
+  - C-332
+provides: []
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - docs/v2/phase4-report.md
+  - docs/v2/proposals.md
+  - docs/v2/owner-steps-new-project.md
+  - docs/v2/checks/source-map.md
+  - docs/v2/checks/build-map.md
+allowed_paths:
+  - proposals/wave-j/
+outputs:
+  - proposals/wave-j/PROPOSAL.md
+acceptance:
+  - cmd: node engine/validate_proposal.ts proposals/wave-j
+  - cmd: test -s proposals/wave-j/PROPOSAL.md

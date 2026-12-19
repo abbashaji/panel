@@ -1,0 +1,24 @@
+id: C-331
+title: Flow test from form body to an accepted genesis PR
+type: normal
+goal: |
+  Write test/new_project_flow.test.ts with fakes only, in the style of test/phase4_genesis_flow.test.ts. Chain: a request body {repo, idea} goes to newProject (src/new_project.ts) on an empty fake repository; assert that exactly one install commit holds the kit files, intents/I-001.md with the idea verbatim, and cells/.gitkeep; that the gate template in the installed kit starts for cell/, plan/ and genesis/ and merges with --subject; that next_work then offers the genesis item I-001; that a genesis change appending an interview below the owner's words passes the genesis gate; that a change editing the owner's words, and one growing them past 4096 bytes, fail; and that a second newProject on the same repository is refused with ALREADY_INITIALIZED and writes nothing. Do not change any source file. If a step fails because a source behaves differently, stop with cell_signal feedback naming the step.
+inputs: []
+after:
+  - C-324
+  - C-325
+  - C-327
+  - C-328
+provides: []
+read:
+  - docs/v2/checks/build-map.md
+  - test/phase4_genesis_flow.test.ts
+  - src/new_project.ts
+  - src/next_work_genesis.ts
+  - engine/genesis_gate.ts
+allowed_paths:
+  - test/new_project_flow.test.ts
+outputs:
+  - test/new_project_flow.test.ts
+acceptance:
+  - cmd: node --test test/new_project_flow.test.ts

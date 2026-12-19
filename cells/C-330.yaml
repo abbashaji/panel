@@ -1,0 +1,33 @@
+id: C-330
+title: Panel New project form reusing the genesis start card
+type: normal
+goal: |
+  Build the New project form in the panel. Contract of the route (built in C-329): POST /panel/api/new-project with JSON {repo, idea}; success is the text OK with the item id I-001; an invalid idea answers 400 with a message. Create web/src/inbox/new_project_model.ts: pure functions with no React and no imports that need a bundler, covering the repository format owner/name, the byte length of the idea (limit 4096, UTF-8), building the request body, and reading the response. Add one function newProject(body) to web/src/inbox/api.ts using the existing ownerPost. Create web/src/inbox/NewProject.tsx: a form with the repository, a text area for the idea with a live byte counter, a submit button disabled while the input is invalid, and an error line; the owner is told in one line that the empty repository must exist and be added to the token. After success it shows the existing genesis start card (reuse the component or the startPath function that the Start link in web/src/inbox/InboxSection.tsx and web/src/inbox/genesis_model.ts use; copy nothing). Add an entry for the form in web/src/inbox/InboxLauncher.tsx. The form never asks for the admin key itself. Write test/new_project_model.test.ts for the model. Rendering is not run by CI: if docs/v2/checks/build-map.md records a typecheck command that works, run it logically over your files and keep them type-correct.
+inputs: []
+after:
+  - C-329
+provides: []
+read:
+  - docs/v2/checks/build-map.md
+  - docs/v2/decision-new-project.md
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/InboxSection.tsx
+  - web/src/inbox/genesis_model.ts
+  - web/src/inbox/api.ts
+allowed_paths:
+  - web/src/inbox/new_project_model.ts
+  - web/src/inbox/NewProject.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/api.ts
+  - test/new_project_model.test.ts
+outputs:
+  - web/src/inbox/new_project_model.ts
+  - web/src/inbox/NewProject.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/api.ts
+  - test/new_project_model.test.ts
+acceptance:
+  - cmd: node --test test/new_project_model.test.ts
+  - cmd: test -s web/src/inbox/NewProject.tsx
+  - cmd: grep -q 'new-project' web/src/inbox/api.ts
+  - cmd: grep -q 'NewProject' web/src/inbox/InboxLauncher.tsx

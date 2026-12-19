@@ -1,0 +1,26 @@
+id: C-325
+title: 'Engine rule: the owner''s words in intents/I-001.md stay unchanged and within 4 KB'
+type: normal
+goal: |
+  Decision N1. The install writes intents/I-001.md with the owner's idea verbatim under the heading '## Owner''s words'; the genesis chat appends its interview below it. Add the gate rule to the genesis validation (engine/genesis_gate.ts; put the size constant 4096 and the block extraction in src/genesis.ts if that is where the intent format lives, see docs/v2/checks/build-map.md). For a genesis PR that touches intents/I-001.md: the block from the line '## Owner''s words' up to the next line starting with '## ' (or the end of the file) must be byte-identical to the same block on main when main has the file, and must be at most 4096 bytes in UTF-8. Report failures in the result style the gate already uses, with a reason naming the rule. When main has no such file the size rule still applies and the identity rule does not. Write test/new_project_intent_rule.test.ts: unchanged block passes; an interview appended after the block passes; an edited word fails; a deleted block fails; a block of 4096 bytes passes and of 4097 fails; multibyte text is counted in bytes; existing genesis gate tests still pass (run test/phase4_genesis_flow.test.ts). Note in your final reply that this change takes effect only when the owner moves the tag gate.
+inputs: []
+after:
+  - C-323
+provides: []
+read:
+  - docs/v2/checks/build-map.md
+  - docs/v2/decision-new-project.md
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - test/phase4_genesis_flow.test.ts
+allowed_paths:
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - test/new_project_intent_rule.test.ts
+outputs:
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - test/new_project_intent_rule.test.ts
+acceptance:
+  - cmd: node --test test/new_project_intent_rule.test.ts
+  - cmd: node --test test/phase4_genesis_flow.test.ts

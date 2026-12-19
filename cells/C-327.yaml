@@ -1,0 +1,22 @@
+id: C-327
+title: Genesis is offered for a seeded, unapproved intent
+type: normal
+goal: |
+  The file named in docs/v2/checks/build-map.md as the place where next_work decides on a genesis item (expected path src/next_work_genesis.ts; if the check gives another path, or the file is missing, stop with cell_signal feedback) must offer the genesis item I-001 in this state: the kit is installed, cells/ holds no cell (only .gitkeep), intents/I-001.md exists with no approval record and no merged genesis(I-001): commit. It must still offer it when no intent file exists, and must not offer it when the intent is approved or genesis(I-001): is merged. The instructions of the genesis item tell the chat to read the owner's words in intents/I-001.md, run the interview, append it below the '## Owner''s words' block and never edit that block. Change nothing else. Write test/new_project_genesis_offer.test.ts with fakes in the style of test/phase4_genesis_flow.test.ts covering the four states and the instruction text.
+inputs: []
+after:
+  - C-323
+provides: []
+read:
+  - docs/v2/checks/build-map.md
+  - src/next_work_genesis.ts
+  - test/phase4_genesis_flow.test.ts
+allowed_paths:
+  - src/next_work_genesis.ts
+  - test/new_project_genesis_offer.test.ts
+outputs:
+  - src/next_work_genesis.ts
+  - test/new_project_genesis_offer.test.ts
+acceptance:
+  - cmd: node --test test/new_project_genesis_offer.test.ts
+  - cmd: node --test test/phase4_genesis_flow.test.ts
