@@ -104,6 +104,7 @@ test("form body -> install commit -> genesis item -> genesis gate; a second inst
   // 4. next_work offers the genesis item I-001 for the seeded, unapproved intent
   const env: any = { PANEL_TOKEN: "pw", ADMIN_TOKEN: "k3y-Zq9-unique-admin-secret", ALLOWED_REPOS: REPO, DEFAULT_REPO: REPO, GITHUB_TOKEN: "x" };
   const h = toolHandlers(env, opts, () => fake, { name: "alice", repos: [REPO] });
+  engine.clearPlanCache();
   const claim = await h.next_work({});
   assert.ok(claim.startsWith("CLAIMED I-001 base="), claim);
   const base = /base=([0-9a-f]+)/.exec(claim)![1];
