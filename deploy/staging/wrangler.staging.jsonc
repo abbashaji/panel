@@ -12,7 +12,7 @@
     {
       "binding": "OAUTH_KV",
       // Owner: replace with the id of the STAGING namespace (see OWNER-STEPS.md). Never use the production id.
-      "id": "REPLACE_WITH_STAGING_KV_ID"
+      "id": "242edc9410794f02b2928ca59c3bc9ac"
     }
   ],
 
