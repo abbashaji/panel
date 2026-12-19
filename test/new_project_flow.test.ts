@@ -38,6 +38,16 @@ function patchListTree(fake: FakeGitHub): void {
   };
 }
 
+/** The fake puts every file directly under cells/ into snap.cellFiles, so cells/.gitkeep would count as a cell and make the plan invalid. Keep only C-NNN.yaml files, as the real loader does. */
+function patchSnapshot(fake: FakeGitHub): void {
+  const orig = (fake as any).snapshot.bind(fake);
+  (fake as any).snapshot = async (...a: unknown[]) => {
+    const s = await orig(...a);
+    for (const k of Object.keys(s.cellFiles)) if (!/^C-\d{3,}\.ya?ml$/.test(k)) delete s.cellFiles[k];
+    return s;
+  };
+}
+
 /** Runs the genesis gate on real git: main holds `base`, branch genesis/I-001 adds `changes`. */
 function gate(base: Record<string, string>, changes: Record<string, string>) {
   const trusted = mkdtempSync(join(tmpdir(), "np-trusted-"));
@@ -68,6 +78,8 @@ function gate(base: Record<string, string>, changes: Record<string, string>) {
 test("form body -> install commit -> genesis item -> genesis gate; a second install is refused", async () => {
   engine.clearPlanCache();
   const fake = new FakeGitHub();
+  patchSnapshot(fake);
+  patchListTree(fake);
   let n = 0;
   const opts: engine.EngineOptions = { mainBranch: "main", historyPages: 5, now: () => fake.clock, sleep: async (ms) => fake.tick(ms), uuid: () => `u${++n}` };
 
@@ -76,7 +88,6 @@ test("form body -> install commit -> genesis item -> genesis gate; a second inst
   const made = await newProject(fake, { repo: form.repo, idea: form.idea }, { opts });
   assert.equal(made.answer, "OK", made.message);
   assert.equal(made.itemId, "I-001");
-  patchListTree(fake);
 
   // 2. exactly one commit holds the kit, the intent and cells/.gitkeep
   const installs = [...fake.commits.values()].filter((c: any) => (fake.trees.get(c.tree) as any)?.[INTENT_PATH] !== undefined);
