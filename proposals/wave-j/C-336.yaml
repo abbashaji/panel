@@ -1,0 +1,33 @@
+id: C-336
+title: Test the gate command on a plan branch
+type: normal
+goal: |
+  The phase 4 report says the plan finish test stops at the open PR and the plan gate run in CI is not covered. Close the gate half with one new test file, test/phase4_gate_plan.test.ts. Change no other file.
+
+  Follow the style of test/phase4_genesis_flow.test.ts lines 1 to 68 (node:test, node:assert/strict, relative imports with the .ts extension, temp directories and spawnSync git, removed in an after hook) and use test/phase4_plan_finish.test.ts to see what a valid plan file and a plan that assumes an unapproved artifact look like. Build trusted and work temp git checkouts, with a branch plan/W-001 in work, and run the command exactly as engine/gate.ts defines it (node <repo root>/engine/gate.ts with --trusted, --work, --branch, --title and, if needed, --base-ref).
+
+  Cover at least these cases, one test each, only where engine/plan_gate.ts and engine/gate.ts state the rule:
+  1. a valid plans/W-001.yaml with the title 'plan(W-001): first wave' exits 0.
+  2. the same change with a wrong title exits non-zero.
+  3. a plan whose assumes: names an artifact with no approval exits non-zero.
+  4. a change to a protected path in the same PR exits non-zero.
+  Add a case for each further rule that engine/plan_gate.ts states in plain code (for example a file other than the plan). Do not invent a rule.
+
+  If a case cannot be exercised because the flags, the exit code or the plan format cannot be derived from the named files, do not guess: cell_signal feedback with the case and the reason. Do not change engine files (they take effect only when the owner moves the tag gate): if a case shows the engine is wrong, record it with cell_signal feedback after the rest of the file is done.
+inputs: []
+after:
+  - C-332
+provides: []
+read:
+  - test/phase4_genesis_flow.test.ts
+  - test/phase4_plan_finish.test.ts
+  - engine/gate.ts
+  - engine/plan_gate.ts
+  - docs/v2/checks/build-map.md
+allowed_paths:
+  - test/phase4_gate_plan.test.ts
+outputs:
+  - test/phase4_gate_plan.test.ts
+acceptance:
+  - cmd: test -s test/phase4_gate_plan.test.ts
+  - cmd: node --test test/phase4_gate_plan.test.ts

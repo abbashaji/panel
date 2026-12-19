@@ -1,0 +1,47 @@
+id: C-337
+title: Phase 4 report and phase table update
+type: normal
+goal: |
+  Bring the phase 4 record up to date. Edit only docs/v2/phase4-report.md and the phase 4 row of the table in docs/v2/CONTINUE.md, with old-to-new edits (read each file first). Write only facts found in the files named in read; a merged cell means its acceptance passed, nothing more. Claim no drill result: the owner has not recorded one.
+
+  In docs/v2/phase4-report.md:
+  1. Change the status line to 'Status: built; owner steps, drill and release pending' and keep its date style.
+  2. Add the section '## Added in the New project cells' listing what the cells C-324 to C-332 delivered, as far as docs/v2/checks/build-map.md, docs/v2/checks/source-map.md and docs/v2/owner-steps-new-project.md show (Worker action, panel route POST /panel/api/new-project, the panel form, the flow test from form body to an accepted genesis PR, the owner steps). Name a file only if one of those documents names it.
+  3. Add the section '## Checked in wave J' with one line per result of docs/v2/checks/phase4-close-check.md and one line each for test/phase4_gate_command_genesis.test.ts and test/phase4_gate_plan.test.ts (what they cover, from their own header comments or test names).
+  4. Update the section '## Not verified': remove an item only if a wave J file settles it, and say which; keep the others.
+  5. Add the section '## Drill results' with the single line 'Not recorded. The owner records the drill of docs/v2/owner-steps-new-project.md here; see docs/v2/phase4-close.md.'
+  6. Update '## Remains' to match.
+
+  In docs/v2/CONTINUE.md change only the phase 4 row: its status becomes 'Built; owner steps, drill and release pending, see [phase4-report](phase4-report.md) and `owner-steps-new-project.md`'. Do not touch any other row or line.
+inputs: []
+after:
+  - C-332
+  - C-187
+  - C-301
+  - C-307
+  - C-334
+  - C-335
+  - C-336
+provides: []
+read:
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+  - docs/v2/checks/phase4-close-check.md
+  - docs/v2/checks/build-map.md
+  - docs/v2/checks/source-map.md
+  - docs/v2/owner-steps-new-project.md
+  - test/phase4_gate_command_genesis.test.ts
+  - test/phase4_gate_plan.test.ts
+allowed_paths:
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+outputs:
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+acceptance:
+  - cmd: test -s docs/v2/phase4-report.md
+  - cmd: grep -q '^## Added in the New project cells' docs/v2/phase4-report.md
+  - cmd: grep -q '^## Checked in wave J' docs/v2/phase4-report.md
+  - cmd: grep -q '^## Drill results' docs/v2/phase4-report.md
+  - cmd: grep -q 'Genesis and New project | Built' docs/v2/CONTINUE.md
+  - cmd: '! grep -q "Partly built" docs/v2/CONTINUE.md'
