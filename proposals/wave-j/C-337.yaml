@@ -7,7 +7,7 @@ goal: |
   In docs/v2/phase4-report.md:
   1. Change the status line to 'Status: built; owner steps, drill and release pending' and keep its date style.
   2. Add the section '## Added in the New project cells' listing what the cells C-324 to C-332 delivered, as far as docs/v2/checks/build-map.md, docs/v2/checks/source-map.md and docs/v2/owner-steps-new-project.md show (Worker action, panel route POST /panel/api/new-project, the panel form, the flow test from form body to an accepted genesis PR, the owner steps). Name a file only if one of those documents names it.
-  3. Add the section '## Checked in wave J' with one line per result of docs/v2/checks/phase4-close-check.md and one line each for test/phase4_gate_genesis.test.ts and test/phase4_gate_plan.test.ts (what they cover, from their own header comments or test names).
+  3. Add the section '## Checked in wave J' with one line per result of docs/v2/checks/phase4-close-check.md and one line each for test/phase4_gate_command_genesis.test.ts and test/phase4_gate_plan.test.ts (what they cover, from their own header comments or test names).
   4. Update the section '## Not verified': remove an item only if a wave J file settles it, and say which; keep the others.
   5. Add the section '## Drill results' with the single line 'Not recorded. The owner records the drill of docs/v2/owner-steps-new-project.md here; see docs/v2/phase4-close.md.'
   6. Update '## Remains' to match.
@@ -16,6 +16,9 @@ goal: |
 inputs: []
 after:
   - C-332
+  - C-187
+  - C-301
+  - C-307
   - C-334
   - C-335
   - C-336
@@ -27,7 +30,7 @@ read:
   - docs/v2/checks/build-map.md
   - docs/v2/checks/source-map.md
   - docs/v2/owner-steps-new-project.md
-  - test/phase4_gate_genesis.test.ts
+  - test/phase4_gate_command_genesis.test.ts
   - test/phase4_gate_plan.test.ts
 allowed_paths:
   - docs/v2/phase4-report.md

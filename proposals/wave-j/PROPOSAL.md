@@ -7,9 +7,9 @@ Planned by cell C-333. Phase 4 is built (genesis, the New project route and form
 | id | title | depends on | outputs |
 |---|---|---|---|
 | C-334 | Check the gate workflows against the New project flow | C-332 | docs/v2/checks/phase4-close-check.md |
-| C-335 | Test the gate command on a genesis branch | C-332 | test/phase4_gate_genesis.test.ts |
+| C-335 | Test the gate command on a genesis branch | C-332 | test/phase4_gate_command_genesis.test.ts |
 | C-336 | Test the gate command on a plan branch | C-332 | test/phase4_gate_plan.test.ts |
-| C-337 | Phase 4 report and phase table update | C-332, C-334, C-335, C-336 | docs/v2/phase4-report.md, docs/v2/CONTINUE.md |
+| C-337 | Phase 4 report and phase table update | C-332, C-187, C-301, C-307, C-334, C-335, C-336 | docs/v2/phase4-report.md, docs/v2/CONTINUE.md |
 | C-338 | Phase 4 close sheet for the owner | C-337 | docs/v2/phase4-close.md |
 | C-339 | Plan wave K, what remains after phase 4 | C-338 | proposals/wave-k/PROPOSAL.md |
 
