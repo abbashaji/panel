@@ -43,7 +43,7 @@ function settingsOf(blueprint: string | null, id: string): Settings {
 async function mergedSubjects(api: GitHubApi, repo: string, opts: EngineOptions): Promise<Set<string> | null> {
   const out = new Set<string>();
   try {
-    for (const c of (await api.branchCommits(repo, opts.mainBranch, 100, 1)) ?? []) {
+    for (const c of (await api.branchCommits(repo, opts.mainBranch, 1, 100)) ?? []) {
       const m = /^genesis\((I-\d{3,})\):/.exec(String(c.message ?? "").split(NL)[0]);
       if (m) out.add(m[1]);
     }
