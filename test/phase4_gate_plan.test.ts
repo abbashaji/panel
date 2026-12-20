@@ -60,6 +60,12 @@ function planText(assumes: string[]): string {
 async function approvedMain(): Promise<Record<string, string>> {
   const fake = new FakeGitHub();
   fake.commit("main", { "blueprint.yaml": BLUEPRINT }, "install");
+  (fake as any).listTree = async (_repo: string, ref: string) => {
+    const head = fake.refs.get(ref)!;
+    const treeOid = fake.commits.get(head)!.tree;
+    const entries = await Promise.all(Object.entries(fake.trees.get(treeOid)!).map(async ([path, text]) => ({ path, sha: await blobSha(text), type: "blob" as const })));
+    return { head, treeOid, entries };
+  };
   fake.commit("main", OUTPUT, "genesis(I-001): an idea");
   const env: any = { PANEL_TOKEN: "pw", ADMIN_TOKEN: ADMIN, ALLOWED_REPOS: REPO, DEFAULT_REPO: REPO, GITHUB_TOKEN: "x" };
   const body = { repo: REPO, target: TARGET, blob: await blobSha(OUTPUT[TARGET]), verdict: "approve", admin_key: ADMIN };
