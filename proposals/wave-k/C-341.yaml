@@ -1,0 +1,38 @@
+id: C-341
+title: Check the live preflight and validate-plan workflows against plan and genesis items
+type: normal
+goal: |
+  This is a read-only check cell. Nothing is decided and proposed here, and no source, workflow, kit or test file is changed. It settles items that docs/v2/checks/phase4-close-check.md left UNVERIFIED because the live preflight workflow and validate-plan.yml were not read in that cell. Write one report, docs/v2/checks/phase4-preflight-check.md, from the files as they are on your base. UNVERIFIED means not seen in the files you read: name the file that would settle it.
+
+  Method: list the directory .github/workflows/ with read_files (if read_files cannot list a directory, call cell_help; never guess a file name). Read the live preflight workflow (the file whose name: is cell-preflight) and .github/workflows/validate-plan.yml. In src/kit.ts use the outline, then read only the CELL_PREFLIGHT and VALIDATE_PLAN template bodies. docs/v2/owner-steps-new-project.md is there to see which workflow edits the owner is already told to make.
+
+  The report has exactly these four sections, each with a heading line that starts with two hash marks and a space:
+  ## Live preflight workflow
+  The file path, the events that start it, its inputs with their descriptions, and every difference from the CELL_PREFLIGHT template (a short list; say none if there is none).
+  ## Plan and genesis branches
+  How the live preflight workflow builds the branch it checks from its input, and whether that can be a plan/W-NNN or genesis/I-NNN branch as written. Quote no more than a line of YAML; give file and line numbers.
+  ## validate-plan workflow
+  Which events start validate-plan.yml and what it validates, and whether the text says anything about plans/ or intents/ files. Say how its live text differs from the VALIDATE_PLAN template, if it does.
+  ## Not verified
+  Everything you could not see in the files you read, each with the file or run that would settle it. Anything that only GitHub can show goes here.
+
+  Write facts only. Do not recommend a change and do not say what the owner should do.
+inputs: []
+after:
+  - C-339
+provides: []
+read:
+  - docs/v2/checks/phase4-close-check.md
+  - docs/v2/owner-steps-new-project.md
+  - .github/workflows/validate-plan.yml
+  - src/kit.ts
+allowed_paths:
+  - docs/v2/checks/phase4-preflight-check.md
+outputs:
+  - docs/v2/checks/phase4-preflight-check.md
+acceptance:
+  - cmd: test -s docs/v2/checks/phase4-preflight-check.md
+  - cmd: grep -q ^##.Live.preflight.workflow docs/v2/checks/phase4-preflight-check.md
+  - cmd: grep -q ^##.Plan.and.genesis.branches docs/v2/checks/phase4-preflight-check.md
+  - cmd: grep -q ^##.validate-plan.workflow docs/v2/checks/phase4-preflight-check.md
+  - cmd: grep -q ^##.Not.verified docs/v2/checks/phase4-preflight-check.md

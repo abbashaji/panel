@@ -1,0 +1,30 @@
+id: C-342
+title: Plan wave L, what remains after the wave K checks
+type: normal
+goal: |
+  This is a planning cell. Follow the section 'Planning protocol' of docs/v2/proposals.md exactly: read docs/v2/CONTINUE.md, docs/v2/decisions.md, docs/v2/design-brief.md and the previous phase report; plan one wave of at most 10 cells plus a closing cell titled 'Plan wave M ...' (or set Final: yes in PROPOSAL.md if nothing remains); make every cell self-sufficient (goal, read list, allowed_paths, at most 8 outputs, acceptance runnable by a plain shell on the CI runner, since agents have no shell); parallel cells never share paths and a cell touching a file owned by an older merged cell depends on it; never put protected paths in allowed_paths (changes to them are exact owner steps in an owner-steps document); cells never decide, so open choices become proposal or decision cells; ids start after the highest existing id; write only under proposals/wave-l/ and run nothing else; the closing cell's goal repeats this protocol for the next wave. Use docs/v2/checks/source-map.md and docs/v2/checks/build-map.md for real source paths, and plan a small check cell for a missing path instead of guessing.
+
+  What to plan: first the section '## Drill results' of docs/v2/phase4-report.md. If the owner recorded a failed step, plan the fix for each failure. If it still says 'Not recorded', plan nothing for the drill, which is the owner's, and say so in PROPOSAL.md. Then read the two wave K reports, docs/v2/checks/phase4-engine-check.md and docs/v2/checks/phase4-preflight-check.md. Where a report shows that code under engine/, src/ or test/ does not do what docs/v2/phase4-close.md or docs/v2/owner-steps-new-project.md expects, plan a cell with a test that pins or fixes it; engine changes reach the gate only when the owner moves the tag gate, so plan a doc cell that writes that as an exact owner step under docs/v2/. Where a report shows that a live file under .github/ differs from its template in src/kit.ts, that is an owner edit, not a cell: plan a doc cell that lists it as an exact owner step. Items that only GitHub or the deployed Worker can show stay with the owner. Then read the phase table of docs/v2/CONTINUE.md: plan the first cells of phase 5 (Triage kind replaces the Steward, decision OD-3) only if its row no longer says 'not planned yet' or the owner has recorded the go-ahead in docs/v2/decisions.md; otherwise do not plan it. Plan the Update kit button only if the repository count recorded by the owner in docs/v2 is more than two. If nothing remains, set Final: yes. The owner publishes from the panel; you never publish and never ask anyone for a code or a key.
+inputs: []
+after:
+  - C-340
+  - C-341
+provides: []
+read:
+  - docs/v2/CONTINUE.md
+  - docs/v2/decisions.md
+  - docs/v2/design-brief.md
+  - docs/v2/phase4-report.md
+  - docs/v2/phase4-close.md
+  - docs/v2/proposals.md
+  - docs/v2/checks/source-map.md
+  - docs/v2/checks/build-map.md
+  - docs/v2/checks/phase4-engine-check.md
+  - docs/v2/checks/phase4-preflight-check.md
+allowed_paths:
+  - proposals/wave-l/
+outputs:
+  - proposals/wave-l/PROPOSAL.md
+acceptance:
+  - cmd: node engine/validate_proposal.ts proposals/wave-l
+  - cmd: test -s proposals/wave-l/PROPOSAL.md
