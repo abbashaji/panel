@@ -1,0 +1,31 @@
+id: C-338
+title: Phase 4 close sheet for the owner
+type: normal
+goal: |
+  Write docs/v2/phase4-close.md, one short owner-only sheet that says what must be true before the phase 4 row of docs/v2/CONTINUE.md may say Complete, and how the owner records it. It repeats no step of docs/v2/owner-steps-new-project.md: it points to its headings (Exact edits, Release and tag, Founder migration, Owner checklist, Drill). Change no other file. Decide nothing.
+
+  Contents:
+  1. '## Done when': a numbered list of observable facts, each taken from the Drill and Owner checklist sections of owner-steps-new-project.md and from the Not verified items of docs/v2/phase4-report.md (for example exactly one install commit on main, the genesis PR gated and merged with the subject genesis(I-001):, the engine tag moved, the release tag run).
+  2. '## How to record the drill': the owner writes the result of each drill step under '## Drill results' in docs/v2/phase4-report.md (a table: step, pass or fail, note). Give the table skeleton with the five drill steps as rows. The owner commits it to main; docs/v2 is not protected.
+  3. '## If a step fails': name the step, then say to write the failure in the Drill results table and start no workaround; the next planning cell reads that table. Point to docs/v2/proposals.md for how new work is planned.
+  4. '## After the drill': the owner changes the phase 4 row of docs/v2/CONTINUE.md to Complete with the date, as phases 0 to 3 will be; give the exact old and new text of the row as it stands after cell C-337.
+  Never ask for, show or store an admin key; say again that it is typed only into the panel.
+inputs: []
+after:
+  - C-337
+provides: []
+read:
+  - docs/v2/owner-steps-new-project.md
+  - docs/v2/phase4-report.md
+  - docs/v2/CONTINUE.md
+  - docs/v2/proposals.md
+allowed_paths:
+  - docs/v2/phase4-close.md
+outputs:
+  - docs/v2/phase4-close.md
+acceptance:
+  - cmd: test -s docs/v2/phase4-close.md
+  - cmd: grep -q '^## Done when' docs/v2/phase4-close.md
+  - cmd: grep -q '^## How to record the drill' docs/v2/phase4-close.md
+  - cmd: grep -q '^## If a step fails' docs/v2/phase4-close.md
+  - cmd: grep -q '^## After the drill' docs/v2/phase4-close.md

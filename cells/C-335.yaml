@@ -1,0 +1,35 @@
+id: C-335
+title: Test the gate command on a genesis branch
+type: normal
+goal: |
+  The phase 4 report says the genesis flow test calls engine/genesis_gate.ts directly and no test runs the gate command on a genesis/ branch. Close that gap with one new test file, test/phase4_gate_command_genesis.test.ts. Change no other file. The file test/phase4_gate_genesis.test.ts already exists (an older cell owns it): read it first, do not edit it, and do not copy its cases unless they run the command engine/gate.ts; this file is about the command.
+
+  Follow the style of test/phase4_genesis_flow.test.ts (node:test, node:assert/strict, relative imports with the .ts extension, temp directories and spawnSync git, removed in an after hook). Build two temp git checkouts: trusted (the base: blueprint.yaml with project, main_branch, a context: list and context_budget_kb, plus cells/.gitkeep) and work (a checkout of it with a branch genesis/I-001 holding the change under test). Run the command exactly as engine/gate.ts defines it (node <repo root>/engine/gate.ts with --trusted, --work, --branch, --title and, if needed, --base-ref) and assert exit code and output.
+
+  One test per case:
+  1. valid: intents/I-001.md (front matter id I-001, kind intent, title, then a body) plus every context file named in blueprint.yaml, title 'genesis(I-001): first intent' exits 0.
+  2. wrong title: the same change with the title 'cell(C-001): x' exits non-zero.
+  3. a changed file that is neither the intent nor a context file exits non-zero.
+  4. a missing context file exits non-zero.
+  5. a change to a protected path (blueprint.yaml) exits non-zero.
+  6. a PR that changes no files exits non-zero.
+
+  Read engine/gate.ts for flags, exit codes and how problems are printed, and engine/genesis_gate.ts and src/genesis.ts for the rules. If a case cannot be exercised through the command because the flags or exit code cannot be derived from those files, do not guess: cell_signal feedback with the case and the reason. If a case shows the engine is wrong, do not change engine files (they take effect only when the owner moves the tag gate): record it with cell_signal feedback after the rest of the file is done.
+inputs: []
+after:
+  - C-332
+provides: []
+read:
+  - test/phase4_genesis_flow.test.ts
+  - engine/gate.ts
+  - engine/genesis_gate.ts
+  - src/genesis.ts
+  - docs/v2/checks/build-map.md
+  - test/phase4_gate_genesis.test.ts
+allowed_paths:
+  - test/phase4_gate_command_genesis.test.ts
+outputs:
+  - test/phase4_gate_command_genesis.test.ts
+acceptance:
+  - cmd: test -s test/phase4_gate_command_genesis.test.ts
+  - cmd: node --test test/phase4_gate_command_genesis.test.ts

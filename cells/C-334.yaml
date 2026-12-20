@@ -1,0 +1,34 @@
+id: C-334
+title: Check the gate workflows against the New project flow
+type: normal
+goal: |
+  Read-only research. Change no source file, workflow or kit file. Write one report, docs/v2/checks/phase4-close-check.md, that answers the questions below from the files named in read, with file:line for every fact. Mark anything not seen in those files UNVERIFIED and name the file that would settle it. Decide nothing and propose nothing; facts only.
+
+  Questions, each under its own heading in this order:
+  1. '## Merge step': does the live .github/workflows/cell-checks.yml merge step pass --subject "$PR_TITLE" and set PR_TITLE in the job env, so that a merged genesis PR has the subject genesis(I-NNN): and a plan PR plan(W-NNN):? Quote the one merge line.
+  2. '## Template and live trigger': is the trigger condition of .github/workflows/cell-gate.yml (line 27) the same text as the CELL_GATE template in src/kit.ts (starts near line 286, trigger near line 312)? Is the merge step of the CELL_CHECKS template in src/kit.ts (starts near line 27) the same as the live merge step on the two points of question 1?
+  3. '## No acceptance commands': a genesis PR and a plan PR carry no acceptance commands. In the live cell-checks.yml, what do the jobs do for a PR whose gate output has no commands: does the verdict job still pass and merge, or does it fail or skip? State only what the YAML says.
+  4. '## Branch kinds in the workflows': for each of cell-gate.yml, cell-checks.yml and the preflight workflow, which head branch prefixes (cell/, plan/, genesis/) can start it, and does any step depend on a cell/ branch name or on a C-NNN id in a way that would break for plan/W-NNN or genesis/I-NNN?
+  5. '## Not verified': everything that only GitHub or a real run can show.
+  Line numbers in the existing docs are from older bases; re-read the files and give the lines you see.
+inputs: []
+after:
+  - C-332
+provides: []
+read:
+  - .github/workflows/cell-checks.yml
+  - .github/workflows/cell-gate.yml
+  - docs/v2/owner-steps-new-project.md
+  - docs/v2/checks/build-map.md
+  - src/kit.ts
+allowed_paths:
+  - docs/v2/checks/phase4-close-check.md
+outputs:
+  - docs/v2/checks/phase4-close-check.md
+acceptance:
+  - cmd: test -s docs/v2/checks/phase4-close-check.md
+  - cmd: grep -q '^## Merge step' docs/v2/checks/phase4-close-check.md
+  - cmd: grep -q '^## Template and live trigger' docs/v2/checks/phase4-close-check.md
+  - cmd: grep -q '^## No acceptance commands' docs/v2/checks/phase4-close-check.md
+  - cmd: grep -q '^## Branch kinds in the workflows' docs/v2/checks/phase4-close-check.md
+  - cmd: grep -q '^## Not verified' docs/v2/checks/phase4-close-check.md
