@@ -20,4 +20,5 @@ gate executes differs between the tag and `main`. Its file list is only a hint a
 Record the date and sha in the release notes of the next phase report.
 
 ## A fresh chat can do the review
-Ask it: 'Clone abbashaji/panel, read docs/v2/gate-review.md, run the review for origin/main and tell me whether to promote.'
+It needs no repository access. In your clone run `python3 scripts/gate-diff.py origin/main > gate-diff.txt`, attach that file and this one, and ask:
+'Review gate-diff.txt with the checklist in this document. Should I move the tag gate to origin/main?'

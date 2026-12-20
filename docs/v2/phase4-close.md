@@ -10,7 +10,7 @@ All of these are observable facts. Each is yours to confirm; a merged cell prove
 
 1. The workflow edits under Exact edits are on `main`: the `cell-gate.yml` trigger names `cell/`, `plan/` and `genesis/`, and the merge step of `cell-checks.yml` passes `--subject "$PR_TITLE"` with the `PR_TITLE` env line.
 2. The tag `gate` points to the green `main` commit that holds the engine change of C-325, checked with `git ls-remote origin 'refs/tags/gate*'` (Release and tag, step 2).
-3. The release tag (v1.2.0) is on that commit and `bash scripts/release.sh` has run (Release and tag, step 3). The deployed Worker is no longer v1.1.0.
+3. The release tag (v1.3.0; v1.2.0 is already used by phases 1 to 3) is on that commit and `bash scripts/release.sh` has run (Release and tag, step 3). The deployed Worker is no longer v1.2.0.
 4. An install into a throwaway empty repository holds the new kit: the `cell-gate.yml` trigger with `genesis/` and `.github/blueprint-kit.version` equal to the new version (Release and tag, step 4).
 5. Every item of the Owner checklist is true: the empty repository exists, the token has Contents, Pull requests, Actions and Workflows write on it, Actions is enabled, squash merge is allowed, branch protection does not block the install push, and `abbashaji/panel` is public.
 6. The Founder migration is done (U1): one cell, one plan and one genesis PR passed in `founder` before its Python gate files were removed.

@@ -6,7 +6,7 @@ The admin key is only ever typed into the panel. Never give it to a chat, a cell
 
 ## Before you start
 
-- The deployed Worker is v1.1.0. Nothing in New project is live until the release below.
+- The deployed Worker is v1.2.0 (phases 1 to 3). Nothing in New project is live until the release below.
 - Confirm the build cells C-324, C-325, C-330 and C-331 are merged and `main` is green.
 - Write down `git rev-parse 'gate^{commit}'`: it is the rollback target for the tag.
 
@@ -40,10 +40,10 @@ Commit workflow edits straight to `main`: the gate runs the workflow from the ba
 
 1. Confirm no `cell/`, `plan/` or `genesis/` PR is open.
 2. Move the tag `gate` to the green main commit that holds the engine change of C-325: `git tag -f gate <sha>` then `git push -f origin refs/tags/gate`. Check with `git ls-remote origin 'refs/tags/gate*'`.
-3. Tag the next version (v1.2.0) on that commit and run `bash scripts/release.sh`.
+3. Tag the next version (v1.3.0; v1.2.0 already exists) on that commit and run `bash scripts/release.sh`.
 4. Verify: in the panel, install into a throwaway empty repository and check that the install commit holds the new kit (the `cell-gate.yml` trigger with `genesis/`, and the marker `.github/blueprint-kit.version` equal to the new version). Until then the deployed Worker still installs the old kit.
 
-Roll back: `git tag -f gate <old sha>`, push it, and redeploy `v1.0.0` or `v1.1.0` with `scripts/release.sh`.
+Roll back: `git tag -f gate <old sha>`, push it, and redeploy `v1.2.0` with `scripts/release.sh`.
 
 ## Founder migration
 
