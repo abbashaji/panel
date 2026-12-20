@@ -33,13 +33,13 @@ Merge step of the `CELL_CHECKS` template versus the live merge step, on the two 
 Other differences seen while reading (not asked, listed as facts):
 
 - Title input description: template kit.ts:56 names `cell(C-NNN):, plan(W-NNN): or genesis(I-NNN):`; live cell-checks.yml:30 names only `cell(C-NNN):`.
-- The template adds `repository: @@ENGINE_REPO@@` to its three `Pinned gate code` checkouts (see kit.ts:66-100 region and the `@@` placeholders); the live file checks out `refs/tags/gate` of its own repository with no `repository:` key. The template renders `${{` as `@{{`; how it is turned back: UNVERIFIED (the `render` function is at kit.ts:20-25 and maps `@{{` to `${{`, so it is converted there).
+- The template adds `repository: @@ENGINE_REPO@@` to the `Pinned gate code` checkout of the `plan` job (kit.ts:95); the same key is in the `accept` and `verdict` pinned checkouts in the template text (line numbers not pinned here). The live file checks out `refs/tags/gate` of its own repository with no `repository:` key (cell-checks.yml:66-71). The template writes `${{` as `@{{`; the `render` function turns it back (kit.ts:20-25, line 22).
 
 ## No acceptance commands
 
 What the live `cell-checks.yml` says, and no more:
 
-- The `plan` job passes `matrix` and `runnable` from the `Static checks` step output (cell-checks.yml:56-58). Those values are written by the engine through `--github-output` (cell-checks.yml:96-97 region); the engine rule for a PR whose gate output has no commands: UNVERIFIED (`engine/gate.ts` not read).
+- The `plan` job passes `matrix` and `runnable` from the `Static checks` step output (cell-checks.yml:56-58). Those values are written by the engine through `--github-output` (cell-checks.yml:96); the engine rule for a PR whose gate output has no commands: UNVERIFIED (`engine/gate.ts` not read).
 - The `accept` job has `if: needs.plan.outputs.runnable == 'true'` (cell-checks.yml:104). It runs once per matrix entry (cell-checks.yml:109-112). The YAML gives no other path into it, so it runs only when `runnable` is the string `true`.
 - The `verdict` job has `needs: [plan, accept]` and `if: always()` (cell-checks.yml:171-172). It therefore starts whether `accept` ran, failed or was not run.
 - Its steps: download the `gate-check` artifact (201-204); download artifacts named `acc-*` into `results` with `merge-multiple: true` (205-209); run `aggregate` with `continue-on-error: true` (210-215); write the fallback summary text `FAIL (gate error)` if `summary/output.log` is empty (216-223); comment on failure when `steps.agg.outcome != 'success'` and a PR number is set (230-232); merge when `steps.agg.outcome == 'success' && inputs.merge` (233-234); fail the job when `steps.agg.outcome != 'success'` (252-254).
