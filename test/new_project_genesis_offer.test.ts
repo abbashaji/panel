@@ -59,7 +59,7 @@ async function approve(fake: FakeGitHub): Promise<void> {
 test("seeded intent, no approval, no merged genesis: I-001 is offered with the seeded instructions", async () => {
   const fake = repoWith({ [TARGET]: INTENT }, "seed the intent");
   const claim = await offer(fake);
-  assert.ok(claim?.startsWith("CLAIMED I-001 base="), String(claim));
+  assert.ok(claim !== null && claim.startsWith("CLAIMED I-001 base="), String(claim));
   assert.ok(claim.includes("GENESIS I-001. Branch genesis/I-001."), claim);
   assert.ok(claim.includes(`- ${TARGET}`), claim);
   assert.ok(claim.includes(SEEDED_TEXT), claim);
@@ -70,7 +70,7 @@ test("seeded intent, no approval, no merged genesis: I-001 is offered with the s
 test("no intent file: I-001 is still offered, with the front matter instructions", async () => {
   const fake = repoWith({}, "install the kit");
   const claim = await offer(fake);
-  assert.ok(claim?.startsWith("CLAIMED I-001 base="), String(claim));
+  assert.ok(claim !== null && claim.startsWith("CLAIMED I-001 base="), String(claim));
   assert.ok(claim.includes(FRONT_MATTER_TEXT), claim);
   assert.ok(!claim.includes(SEEDED_TEXT), claim);
 });

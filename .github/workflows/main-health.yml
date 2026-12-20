@@ -1,0 +1,24 @@
+name: main-health
+# Runs the whole root and web checks on every push to main. Each cell is checked alone by the gate;
+# this catches cells that are green alone but disagree once merged together.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm --prefix web ci --no-audit --no-fund
+      - run: npm --prefix web test
