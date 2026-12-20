@@ -52,4 +52,4 @@ New text:
 
 `| 4 | Genesis and New project | Complete on YYYY-MM-DD: owner steps, drill and release done, see [phase4-report](phase4-report.md) |`
 
-Also change the first line of `docs/v2/phase4-report.md` that starts `Status:` to say Complete with the same date. Commit both to `main`.
+Commit it to `main`.
