@@ -1,0 +1,34 @@
+id: C-343
+title: Send the admin key from the New project form
+type: normal
+priority: 10
+goal: |
+  Fix: POST /panel/api/new-project answers 403 forbidden on every submit, because the route requires admin_key and the form never sends it (decision NP-4: reuse the key typed for approvals). The server is correct; do not change it.
+  InboxLauncher.tsx: show the existing KeyField on the New project tab too (hidden only on Status), mention new projects in its label, and pass adminKey and onBadKey to NewProject. api.ts: newProject(body, adminKey) posts {repo, idea, admin_key}. NewProject.tsx: disable submit while the key is empty and say the key is needed; on status 403 call onBadKey, show "Wrong admin key." and keep the repository and idea. Remove the comment saying the form never needs the key.
+  The key is never stored or logged. buildBody stays {repo, idea}. This replaces the "never asks for the admin key" sentence of C-330: the field belongs to the launcher, not the form.
+inputs: []
+after:
+  - C-330
+provides: []
+read:
+  - web/src/inbox/NewProject.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/api.ts
+  - web/src/inbox/ui.tsx
+  - web/src/inbox/team_start.test.tsx
+allowed_paths:
+  - web/src/inbox/NewProject.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/api.ts
+  - web/src/inbox/new_project.test.tsx
+outputs:
+  - web/src/inbox/NewProject.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/api.ts
+  - web/src/inbox/new_project.test.tsx
+acceptance:
+  - cmd: test -s web/src/inbox/new_project.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web run build && npm --prefix web test
+  - cmd: node --test test/new_project_model.test.ts
+notes: |
+  new_project.test.tsx (vitest, jsdom, like team_start.test.tsx) must assert: the request body holds admin_key; submit is disabled with an empty key; a 403 calls onBadKey and shows "Wrong admin key.".
