@@ -1,0 +1,23 @@
+id: C-348
+title: Find the failing test on main and get it fixed
+type: normal
+priority: 1
+goal: |
+  main is red: `node --test test/*.test.ts` has 1 failing test (C-347 preflight: 927 pass, 1 fail; newest main run after PR #220 fix/tsc-url-import also fails). It blocks C-347.
+  The acceptance uses the spec reporter, which lists failing tests and errors at the END of the output.
+  1. Write one line to docs/main-red.md, commit, run preflight, read the result with ci_result.
+  2. If a test fails: publish a corrected cell with cell_fix kind replace (or call cell_help first), whose allowed_paths are exactly the files that need the fix, with the test name and error in its goal and the same acceptance commands.
+  3. If everything passes, main is already fixed: record that in docs/main-red.md and submit.
+inputs: []
+after: []
+provides: []
+read: []
+allowed_paths:
+  - docs/main-red.md
+outputs:
+  - docs/main-red.md
+acceptance:
+  - cmd: npm ci && node --test --test-reporter=spec test/*.test.ts
+  - cmd: npm ci && npx tsc --noEmit
+notes: |
+  Never delete, skip or weaken a test to get green. If the cause is in a protected path (tools/**, .github/**, acceptance/**, cells/**), send cell_signal feedback naming the test and the file.
