@@ -1,0 +1,38 @@
+id: C-344
+title: Check the engine for a change with no acceptance commands
+type: normal
+goal: |
+  This is a read-only check cell. Nothing is decided and proposed here, and no source, workflow, kit or test file is changed. It settles two items that docs/v2/checks/phase4-close-check.md left UNVERIFIED because the engine files were not read in that cell. Write one report, docs/v2/checks/phase4-engine-check.md, from the files as they are on your base. UNVERIFIED means not seen in the files you read: name the file that would settle it.
+
+  Method: first list the directory engine/ with read_files (if read_files cannot list a directory, call cell_help; never guess a file name). Read engine/gate.ts and, only as far as engine/gate.ts imports them, the helper modules it uses for the static check, the matrix and the aggregate mode (engine/genesis_gate.ts is one). Read .github/workflows/cell-checks.yml lines 90-260 only to see how the workflow calls the engine and what it does with the exit status. Use the two test files only to say what already runs and what they do not cover; do not rerun anything.
+
+  The report has exactly these three sections, each with a heading line that starts with two hash marks and a space:
+  ## Zero acceptance commands
+  What the static check writes for runnable and matrix (the github-output values) when the change has no acceptance commands, for a cell/ branch, a plan/ branch and a genesis/ branch. Give the file and line numbers you read for each answer.
+  ## Aggregate with missing results
+  What the aggregate mode returns (exit status and summary text) when the results directory holds no files, and when it holds results for only some matrix entries. Say whether a missing result counts as a failure in the code, with file and line numbers.
+  ## Not verified
+  Everything you could not see in the files you read, each with the file or run that would settle it. Include anything that only GitHub can show.
+
+  Write facts only. Do not recommend a change and do not say what the owner should do.
+inputs: []
+after:
+  - C-339
+provides: []
+read:
+  - docs/v2/checks/phase4-close-check.md
+  - docs/v2/phase4-report.md
+  - engine/gate.ts
+  - engine/genesis_gate.ts
+  - .github/workflows/cell-checks.yml
+  - test/phase4_gate_command_genesis.test.ts
+  - test/phase4_gate_plan.test.ts
+allowed_paths:
+  - docs/v2/checks/phase4-engine-check.md
+outputs:
+  - docs/v2/checks/phase4-engine-check.md
+acceptance:
+  - cmd: test -s docs/v2/checks/phase4-engine-check.md
+  - cmd: grep -q ^##.Zero.acceptance.commands docs/v2/checks/phase4-engine-check.md
+  - cmd: grep -q ^##.Aggregate.with.missing.results docs/v2/checks/phase4-engine-check.md
+  - cmd: grep -q ^##.Not.verified docs/v2/checks/phase4-engine-check.md

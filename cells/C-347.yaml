@@ -1,0 +1,34 @@
+id: C-347
+title: Let next_work find repositories behind a wildcard
+type: normal
+goal: |
+  Fix: with ALLOWED_REPOS = "abbashaji/*" and no DEFAULT_REPO, next_work answers "no repository is in scope for owner", because reposInScope cannot resolve a wildcard into names.
+  Add an optional GitHubApi.listRepos(): Promise<string[]> (full names the token can access, GET /user/repos?sort=pushed&per_page=100, one page). In next_work, when the allow-list holds an "owner/*" entry or the grant holds "*", pass that list to reposInScope, which filters it through resolve and canWork.
+  Order: the grant's named repos, then the named allow-list entries, the default, then listed repos; the cap of 10 stays. If listing fails, use the named repos only.
+inputs: []
+after: [C-001, C-033, C-034, C-049, C-061, C-076, C-109, C-113, C-114, C-140, C-142, C-147, C-151, C-153, C-162, C-163, C-173, C-174, C-178, C-184, C-185, C-188, C-300, C-310]
+provides: []
+read:
+  - src/next_work.ts
+  - src/tools.ts
+  - src/api.ts
+  - src/github.ts
+  - test/cross_repo.test.ts
+allowed_paths:
+  - src/next_work.ts
+  - src/tools.ts
+  - src/api.ts
+  - src/github.ts
+  - test/wildcard_scope.test.ts
+outputs:
+  - src/next_work.ts
+  - src/tools.ts
+  - src/api.ts
+  - src/github.ts
+  - test/wildcard_scope.test.ts
+acceptance:
+  - cmd: test -s test/wildcard_scope.test.ts
+  - cmd: npm ci && node --test test/*.test.ts
+  - cmd: npm ci && npx tsc --noEmit
+notes: |
+  The test uses a fake API: with only a wildcard allow-list, a listed repo with no cells and a seeded intent gets its genesis item; a repo outside the grant or allow-list is never returned; a failing listRepos does not throw.
