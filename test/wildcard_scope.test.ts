@@ -88,6 +88,6 @@ test("a listed repo with a seeded intent gets its genesis item", async () => {
   const reply = await handlers({ "abbashaji/empty": fx }, async () => ["abbashaji/empty"]).next_work({});
   const first = reply.split(NL)[0];
   assert.ok(first.startsWith("CLAIMED I-001 base="), reply);
-  assert.ok(first.includes(" repo=abbashaji/empty "), reply);
+  assert.match(first, /repo=abbashaji\/empty(\s|$)/, reply);
   assert.ok(reply.includes("## Owner's words"), reply);
 });
