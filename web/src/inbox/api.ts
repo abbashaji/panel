@@ -25,9 +25,9 @@ export async function ownerPost(path: string, body: unknown): Promise<Answer> {
   return { status: res.status, ok: res.ok && data.ok !== false, data };
 }
 
-/** Creates the project: POST /panel/api/new-project. The body carries the repository and the idea, never a key. */
-export function newProject(body: NewProjectBody): Promise<Answer> {
-  return ownerPost("/new-project", body);
+/** Creates the project: POST /panel/api/new-project. The route requires the admin key (NP-4). */
+export function newProject(body: NewProjectBody, adminKey: string): Promise<Answer> {
+  return ownerPost("/new-project", { ...body, admin_key: adminKey });
 }
 
 export function failure(a: Answer): string {

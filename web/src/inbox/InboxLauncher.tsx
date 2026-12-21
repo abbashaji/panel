@@ -44,15 +44,15 @@ export default function InboxLauncher() {
               </button>
             ))}
           </div>
-          {tab !== "Status" && tab !== "New project" && (
+          {tab !== "Status" && (
             <div className="mb-4">
-              <KeyField label={"Admin key for approvals and the invite list (kept in this tab's memory only)"} value={adminKey} onChange={setAdminKey} />
+              <KeyField label={"Admin key for approvals, the invite list and new projects (kept in this tab's memory only)"} value={adminKey} onChange={setAdminKey} />
             </div>
           )}
           {tab === "Inbox" && <InboxSection key={panel.repo} inbox={inbox} {...shared} onDone={() => void panel.refresh().catch(() => {})} />}
           {tab === "Status" && <StatusSection status={state?.status} />}
           {tab === "Team" && <TeamPage key={panel.repo} {...shared} />}
-          {tab === "New project" && <NewProject notify={panel.toast} />}
+          {tab === "New project" && <NewProject adminKey={shared.adminKey} onBadKey={shared.onBadKey} notify={shared.notify} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

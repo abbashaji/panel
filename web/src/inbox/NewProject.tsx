@@ -4,8 +4,8 @@ import { startPath } from "./genesis_model";
 import { buildBody, counterText, ideaProblem, isValid, readResponse, repoProblem } from "./new_project_model";
 import { btnClass, btnStyle, fieldClass, fieldStyle, muted, Section, type Notify } from "./ui";
 
-/** The New project form. It never asks for the admin key: the panel session is enough. */
-export default function NewProject({ notify }: { notify: Notify }) {
+/** The New project form. The admin key comes from the launcher's key field. */
+export default function NewProject({ adminKey, onBadKey, notify }: { adminKey: string; onBadKey(): void; notify: Notify }) {
   const [repo, setRepo] = useState("");
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,8 +20,13 @@ export default function NewProject({ notify }: { notify: Notify }) {
     setError("");
     try {
       const body = buildBody(repo, idea);
-      const r = readResponse(await newProject(body));
-      if (r.ok) {
+      const answer = await newProject(body, adminKey);
+      const r = readResponse(answer);
+      if (answer.status === 403) {
+        onBadKey();
+        setError("Wrong admin key.");
+        notify("Wrong admin key.", "error");
+      } else if (r.ok) {
         setCreated({ repo: body.repo, itemId: r.itemId });
         notify(`Created ${r.itemId} in ${body.repo}.`, "success");
       } else {
@@ -68,7 +73,12 @@ export default function NewProject({ notify }: { notify: Notify }) {
           {error || hint}
         </div>
       )}
-      <button type="button" className={`${btnClass} mt-2`} style={btnStyle} disabled={busy || !valid} onClick={() => void submit()}>
+      {!adminKey && (
+        <div className="mt-1 text-[12px]" style={muted}>
+          Enter the admin key above to create a project.
+        </div>
+      )}
+      <button type="button" className={`${btnClass} mt-2`} style={btnStyle} disabled={busy || !valid || !adminKey} onClick={() => void submit()}>
         Create project
       </button>
     </Section>
