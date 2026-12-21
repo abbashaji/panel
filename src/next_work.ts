@@ -115,11 +115,16 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
   const who = grant.name;
   const loaded: RepoView[] = [];
   const notes: string[] = [];
+  const noCells = new Set<string>();
   for (const repo of repos) {
     try {
       const x = await loadRepo(api, repo, opts, kv, who);
-      if (typeof x === "string") notes.push(`${repo}: ${x.split(NL)[0]}`);
-      else loaded.push(x);
+      if (typeof x === "string") {
+        notes.push(`${repo}: ${x.split(NL)[0]}`);
+        // A repository installed by New project holds only cells/.gitkeep: the peek reports that as an invalid plan with one error, "no cells found".
+        const rest = x.split(NL).slice(1).map((l) => l.trim());
+        if (x.startsWith("INVALID_PLAN") && rest.length === 1 && rest[0] === "- no cells found") noCells.add(repo);
+      } else loaded.push(x);
     } catch (e) {
       notes.push(`${repo}: ERROR ${String((e as Error)?.message ?? e).slice(0, 200)}`);
     }
@@ -130,7 +135,7 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
   // one with none (a placeholder such as cells/.gitkeep counts as a cell file for the peek).
   for (const repo of repos) {
     const empty = loaded.some((l) => l.r.repo === repo && Object.keys(l.r.cells).length === 0);
-    if (!empty && !notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
+    if (!empty && !noCells.has(repo) && !notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
     try {
       const reply = await claimGenesisWork({ api, repo, opts, kv, who });
       if (reply !== null) return reply;
