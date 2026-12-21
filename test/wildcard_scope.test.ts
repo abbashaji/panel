@@ -73,3 +73,19 @@ test("a failing listRepos does not throw", async () => {
   const reply = await h.next_work({});
   assert.ok(reply.startsWith("NONE_READY: no repository is in scope"), reply);
 });
+
+test("a listed repo with a seeded intent gets its genesis item", async () => {
+  const fx = seed(false);
+  fx.commit("main", { "intents/I-001.md": lines("## Owner's words", "An idea") }, "seed");
+  (fx as any).listTree = async (_repo: string, ref: string) => {
+    const head = fx.refs.get(ref)!;
+    const treeOid = fx.commits.get(head)!.tree;
+    const entries = Object.keys(fx.trees.get(treeOid)!).map((path) => ({ path, sha: path, type: "blob" as const }));
+    return { head, treeOid, entries };
+  };
+  const reply = await handlers({ "abbashaji/empty": fx }, async () => ["abbashaji/empty"]).next_work({});
+  const first = reply.split(NL)[0];
+  assert.ok(first.startsWith("CLAIMED I-001 base="), reply);
+  assert.ok(first.includes(" repo=abbashaji/empty "), reply);
+  assert.ok(reply.includes("## Owner's words"), reply);
+});
