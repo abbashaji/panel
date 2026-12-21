@@ -26,13 +26,28 @@ type RepoView = { r: RepoState; view: View };
 /** Who holds a cell branch. Advisory, like a reservation: written once per claim, never per request. */
 export const holderKey = (repo: string, id: string): string => `holder:${repo}:${id}`;
 
-/** Repositories a grant may work on and this Worker may touch: its own list, the allow-list and the default, policy applied. */
+const allowList = (env: { ALLOWED_REPOS?: string }): string[] => (env.ALLOWED_REPOS ?? "").split(/[ ,]+/).filter(Boolean);
+
+/** The token's repositories, asked for only when a wildcard is in play; a failed listing means none. */
+export async function listedRepos(api: GitHubApi, env: { ALLOWED_REPOS?: string }, grant: Grant): Promise<string[]> {
+  const wildcard = grant.repos.includes("*") || allowList(env).some((x) => x.endsWith("/*"));
+  if (!wildcard || !api.listRepos) return [];
+  try {
+    return await api.listRepos();
+  } catch {
+    return [];
+  }
+}
+
+/** Repositories a grant may work on and this Worker may touch: its own list, the allow-list, the default and the listed ones, policy applied. */
 export function reposInScope(
   env: { DEFAULT_REPO?: string; ALLOWED_REPOS?: string },
   grant: Grant,
   resolve: (repo?: string) => { repo: string } | { error: string },
+  listed: string[] = [],
 ): string[] {
-  const wanted: (string | undefined)[] = [...grant.repos.filter((x) => x !== "*"), ...(env.ALLOWED_REPOS ?? "").split(/[ ,]+/).filter(Boolean), undefined];
+  const named = [...grant.repos, ...allowList(env)].filter((x) => !x.includes("*"));
+  const wanted: (string | undefined)[] = [...named, undefined, ...listed];
   const seen = new Set<string>();
   const out: string[] = [];
   for (const w of wanted) {

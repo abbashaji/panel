@@ -9,7 +9,7 @@ import { LIMIT_WARNING_TEXT, warnKey, type KvLike } from "./ext.ts";
 import { ID_RE } from "./plan.ts";
 import { nextCellWait } from "./longpoll.ts";
 import { grantOf } from "./auth.ts";
-import { afterClaim, claimNextWork, reposInScope } from "./next_work.ts";
+import { afterClaim, claimNextWork, listedRepos, reposInScope } from "./next_work.ts";
 import { genesisApply, genesisStatus, genesisSubmit, isGenesisId } from "./next_work_genesis.ts";
 import { isPlanId, planApply, planPreflightText, planStatus, planSubmit } from "./next_work_plan_write.ts";
 import { NO_CLAIM_TEXT } from "./prompt.ts";
@@ -75,8 +75,10 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
         if (!env.GITHUB_TOKEN) return "NOT_CONFIGURED: GITHUB_TOKEN secret is not set";
         const grant = grantOf(props);
         if (!grant) return "NOT_AUTHORIZED: this connection carries no valid grant; connect the connector again.";
-        const repos = reposInScope(env, grant, (repo) => engine.resolveRepo(env, repo));
-        return await claimNextWork({ api: apiFactory(env.GITHUB_TOKEN), repos, grant, opts, kv: env.OAUTH_KV as unknown as ReserveKv | undefined });
+        const api = apiFactory(env.GITHUB_TOKEN);
+        const listed = await listedRepos(api, env, grant);
+        const repos = reposInScope(env, grant, (repo) => engine.resolveRepo(env, repo), listed);
+        return await claimNextWork({ api, repos, grant, opts, kv: env.OAUTH_KV as unknown as ReserveKv | undefined });
       } catch (e) {
         return `ERROR: ${String((e as Error)?.message ?? e).slice(0, 400)}`;
       }

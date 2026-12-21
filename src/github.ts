@@ -194,6 +194,12 @@ export function createGitHubApi(token: string, fetchImpl: FetchLike = fetch as F
   }
 
   return {
+    async listRepos() {
+      const r = await rest("GET", "/user/repos?sort=pushed&per_page=100");
+      if (r.status !== 200 || !Array.isArray(r.json)) fail("listRepos", r);
+      return (r.json as any[]).map((x) => String(x?.full_name ?? "")).filter(Boolean);
+    },
+
     async snapshot(repo, mainBranch, historyPages) {
       const [owner, name] = split(repo);
       const ref = `refs/heads/${mainBranch}`;
