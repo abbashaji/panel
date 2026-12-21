@@ -126,9 +126,11 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
   }
   if (!repos.length) return `NONE_READY: no repository is in scope for ${who}. Ask the owner which repositories your invite covers.`;
 
-  // Genesis first (design brief 4.4). It needs a repository without cells, which is exactly the NO_PLAN answer of the peek.
+  // Genesis first (design brief 4.4). It needs a repository without cells: the NO_PLAN answer of the peek, or a loaded
+  // one with none (a placeholder such as cells/.gitkeep counts as a cell file for the peek).
   for (const repo of repos) {
-    if (!notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
+    const empty = loaded.some((l) => l.r.repo === repo && Object.keys(l.r.cells).length === 0);
+    if (!empty && !notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
     try {
       const reply = await claimGenesisWork({ api, repo, opts, kv, who });
       if (reply !== null) return reply;

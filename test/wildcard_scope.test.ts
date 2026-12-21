@@ -63,7 +63,7 @@ test("a listed repo outside the allow-list or the grant is never returned", () =
   const env = { ALLOWED_REPOS: "abbashaji/*" };
   const resolve = (repo?: string) => engine.resolveRepo(env as unknown as Env, repo);
   const listed = ["other/x", "abbashaji/a", "abbashaji/b"];
-  assert.deepEqual(reposInScope(env, { name: "o", repos: ["*"] } as any, resolve, listed), ["abbashaji/a", "abbashaji/b"]);
+  assert.deepEqual(reposInScope(env, { name: "owner", repos: ["*"] } as any, resolve, listed), ["abbashaji/a", "abbashaji/b"]);
   assert.deepEqual(reposInScope(env, { name: "o", repos: ["abbashaji/b"] } as any, resolve, listed), ["abbashaji/b"]);
 });
 
