@@ -1,0 +1,34 @@
+id: C-348
+title: Write the owner steps for the workflow differences
+type: normal
+goal: |
+  Write docs/v2/owner-steps-wave-m.md, an owner-only sheet. Edit no workflow, no source and no other file. Decide nothing.
+
+  docs/v2/checks/phase4-preflight-check.md reports differences between two live workflows and their templates in src/kit.ts: .github/workflows/cell-preflight.yml against CELL_PREFLIGHT, and .github/workflows/validate-plan.yml against VALIDATE_PLAN. Read both live files and both templates and confirm each difference yourself. In the templates, read `@{{` as `${{`; fill the `@@...@@` placeholders with the defaults near the top of src/kit.ts.
+
+  For each difference write one owner step with: the live file, the line, the exact old text, the exact new text, and what the files read show about its effect on behaviour (write UNVERIFIED where they do not show it). Say which differences are only comments and which come from template placeholders. Where the new text equals the old text once the placeholders are filled, say that no edit is needed.
+
+  Then add one short section about the merge subject: read the merge step and the job env of .github/workflows/cell-checks.yml and say whether `--subject "$PR_TITLE"` and the `PR_TITLE` env line are present. Point to the heading 'Merge with the PR title as subject' in docs/v2/owner-steps-new-project.md and do not repeat its steps.
+
+  Say that the owner commits workflow edits to main and rolls back by reverting the commit. No step moves the tag gate. The admin key is never written in the sheet.
+inputs: []
+after:
+  - C-345
+provides: []
+read:
+  - docs/v2/checks/phase4-preflight-check.md
+  - docs/v2/owner-steps-new-project.md
+  - .github/workflows/cell-preflight.yml
+  - .github/workflows/validate-plan.yml
+  - .github/workflows/cell-checks.yml
+  - src/kit.ts
+allowed_paths:
+  - docs/v2/owner-steps-wave-m.md
+outputs:
+  - docs/v2/owner-steps-wave-m.md
+acceptance:
+  - cmd: test -s docs/v2/owner-steps-wave-m.md
+  - cmd: grep -q 'cell-preflight.yml' docs/v2/owner-steps-wave-m.md
+  - cmd: grep -q 'validate-plan.yml' docs/v2/owner-steps-wave-m.md
+  - cmd: grep -q 'next_cell --ci' docs/v2/owner-steps-wave-m.md
+  - cmd: grep -q 'PR_TITLE' docs/v2/owner-steps-wave-m.md
