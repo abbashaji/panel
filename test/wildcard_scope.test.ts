@@ -2,6 +2,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
+import { blobSha } from "../src/approvals.ts";
 import * as engine from "../src/engine.ts";
 import { reposInScope } from "../src/next_work.ts";
 import { toolHandlers, type Env } from "../src/tools.ts";
@@ -75,14 +76,15 @@ test("a failing listRepos does not throw", async () => {
 });
 
 test("a listed repo with a seeded intent gets its genesis item", async () => {
-  const fx = seed(false);
-  fx.commit("main", { "intents/I-001.md": lines("## Owner's words", "An idea") }, "seed");
+  const fx = new FakeGitHub();
+  fx.commit("main", { "blueprint.yaml": lines("project: demo", "lease_minutes: 60", "context:", "  - docs/charter.md", "  - docs/glossary.md", "context_budget_kb: 8") }, "install");
   (fx as any).listTree = async (_repo: string, ref: string) => {
     const head = fx.refs.get(ref)!;
     const treeOid = fx.commits.get(head)!.tree;
-    const entries = Object.keys(fx.trees.get(treeOid)!).map((path) => ({ path, sha: path, type: "blob" as const }));
+    const entries = await Promise.all(Object.entries(fx.trees.get(treeOid)!).map(async ([path, text]) => ({ path, sha: await blobSha(text), type: "blob" as const })));
     return { head, treeOid, entries };
   };
+  fx.commit("main", { "cells/.gitkeep": "", "intents/I-001.md": lines("---", "id: I-001", "kind: intent", "title: An idea", "---", "## Owner's words", "An idea") }, "seed the intent");
   const reply = await handlers({ "abbashaji/empty": fx }, async () => ["abbashaji/empty"]).next_work({});
   const first = reply.split(NL)[0];
   assert.ok(first.startsWith("CLAIMED I-001 base="), reply);
