@@ -26,13 +26,28 @@ type RepoView = { r: RepoState; view: View };
 /** Who holds a cell branch. Advisory, like a reservation: written once per claim, never per request. */
 export const holderKey = (repo: string, id: string): string => `holder:${repo}:${id}`;
 
-/** Repositories a grant may work on and this Worker may touch: its own list, the allow-list and the default, policy applied. */
+const allowList = (env: { ALLOWED_REPOS?: string }): string[] => (env.ALLOWED_REPOS ?? "").split(/[ ,]+/).filter(Boolean);
+
+/** The token's repositories, asked for only when a wildcard is in play; a failed listing means none. */
+export async function listedRepos(api: GitHubApi, env: { ALLOWED_REPOS?: string }, grant: Grant): Promise<string[]> {
+  const wildcard = grant.repos.includes("*") || allowList(env).some((x) => x.endsWith("/*"));
+  if (!wildcard || !api.listRepos) return [];
+  try {
+    return await api.listRepos();
+  } catch {
+    return [];
+  }
+}
+
+/** Repositories a grant may work on and this Worker may touch: its own list, the allow-list, the default and the listed ones, policy applied. */
 export function reposInScope(
   env: { DEFAULT_REPO?: string; ALLOWED_REPOS?: string },
   grant: Grant,
   resolve: (repo?: string) => { repo: string } | { error: string },
+  listed: string[] = [],
 ): string[] {
-  const wanted: (string | undefined)[] = [...grant.repos.filter((x) => x !== "*"), ...(env.ALLOWED_REPOS ?? "").split(/[ ,]+/).filter(Boolean), undefined];
+  const named = [...grant.repos, ...allowList(env)].filter((x) => !x.includes("*"));
+  const wanted: (string | undefined)[] = [...named, undefined, ...listed];
   const seen = new Set<string>();
   const out: string[] = [];
   for (const w of wanted) {
@@ -100,20 +115,27 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
   const who = grant.name;
   const loaded: RepoView[] = [];
   const notes: string[] = [];
+  const noCells = new Set<string>();
   for (const repo of repos) {
     try {
       const x = await loadRepo(api, repo, opts, kv, who);
-      if (typeof x === "string") notes.push(`${repo}: ${x.split(NL)[0]}`);
-      else loaded.push(x);
+      if (typeof x === "string") {
+        notes.push(`${repo}: ${x.split(NL)[0]}`);
+        // A repository installed by New project holds only cells/.gitkeep: the peek reports that as an invalid plan with one error, "no cells found".
+        const rest = x.split(NL).slice(1).map((l) => l.trim());
+        if (x.startsWith("INVALID_PLAN") && rest.length === 1 && rest[0] === "- no cells found") noCells.add(repo);
+      } else loaded.push(x);
     } catch (e) {
       notes.push(`${repo}: ERROR ${String((e as Error)?.message ?? e).slice(0, 200)}`);
     }
   }
   if (!repos.length) return `NONE_READY: no repository is in scope for ${who}. Ask the owner which repositories your invite covers.`;
 
-  // Genesis first (design brief 4.4). It needs a repository without cells, which is exactly the NO_PLAN answer of the peek.
+  // Genesis first (design brief 4.4). It needs a repository without cells: the NO_PLAN answer of the peek, or a loaded
+  // one with none (a placeholder such as cells/.gitkeep counts as a cell file for the peek).
   for (const repo of repos) {
-    if (!notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
+    const empty = loaded.some((l) => l.r.repo === repo && Object.keys(l.r.cells).length === 0);
+    if (!empty && !noCells.has(repo) && !notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
     try {
       const reply = await claimGenesisWork({ api, repo, opts, kv, who });
       if (reply !== null) return reply;

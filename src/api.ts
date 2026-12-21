@@ -70,6 +70,8 @@ export interface GitHubApi {
   readFiles(repo: string, ref: string, paths: string[]): Promise<Record<string, string | null>>;
   /** Names in a directory (suffix "/" for sub-directories); null if the path is not a directory. */
   listDir(repo: string, ref: string, path: string): Promise<string[] | null>;
+  /** Optional and additive (C-347). Full names the token can access, most recently pushed first, one page of 100. */
+  listRepos?(): Promise<string[]>;
   /** Optional and additive. proposals/ at a ref in ONE round trip; null when proposals/ does not exist (or holds no wave with files). */
   proposalsTree?(repo: string, ref: string): Promise<ProposalsTree | null>;
   /** Optional and additive (C-147). The whole tree of a branch with blob shas, and the commit it was read from. */
