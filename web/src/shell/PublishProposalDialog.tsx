@@ -1,6 +1,6 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, publishProposal } from "../core/api";
+import Modal from "../core/Modal";
 import { usePanel } from "../core/store";
 import type { ProposalView } from "../core/types";
 
@@ -14,22 +14,22 @@ export interface PublishProposalDialogProps {
 }
 
 const field =
-  "h-9 w-full rounded-lg border border-[#2A3553] bg-[#18213A] px-3 text-[13px] text-[#E8ECF5] outline-none focus:border-[#5B9DFF]";
+  "h-9 w-full rounded-lg border border-[var(--raised-border)] bg-[var(--surface-2)] px-3 text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]";
 const btn =
-  "h-9 cursor-pointer rounded-lg border border-[#33405E] bg-[#18213A] px-4 text-[13px] font-semibold text-[#E8ECF5] disabled:cursor-default disabled:opacity-40";
+  "h-9 cursor-pointer rounded-lg border border-[var(--raised-border)] bg-[var(--surface-2)] px-4 text-[13px] font-semibold text-[var(--text)] disabled:cursor-default disabled:opacity-40";
 const danger =
-  "h-9 cursor-pointer rounded-lg border border-[#FF6B5E] bg-[#FF6B5E] px-4 text-[13px] font-semibold text-[#1A0B09] disabled:cursor-default disabled:opacity-40";
+  "h-9 cursor-pointer rounded-lg border border-[var(--danger)] bg-[var(--danger)] px-4 text-[13px] font-semibold text-[var(--bg)] disabled:cursor-default disabled:opacity-40";
 
 function List({ label, items }: { label: string; items: string[] }) {
   return (
     <div className="mt-1.5">
-      <div className="text-[11.5px] font-semibold text-[#A9B2C6]">{label}</div>
+      <div className="text-[11.5px] font-semibold text-[var(--muted)]">{label}</div>
       {items.length === 0 ? (
-        <div className="text-[12px] text-[#A9B2C6]">none</div>
+        <div className="text-[12px] text-[var(--muted)]">none</div>
       ) : (
         <ul className="m-0 list-none p-0">
           {items.map((x) => (
-            <li key={x} className="mono break-all text-[12px] text-[#E8ECF5]">
+            <li key={x} className="mono break-all text-[12px] text-[var(--text)]">
               {x}
             </li>
           ))}
@@ -83,7 +83,7 @@ export function PublishProposalDialog({ proposal, onClose }: PublishProposalDial
   }
 
   return (
-    <Dialog.Root
+    <Modal
       open={open}
       onOpenChange={(o) => {
         if (!o) {
@@ -91,17 +91,25 @@ export function PublishProposalDialog({ proposal, onClose }: PublishProposalDial
           onClose();
         }
       }}
+      title={proposal ? `Publish ${proposal.title}?` : "Publish"}
+      description="Publishing lets these commands run in CI. Review every cell below before you enter the admin key."
+      footer={
+        <>
+          <button type="button" className={btn} onClick={() => {
+            setKey("");
+            onClose();
+          }}>
+            Cancel
+          </button>
+          <button type="submit" form="bp-proposal-form" disabled={!key || busy} className={danger}>
+            {busy ? "Working…" : "Publish"}
+          </button>
+        </>
+      }
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/60" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 max-h-[88vh] w-[560px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-[#1E2740] bg-[#0F1424] p-5 text-[#E8ECF5] shadow-xl">
-          <Dialog.Title className="m-0 mb-2 text-[17px] font-bold text-[#E8ECF5]">{proposal ? `Publish ${proposal.title}?` : "Publish"}</Dialog.Title>
-          <Dialog.Description className="mb-3 text-[12.5px] font-medium leading-[1.5] text-[#A9B2C6]">
-            Publishing lets these commands run in CI. Review every cell below before you enter the admin key.
-          </Dialog.Description>
           <div className="mb-4 flex flex-col gap-3">
             {proposal?.cells.map((c) => (
-              <section key={c.id} aria-label={c.id} className="rounded-lg border border-[#1E2740] bg-[#141B2F] p-3">
+              <section key={c.id} aria-label={c.id} className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3">
                 <div className="text-[13px] font-bold">
                   {c.id} {c.title}
                 </div>
@@ -110,8 +118,8 @@ export function PublishProposalDialog({ proposal, onClose }: PublishProposalDial
               </section>
             ))}
           </div>
-          <form onSubmit={submit}>
-            <label htmlFor="bp-proposal-key" className="mb-1.5 block text-[12.5px] font-medium text-[#C6CDDD]">
+          <form id="bp-proposal-form" onSubmit={submit}>
+            <label htmlFor="bp-proposal-key" className="mb-1.5 block text-[12.5px] font-medium text-[var(--muted)]">
               Admin key (typed for this action only, never stored)
             </label>
             <input
@@ -123,20 +131,8 @@ export function PublishProposalDialog({ proposal, onClose }: PublishProposalDial
               onChange={(e) => setKey(e.target.value)}
               className={field}
             />
-            <div className="mt-3 flex justify-end gap-2">
-              <Dialog.Close asChild>
-                <button type="button" className={btn}>
-                  Cancel
-                </button>
-              </Dialog.Close>
-              <button type="submit" disabled={!key || busy} className={danger}>
-                {busy ? "Working…" : "Publish"}
-              </button>
-            </div>
           </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </Modal>
   );
 }
 
