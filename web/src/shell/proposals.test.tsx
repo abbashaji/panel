@@ -37,8 +37,13 @@ function setProposals(p?: ProposalView[]) {
   h.state = p ? { proposals: p } : {};
 }
 
-async function openDialog() {
+function openList() {
   render(<ProposalsCard />);
+  fireEvent.click(screen.getByRole("button", { name: /^Proposals/ }));
+}
+
+async function openDialog() {
+  openList();
   fireEvent.click(screen.getByRole("button", { name: "Publish" }));
   return (await screen.findByLabelText(/admin key/i)) as HTMLInputElement;
 }
@@ -62,7 +67,7 @@ describe("ProposalsCard", () => {
   });
 
   it("shows a proposed card with its cells and a Publish button", () => {
-    render(<ProposalsCard />);
+    openList();
     expect(screen.getByText("Wave B")).toBeTruthy();
     expect(screen.getByText("Proposed")).toBeTruthy();
     expect(screen.getByText("C-200")).toBeTruthy();
@@ -73,7 +78,7 @@ describe("ProposalsCard", () => {
 
   it("shows published proposals quietly, without cells or a button", () => {
     setProposals([published]);
-    render(<ProposalsCard />);
+    openList();
     expect(screen.getByText("Wave A")).toBeTruthy();
     expect(screen.getByText("Published")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();

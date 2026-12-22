@@ -3,8 +3,6 @@ import { LoginScreen } from "./core/LoginScreen";
 import { PanelProvider, usePanel, type View } from "./core/store";
 import { STATUS_META, STATUS_ORDER } from "./core/status";
 import { ToastHost } from "./core/ToastHost";
-import ProposalsCard from "./shell/ProposalsCard";
-import InboxLauncher from "./inbox/InboxLauncher";
 
 // Feature slots live in their own folders (graph, inspector, shell, table, launch) and are owned by later cells.
 // Each folder's index.tsx is picked up here when it exists; a missing slot renders a labelled placeholder.
@@ -99,12 +97,6 @@ function Body() {
   return (
     <S aside={aside}>
       <main className="relative min-h-0 min-w-0 flex-1">
-        <div className="pointer-events-none absolute left-3 top-3 z-20">
-          <div className="pointer-events-auto flex flex-col items-start gap-2">
-            <InboxLauncher />
-            <ProposalsCard />
-          </div>
-        </div>
         {error && !state ? (
           <div role="alert" className="p-6" style={{ color: "var(--danger)" }}>
             Could not load the state: {error.message}

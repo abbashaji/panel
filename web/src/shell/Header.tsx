@@ -4,6 +4,8 @@ import { Icon } from "../core/Icon";
 import { readStore } from "../core/storage";
 import { usePanel } from "../core/store";
 import { initials, progress } from "./activity";
+import InboxLauncher from "../inbox/InboxLauncher";
+import ProposalsCard from "./ProposalsCard";
 import RunReadyDialog from "../launch/RunReadyDialog";
 import RepoSwitcher from "./RepoSwitcher";
 import StewardChip from "./StewardChip";
@@ -105,6 +107,9 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
       </div>
 
       <span className="flex-1" />
+
+      <InboxLauncher />
+      <ProposalsCard />
 
       {isMock() && (
         <span
