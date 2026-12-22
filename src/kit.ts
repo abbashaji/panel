@@ -1,7 +1,7 @@
 // The Blueprint Kit that init_blueprint installs. Edited by hand: scripts/embed_kit.py regenerates the old Python kit, do not run it.
 // The workflows check the engine out from a git tag (kit parameters KIT_ENGINE_REPO and KIT_ENGINE_TAG) and run
 // `node gate/engine/gate.ts`; the plan and the config are read from the default branch. No Python tool is part of the kit.
-export const KIT_VERSION = "e7b3a915";
+export const KIT_VERSION = "c4f19d62";
 /** Defaults of the kit parameters: the repository and the git tag the engine is checked out from. */
 export const KIT_ENGINE_REPO = "abbashaji/panel";
 export const KIT_ENGINE_TAG = "gate";
@@ -53,7 +53,7 @@ on:
         type: string
         default: ""
       title:
-        description: PR title (must start with cell(C-NNN):, plan(W-NNN): or genesis(I-NNN):)
+        description: "PR title (must start with cell(C-NNN):, plan(W-NNN): or genesis(I-NNN):)"
         type: string
         required: true
       pr_number:
@@ -406,7 +406,7 @@ const BLUEPRINT_MD = String.raw`# BLUEPRINT — agent protocol
 You execute exactly ONE cell of a pre-planned build. You have no memory: the repo is the only source of truth. Be terse; tokens are your scarcest resource.
 
 ## Start
-1. Your prompt is constant: §Call next_work and follow it.§ Call §next_work§ with no arguments: your identity and repository come from your grant. §next_cell(repo)§ stays as an alias (it also takes §cell_id§, §who§ and §wait_seconds§). You only use connector tools; you never run scripts or git commands. Exception: if the owner told you 'you are the Steward', start with §steward_next(repo, admin_key)§ and follow its briefing instead; every other chat starts with §next_work§.
+1. Your prompt is constant: §Call next_work and follow it.§ Call §next_work§ with no arguments: your identity and repository come from your grant. If the owner's prompt names a repository (a line §repo : owner/name§), pass it as §repo§ and work on that repository only. §next_cell(repo)§ stays as an alias (it also takes §cell_id§, §who§ and §wait_seconds§). You only use connector tools; you never run scripts or git commands. Exception: if the owner told you 'you are the Steward', start with §steward_next(repo, admin_key)§ and follow its briefing instead; every other chat starts with §next_work§.
    The reply carries a §PROJECT§ block under its first line: the project's own context files (§context§ in §blueprint.yaml§, at most §context_budget_kb§ KB). Read it before the cell; it is shorter than reading the repo.
    A tool that answers §NO_CLAIM: call next_work§ means you hold no claim: call §next_work§.
 2. §ALL_DONE§: reply with that text only, then stop. §NONE_READY ... retry_after§: call §next_cell(wait_seconds=45)§ (the alias takes the wait) again, at most 8 times, then end the turn. Never pick a blocked cell. Never guess.

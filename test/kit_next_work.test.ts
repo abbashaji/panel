@@ -26,6 +26,7 @@ test("BLUEPRINT.md names next_work, the constant prompt and the PROJECT block", 
   assert.ok(md.includes(CONSTANT_PROMPT), "the constant prompt is quoted");
   assert.ok(md.includes(NO_CLAIM_TEXT), "the NO_CLAIM answer is explained");
   assert.match(md, /PROJECT/);
+  assert.match(md, /a line `repo : owner\/name`/, "a repository named in the owner's prompt is passed as repo");
   assert.match(md, /`next_cell`/, "next_cell stays documented as an alias");
   assert.ok(md.indexOf("next_work") < md.indexOf("next_cell"), "next_work comes first");
   assert.doesNotMatch(md, /§/, "no unrendered marker is left");
