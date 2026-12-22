@@ -1,0 +1,36 @@
+id: C-356
+title: Dock the Inbox and Proposals in the header instead of floating over the graph
+type: normal
+goal: |-
+  Problem: App.tsx floats the Inbox button and the Proposals card at the top-left of the graph (absolute left-3 top-3 z-20). They cover graph nodes and the card can be 60% of the screen high, so they block the elements under them.
+  Change: nothing may float over the graph canvas. Remove the floating block from App.tsx. In the header (web/src/shell/Header.tsx) add, in the right-hand group before the existing controls, two buttons: "Inbox" (with the count, as InboxLauncher shows it now) and "Proposals" (with the count of proposed items), each at least 32 px high with a 44 px touch target on coarse pointers. The Proposals button opens the proposals list inside a Modal (web/src/core/Modal.tsx, size md) holding the content that ProposalsCard shows now, with the same Publish button and the same PublishProposalDialog flow; the Proposals button is absent when there are no proposals, as the card is today. InboxLauncher keeps its Modal and exposes the trigger so the header can render it. On a narrow screen (below 640 px) the two buttons collapse into icon buttons with accessible names. The graph area gets the full height of main.
+  Test web/src/shell/dock.test.tsx (vitest): the header renders Inbox and, when the state has proposals, Proposals; opening Proposals shows the proposed cells and the Publish button; App.tsx contains no class "absolute" and no z-20 floating block (read it with node:fs). Update proposals.test.tsx and header.test.tsx for the new places.
+inputs: []
+after: [C-004, C-013, C-019, C-029, C-043, C-111, C-121, C-138, C-155, C-180, C-190, C-330, C-343, C-354]
+provides: []
+read:
+  - web/src/App.tsx
+  - web/src/shell/Header.tsx
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/inbox/InboxLauncher.tsx
+allowed_paths:
+  - web/src/App.tsx
+  - web/src/shell/Header.tsx
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/shell/proposals.test.tsx
+  - web/src/shell/header.test.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/shell/dock.test.tsx
+outputs:
+  - web/src/App.tsx
+  - web/src/shell/Header.tsx
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/shell/proposals.test.tsx
+  - web/src/shell/header.test.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/shell/dock.test.tsx
+acceptance:
+  - cmd: test -s web/src/shell/dock.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Keep the labels "Inbox", "Proposals" and "Publish" exactly, other tests look for them. Read only the files named here and the tests that fail.

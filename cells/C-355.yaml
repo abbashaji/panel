@@ -1,0 +1,39 @@
+id: C-355
+title: Every other dialog, popover and toast uses the layer scale
+type: normal
+goal: |-
+  Problem: the remaining dialogs and popovers use numeric z-index values (z-40, z-50, zIndex: 50) or none, and ReleaseDialog has hard-coded dark colours.
+  Change: using the CSS variables and the Modal that C-354 added (web/src/theme.css, web/src/core/Modal.tsx), move Settings, RunReadyDialog and ReleaseDialog to Modal (keep their text, buttons and behaviour). Palette keeps its own top-anchored layout but uses var(--z-overlay) and var(--z-dialog). RepoSwitcher's popover uses var(--z-popover), and a popover opened inside a dialog uses var(--z-popover-in-dialog). ToastHost uses var(--z-toast) so a toast shows above every dialog. OwnerKeyDialog uses the same variables. Replace every hex colour in ReleaseDialog with theme variables.
+  Test web/src/core/layers.test.ts (vitest, node:fs): none of the files listed in allowed_paths of this cell contains a Tailwind class z-<number>, a z-[...] value or a numeric zIndex; none of web/src/inspector/ReleaseDialog.tsx contains a hex colour.
+inputs: []
+after: [C-019, C-021, C-029, C-031, C-043, C-045, C-066, C-080, C-097, C-119, C-155, C-180, C-354]
+provides: []
+read:
+  - web/src/core/Modal.tsx
+  - web/src/theme.css
+  - web/src/shell/Settings.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/core/ToastHost.tsx
+allowed_paths:
+  - web/src/shell/Settings.tsx
+  - web/src/shell/Palette.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/core/ToastHost.tsx
+  - web/src/launch/RunReadyDialog.tsx
+  - web/src/launch/OwnerKeyDialog.tsx
+  - web/src/inspector/ReleaseDialog.tsx
+  - web/src/core/layers.test.ts
+outputs:
+  - web/src/shell/Settings.tsx
+  - web/src/shell/Palette.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/core/ToastHost.tsx
+  - web/src/launch/RunReadyDialog.tsx
+  - web/src/launch/OwnerKeyDialog.tsx
+  - web/src/inspector/ReleaseDialog.tsx
+  - web/src/core/layers.test.ts
+acceptance:
+  - cmd: test -s web/src/core/layers.test.ts
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Existing tests must keep passing; update their queries only if the markup changed. Read only the files named here and the tests that fail.

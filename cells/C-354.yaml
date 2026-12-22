@@ -1,0 +1,35 @@
+id: C-354
+title: One layering scale and one Modal for the Owner inbox and the Publish dialog
+type: normal
+goal: |-
+  Problem: dialogs and popovers use unrelated z-index numbers (z-30, z-40, z-50, none at all), and PublishProposalDialog has no z-index and hard-coded dark colours, so chrome that has a z-index paints over its overlay and it breaks in the light theme.
+  Change 1, web/src/theme.css: add one layer scale as CSS custom properties on :root: --z-canvas 0, --z-chrome 10, --z-sticky 20, --z-popover 40, --z-overlay 50, --z-dialog 51, --z-popover-in-dialog 60, --z-toast 70. Add "isolation: isolate" to the app root element rule so no inner z-index can leak above the layers. Add --safe-top/--safe-bottom from env(safe-area-inset-*).
+  Change 2, web/src/core/Modal.tsx: one shared dialog primitive on @radix-ui/react-dialog (Root, Portal, Overlay, Content). Props: open, onOpenChange, title (required, renders Dialog.Title), description (optional), children, footer (optional), size "sm" | "md" | "lg" (width 420, 560, 640 px). Behaviour: overlay z var(--z-overlay), content z var(--z-dialog); content is a flex column with max-height calc(100dvh - 2rem), a header row with the title and a Close button (minimum 44 px touch target), a body that scrolls (overflow-y auto, overscroll-behavior contain), and an optional footer that stays visible; below 640 px the content becomes a bottom sheet (full width, rounded top corners, padding-bottom var(--safe-bottom)); from 640 px up it is centred. Colours only from theme variables (--surface, --border, --text, --muted); no hex colours. Open and close animations respect prefers-reduced-motion. Focus is trapped and returned to the trigger by Radix.
+  Change 3: InboxLauncher and PublishProposalDialog use Modal instead of their own Overlay and Content, keep every label, button text and behaviour, and remove their hex colours and numeric z-index classes.
+  Test web/src/core/modal.test.tsx (vitest): Modal renders its title, body and footer; Escape closes it; the content element's z-index style or class refers to var(--z-dialog); no hex colour appears in web/src/core/Modal.tsx, web/src/inbox/InboxLauncher.tsx or web/src/shell/PublishProposalDialog.tsx (read the files with node:fs).
+inputs: []
+after: [C-004, C-012, C-138, C-155, C-180, C-190, C-330, C-343]
+provides: []
+read:
+  - web/src/theme.css
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/inbox/inbox.test.tsx
+  - web/src/shell/proposals.test.tsx
+allowed_paths:
+  - web/src/theme.css
+  - web/src/core/Modal.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/core/modal.test.tsx
+outputs:
+  - web/src/theme.css
+  - web/src/core/Modal.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/core/modal.test.tsx
+acceptance:
+  - cmd: test -s web/src/core/modal.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Existing tests for the inbox and proposals must keep passing; update their queries only if the markup changed. Read only the files named here and the tests that fail.
