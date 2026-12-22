@@ -1,0 +1,25 @@
+id: C-351
+title: The panel page opens for a repository that has no cells yet
+type: normal
+goal: |
+  Problem: buildPanelState in src/panel/state.ts throws INVALID_PLAN when the plan has the single error "no cells found". A repository made by New project holds only cells/.gitkeep, so its panel page fails and the inbox, with the Approve button for intents/I-001.md, never appears.
+  Change: when plan.errors is exactly ["no cells found"], build the state with an empty cell list instead of throwing. Any other plan error still throws as today. The inbox and status fields are computed as usual.
+  Test: a fake api whose snapshot has a blueprint, no cells and only a .gitkeep cell file gives a state with zero cells, project set and no exception; a snapshot with another plan error still throws INVALID_PLAN.
+inputs: []
+after: [C-002, C-030, C-035, C-047, C-053, C-086, C-099, C-110, C-140, C-142, C-147, C-151, C-162, C-163, C-173, C-174, C-178, C-180, C-184, C-185, C-188]
+provides: []
+read:
+  - src/panel/state.ts
+  - test/panel_state.test.ts
+allowed_paths:
+  - src/panel/state.ts
+  - test/panel_no_cells.test.ts
+outputs:
+  - src/panel/state.ts
+  - test/panel_no_cells.test.ts
+acceptance:
+  - cmd: test -s test/panel_no_cells.test.ts
+  - cmd: npm ci && node --test test/*.test.ts
+  - cmd: npm ci && npx tsc --noEmit
+notes: |
+  A working sketch is a three-line change at the plan.errors check. The new test can copy the fake api of test/panel_state.test.ts.
