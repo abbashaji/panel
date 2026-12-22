@@ -299,7 +299,9 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
   }
   if (snap.blueprint === null) throw new Error("NOT_INITIALIZED: this repository has no Blueprint (blueprint.yaml)");
   const plan = loadPlan(repo, snap, opts);
-  if (plan.errors.length) throw new Error(`INVALID_PLAN: ${plan.errors[0]}`);
+  // A new project has no cells yet (only cells/.gitkeep): its page and inbox must still open.
+  const noCells = plan.errors.length === 1 && plan.errors[0] === "no cells found";
+  if (plan.errors.length && !noCells) throw new Error(`INVALID_PLAN: ${plan.errors[0]}`);
   const leaseMinutes = Number(plan.cfg.lease_minutes);
 
   const tips = Object.keys(snap.branches).sort().map((n) => `${n}:${snap.branches[n].oid}`);
@@ -310,7 +312,8 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
     return withReservations(env, repo, hit.state, fresh);
   }
 
-  const { cells, cfg } = plan;
+  const { cfg } = plan;
+  const cells = noCells ? {} : plan.cells;
   const merged = mergedOf(snap);
   const claims = claimsFromBranches(snap.branches, now);
   const released: string[] = [];
