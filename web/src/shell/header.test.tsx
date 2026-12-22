@@ -104,6 +104,12 @@ describe("Header", () => {
     expect(screen.getByText(/Live · 5s/)).toBeTruthy();
   });
 
+  it("docks the Inbox button, and Proposals only when there are some", () => {
+    render(<Header onSearch={() => {}} />);
+    expect(screen.getByRole("button", { name: "Inbox" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Proposals/ })).toBeNull();
+  });
+
   it("the search box opens the palette", () => {
     const onSearch = vi.fn();
     render(<Header onSearch={onSearch} />);
