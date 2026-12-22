@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { Modal } from "../core/Modal";
 import type { PanelCell } from "../core/types";
 import { MAX_CELLS } from "./protocol";
 import AutoSendHelp from "./AutoSendHelp";
@@ -74,10 +75,6 @@ function Body({ ready, onRun }: { ready: Row[]; onRun: (ids: string[]) => void }
 
       <AutoSendHelp />
 
-      <Dialog.Description className="mt-3" style={{ font: "500 12px var(--font-sans)", color: "var(--muted-3, #8A93A8)" }}>
-        The next window lets you pick the browser profiles.
-      </Dialog.Description>
-
       <div className="mt-4 flex justify-end gap-2">
         <Dialog.Close style={secondary}>Cancel</Dialog.Close>
         <button
@@ -104,23 +101,14 @@ function Body({ ready, onRun }: { ready: Row[]; onRun: (ids: string[]) => void }
 export default function RunReadyDialog({ open, onOpenChange, cells, onRun }: RunReadyDialogProps) {
   const ready = cells.filter((c) => c.status === "ready");
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[min(92vw,32rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl p-5 shadow-xl"
-          style={{ background: "var(--surface, #0F1424)", border: "1px solid var(--border, #1E2740)", color: "var(--text, #E8ECF5)" }}
-        >
-          <Dialog.Title style={{ font: "700 16px var(--font-sans)" }}>Run ready cells</Dialog.Title>
-          <Body
-            ready={ready}
-            onRun={(ids) => {
-              onOpenChange(false);
-              onRun(ids);
-            }}
-          />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Modal open={open} onOpenChange={onOpenChange} title="Run ready cells" description="The next window lets you pick the browser profiles.">
+      <Body
+        ready={ready}
+        onRun={(ids) => {
+          onOpenChange(false);
+          onRun(ids);
+        }}
+      />
+    </Modal>
   );
 }

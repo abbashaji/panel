@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, clearFeedback, release, stewardRelease } from "../core/api";
+import { Modal } from "../core/Modal";
 import { usePanel } from "../core/store";
 
 export type AdminAction = "release" | "clear-feedback" | "steward-release";
@@ -24,13 +25,13 @@ export interface ReleaseDialogProps {
 }
 
 const field =
-  "h-9 w-full rounded-lg border border-[#2A3553] bg-[#18213A] px-3 text-[13px] text-[#E8ECF5] outline-none focus:border-[#5B9DFF]";
+  "h-9 w-full rounded-lg border border-[var(--raised-border)] bg-[var(--surface-2)] px-3 text-[13px] text-[var(--text)] outline-none focus:border-[var(--accent)]";
 const btn =
-  "h-9 cursor-pointer rounded-lg border border-[#33405E] bg-[#18213A] px-4 text-[13px] font-semibold text-[#E8ECF5] disabled:cursor-default disabled:opacity-40";
+  "h-9 cursor-pointer rounded-lg border border-[var(--edge)] bg-[var(--surface-2)] px-4 text-[13px] font-semibold text-[var(--text)] disabled:cursor-default disabled:opacity-40";
 const primary =
-  "h-9 cursor-pointer rounded-lg border border-[#5B9DFF] bg-[#5B9DFF] px-4 text-[13px] font-bold text-[#06142B] disabled:cursor-default disabled:opacity-40";
+  "h-9 cursor-pointer rounded-lg border border-[var(--accent)] bg-[var(--accent)] px-4 text-[13px] font-bold text-[var(--bg)] disabled:cursor-default disabled:opacity-40";
 const danger =
-  "h-9 cursor-pointer rounded-lg border border-[#FF6B5E] bg-[#FF6B5E] px-4 text-[13px] font-semibold text-[#1A0B09] disabled:cursor-default disabled:opacity-40";
+  "h-9 cursor-pointer rounded-lg border border-[var(--danger)] bg-[var(--danger)] px-4 text-[13px] font-semibold text-[var(--bg)] disabled:cursor-default disabled:opacity-40";
 
 /** Confirm dialog for Release / Clear feedback. The admin key lives only in this component's state and is cleared on use and on close. */
 export function ReleaseDialog({ action, cellId, onClose }: ReleaseDialogProps) {
@@ -38,6 +39,10 @@ export function ReleaseDialog({ action, cellId, onClose }: ReleaseDialogProps) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const open = cellId !== null;
+  // Modal puts its Close button first; move focus on to the key field once the dialog has taken focus.
+  const focusKey = useCallback((el: HTMLInputElement | null) => {
+    if (el) setTimeout(() => el.focus(), 0);
+  }, []);
 
   useEffect(() => {
     if (!open) setKey("");
@@ -86,7 +91,7 @@ export function ReleaseDialog({ action, cellId, onClose }: ReleaseDialogProps) {
   const isSteward = action === "steward-release";
   const label = action === "clear-feedback" ? "Clear feedback" : "Release";
   return (
-    <Dialog.Root
+    <Modal
       open={open}
       onOpenChange={(o) => {
         if (!o) {
@@ -94,18 +99,17 @@ export function ReleaseDialog({ action, cellId, onClose }: ReleaseDialogProps) {
           onClose();
         }
       }}
+      title={isSteward ? "Release the Steward?" : `${label} ${cellId}?`}
+      description={cellId ? gitWriteText(action, cellId) : ""}
+      size="sm"
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/60" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 w-[420px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-[#1E2740] bg-[#0F1424] p-5 text-[#E8ECF5] shadow-xl">
-          <Dialog.Title className="m-0 mb-2 text-[17px] font-bold text-[#E8ECF5]">{isSteward ? "Release the Steward?" : `${label} ${cellId}?`}</Dialog.Title>
-          <Dialog.Description className="mb-4 text-[12.5px] font-medium leading-[1.5] text-[#A9B2C6]">{cellId ? gitWriteText(action, cellId) : ""}</Dialog.Description>
           <form onSubmit={submit}>
-            <label htmlFor="bp-admin-key" className="mb-1.5 block text-[12.5px] font-medium text-[#C6CDDD]">
+            <label htmlFor="bp-admin-key" className="mb-1.5 block text-[12.5px] font-medium text-[var(--muted)]">
               Admin key (typed for this action only, never stored)
             </label>
             <input
               id="bp-admin-key"
+              ref={focusKey}
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -124,9 +128,7 @@ export function ReleaseDialog({ action, cellId, onClose }: ReleaseDialogProps) {
               </button>
             </div>
           </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </Modal>
   );
 }
 

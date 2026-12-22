@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 
 /** Storage key of the admin key. Remembered: localStorage. Not remembered: sessionStorage (this browser tab only). */
@@ -51,8 +51,11 @@ export function forgetOwnerKey(): void {
   drop("session");
 }
 
+// React types zIndex as a number; a CSS variable is a string.
+const layer = (zIndex: string) => ({ zIndex }) as CSSProperties;
+
 const box =
-  "fixed left-1/2 top-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[color:var(--border,#8884)] " +
+  "fixed left-1/2 top-1/2 w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[color:var(--border,#8884)] " +
   "bg-[color:var(--surface,#fff)] p-5 text-[color:var(--text,#111)] shadow-xl";
 const btn = "rounded-md border border-[color:var(--border,#8884)] px-3 py-1.5 text-sm";
 const primary = "rounded-md bg-[#5B9DFF] px-3 py-1.5 text-sm font-medium text-[#0b1020]";
@@ -83,7 +86,7 @@ function KeyForm({ retry, onSubmit, onCancel }: FormProps) {
   };
 
   return (
-    <Dialog.Content className={box}>
+    <Dialog.Content className={box} style={layer("var(--z-dialog)")}>
       <Dialog.Title className="text-base font-semibold">Admin key needed</Dialog.Title>
       <Dialog.Description className="mt-2 text-sm">
         Enter the admin key once to start the steward. It is sent only to this panel's server and is never put in a link. If you
@@ -142,7 +145,7 @@ export default function OwnerKeyDialog({ open, retry, onSubmit, onCancel }: Prop
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onCancel()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+        <Dialog.Overlay className="fixed inset-0 bg-[var(--scrim)]" style={layer("var(--z-overlay)")} />
         {open && <KeyForm retry={retry} onSubmit={onSubmit} onCancel={onCancel} />}
       </Dialog.Portal>
     </Dialog.Root>
