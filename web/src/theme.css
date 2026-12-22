@@ -33,6 +33,21 @@
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   color-scheme: dark;
+
+  /* One layering scale for the whole app. */
+  --z-canvas: 0;
+  --z-chrome: 10;
+  --z-sticky: 20;
+  --z-popover: 40;
+  --z-overlay: 50;
+  --z-dialog: 51;
+  --z-popover-in-dialog: 60;
+  --z-toast: 70;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --scrim: rgb(0 0 0 / 0.6);
 }
 
 :root[data-theme="light"] {
@@ -62,6 +77,11 @@ body,
 #root {
   height: 100%;
   margin: 0;
+}
+
+/* The app is its own stacking context, so no inner z-index can paint over a portalled layer. */
+#root {
+  isolation: isolate;
 }
 
 body {
@@ -114,5 +134,34 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Radix keeps a closing dialog mounted until its animation ends. */
+@media (prefers-reduced-motion: no-preference) {
+  .modal-overlay[data-state="open"] {
+    animation: modal-fade 150ms ease-out;
+  }
+  .modal-overlay[data-state="closed"] {
+    animation: modal-fade 120ms ease-in reverse forwards;
+  }
+  .modal-content[data-state="open"] {
+    animation: modal-rise 180ms ease-out;
+  }
+  .modal-content[data-state="closed"] {
+    animation: modal-rise 120ms ease-in reverse forwards;
   }
 }
