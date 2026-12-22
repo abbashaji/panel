@@ -45,11 +45,11 @@ const opts = (fx: FakeGitHub): engine.EngineOptions => {
 const envOf = (): Env => ({ GITHUB_TOKEN: "t", DEFAULT_REPO: "o/r", OAUTH_KV: fakeKv() }) as Env;
 const first = (reply: string) => reply.split(NL)[0];
 
-test("next_work takes no arguments: identity comes from the grant, the reply starts with CLAIMED and the id", async () => {
+test("next_work: identity comes from the grant, the reply starts with CLAIMED and the id", async () => {
   const fx = seed();
   const env = envOf();
   const h = toolHandlers(env, opts(fx), () => fx, ALICE);
-  const reply = await h.next_work({ who: "mallory", repo: "evil/x" });
+  const reply = await h.next_work({ who: "mallory" });
   assert.ok(first(reply).startsWith("CLAIMED C-001 base="), first(reply));
   assert.ok(first(reply).includes(" repo=o/r "), first(reply));
   assert.equal(await (env.OAUTH_KV as any).get("holder:o/r:C-001"), "alice");
@@ -118,7 +118,7 @@ test("the constant prompt lives in one place and the tool descriptions name next
     proto.registerTool = original;
   }
   assert.match(String(seen.get("next_work").description), /first call/);
-  assert.deepEqual(Object.keys(seen.get("next_work").inputSchema ?? {}), []);
+  assert.deepEqual(Object.keys(seen.get("next_work").inputSchema ?? {}), ["repo"]);
   assert.match(String(seen.get("next_cell").description), /next_work/);
 });
 

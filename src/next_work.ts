@@ -1,6 +1,6 @@
 // next_work.ts: the next_work tool (docs/v2/design-brief.md 4.4 and 4.11).
 // It schedules across the repositories of a grant with work_queue.ts, claims through the same atomic branch lock
-// as next_cell, and answers with the PROJECT block. Identity and scope come from the grant, never from an argument.
+// as next_cell, and answers with the PROJECT block. Identity and scope come from the grant; the optional repo argument can only narrow the scope.
 
 import type { GitHubApi, Snapshot } from "./api.ts";
 import { canWork, type Grant } from "./auth.ts";
