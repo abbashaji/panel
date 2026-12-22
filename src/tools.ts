@@ -8,7 +8,7 @@ import { createGitHubApi } from "./github.ts";
 import { LIMIT_WARNING_TEXT, warnKey, type KvLike } from "./ext.ts";
 import { ID_RE } from "./plan.ts";
 import { nextCellWait } from "./longpoll.ts";
-import { grantOf } from "./auth.ts";
+import { canWork, grantOf } from "./auth.ts";
 import { afterClaim, claimNextWork, listedRepos, reposInScope } from "./next_work.ts";
 import { genesisApply, genesisStatus, genesisSubmit, isGenesisId } from "./next_work_genesis.ts";
 import { isPlanId, planApply, planPreflightText, planStatus, planSubmit } from "./next_work_plan_write.ts";
@@ -69,16 +69,25 @@ export function engineOptions(env: Env): engine.EngineOptions {
 export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: ApiFactory = createGitHubApi, props: unknown = {}): Record<string, (args: any) => Promise<string>> {
   const run = makeRun(env, apiFactory);
   const raw = {
-    // next_work: no arguments. Identity and repositories come from the grant (props), never from a typed who.
-    next_work: async () => {
+    // next_work: identity and repositories come from the grant (props), never from a typed who. repo only narrows that scope to one.
+    next_work: async (a: any) => {
       try {
         if (!env.GITHUB_TOKEN) return "NOT_CONFIGURED: GITHUB_TOKEN secret is not set";
         const grant = grantOf(props);
         if (!grant) return "NOT_AUTHORIZED: this connection carries no valid grant; connect the connector again.";
+        const kv = env.OAUTH_KV as unknown as ReserveKv | undefined;
+        const named = typeof a?.repo === "string" ? a.repo.trim() : "";
+        if (named) {
+          // Checked before any api call: a refused name reads nothing.
+          const r = engine.resolveRepo(env, named);
+          if ("error" in r || !canWork(grant, r.repo)) return `NOT_IN_SCOPE: ${named.replace(/\s+/g, " ").slice(0, 200)} is not a repository your connection may work on.`;
+          const reply = await claimNextWork({ api: apiFactory(env.GITHUB_TOKEN), repos: [r.repo], grant, opts, kv });
+          return reply.startsWith("NONE_READY") ? `${reply}\nThis answer is for ${r.repo} only. To retry, call next_work and pass repo=${r.repo} again.` : reply;
+        }
         const api = apiFactory(env.GITHUB_TOKEN);
         const listed = await listedRepos(api, env, grant);
         const repos = reposInScope(env, grant, (repo) => engine.resolveRepo(env, repo), listed);
-        return await claimNextWork({ api, repos, grant, opts, kv: env.OAUTH_KV as unknown as ReserveKv | undefined });
+        return await claimNextWork({ api, repos, grant, opts, kv });
       } catch (e) {
         return `ERROR: ${String((e as Error)?.message ?? e).slice(0, 400)}`;
       }
@@ -243,7 +252,7 @@ function withBump(env: Env, h: Record<string, (args: any) => Promise<string>>): 
   return out;
 }
 
-/** next_work takes no repo argument: the repo is the one named in its CLAIMED or RESUME line. */
+/** next_work's repo argument is optional: the claimed repo is always the one named in its CLAIMED or RESUME line. */
 function claimedRepo(reply: string): { repo: string } | { error: string } {
   const m = /^(?:CLAIMED|RESUME) [CIW]-[0-9]+ base=[A-Za-z0-9]+ repo=([^ ]+)/.exec(reply);
   return m ? { repo: m[1] } : { error: "no claim" };
@@ -316,9 +325,9 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi, 
   const repo = z.string().optional().describe("owner/name; omit to use the default repository");
 
   server.registerTool("next_work", {
-    description: "Always your first call: claim the next ready work item (or resume your own) across every repository you may work on. No arguments: your identity and repositories come from your connection. The reply starts with CLAIMED <id> (or RESUME <id>) and carries the PROJECT block, then the item and its rules. Nothing ready: NONE_READY, stop.",
-    inputSchema: {},
-  }, async () => text(await h.next_work({})));
+    description: "Always your first call: claim the next ready work item (or resume your own) across every repository you may work on. If the person named a repository, pass it as repo: then only that repository is read and worked on. Your identity and repositories come from your connection. The reply starts with CLAIMED <id> (or RESUME <id>) and carries the PROJECT block, then the item and its rules. Nothing ready: NONE_READY, stop.",
+    inputSchema: { repo: z.string().optional().describe("owner/name the person named; omit to work across every repository you may work on") },
+  }, async (a) => text(await h.next_work(a)));
 
   server.registerTool("next_cell", {
     description: "Alias of next_work, which is your first call (this alias keeps its arguments). Claim the next ready cell (or resume an abandoned one). With cell_id: claim exactly that cell, or reply NOT_READY / RESERVED (never another cell).",
