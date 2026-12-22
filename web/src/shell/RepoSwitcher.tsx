@@ -1,8 +1,11 @@
 import * as Popover from "@radix-ui/react-popover";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { usePanel } from "../core/store";
 
 const raised = { background: "var(--surface-2)", border: "1px solid var(--raised-border)", borderRadius: 8 } as const;
+
+// React types zIndex as a number; a CSS variable is a string.
+const layer = (zIndex: string) => ({ zIndex }) as CSSProperties;
 
 function Glyph({ d, size, label }: { d: string; size: number; label?: string }) {
   return (
@@ -67,7 +70,7 @@ export default function RepoSwitcher() {
           sideOffset={8}
           aria-label="Switch repository"
           style={{
-            zIndex: 50,
+            ...layer("var(--z-popover)"),
             width: 320,
             padding: 12,
             background: "var(--surface)",

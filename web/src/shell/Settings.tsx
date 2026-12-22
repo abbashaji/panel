@@ -1,5 +1,5 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
+import { Modal } from "../core/Modal";
 import { readStore, writeStore } from "../core/storage";
 import { usePanel } from "../core/store";
 import { WHO_KEY } from "./Header";
@@ -64,20 +64,13 @@ export default function Settings({ open, onOpenChange }: { open: boolean; onOpen
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40" style={{ background: "rgba(5,8,16,.7)" }} />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(1040px,94vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border p-7"
-          style={{ background: "var(--bg)", borderColor: "var(--border)", color: "var(--text)" }}
-        >
-          <div className="flex items-center">
-            <Dialog.Title style={{ font: "700 18px var(--font-sans)" }}>Settings</Dialog.Title>
-            <Dialog.Close className="ml-auto rounded px-2 py-1" aria-label="Close" style={{ color: "var(--muted)" }}>
-              ×
-            </Dialog.Close>
-          </div>
-          <Dialog.Description className="sr-only">Display name, theme and how the Start button works.</Dialog.Description>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Settings"
+      description={<span className="sr-only">Display name, theme and how the Start button works.</span>}
+      size="lg"
+    >
 
           <div className="mt-5 flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1" style={{ font: "600 11px var(--font-sans)", letterSpacing: ".08em", color: "var(--muted-3)" }}>
@@ -142,8 +135,6 @@ export default function Settings({ open, onOpenChange }: { open: boolean; onOpen
               </section>
             ))}
           </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </Modal>
   );
 }

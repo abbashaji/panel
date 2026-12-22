@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { StatusIcon } from "../core/Icon";
 import { STATUS_META } from "../core/status";
 import { usePanel } from "../core/store";
@@ -15,6 +15,8 @@ const LABELS: Record<string, string> = {
 };
 
 const labelOf = (status: string) => LABELS[status] ?? status;
+// React types zIndex as a number; a CSS variable is a string.
+const layer = (zIndex: string) => ({ zIndex }) as CSSProperties;
 
 /** Search dialog (Ctrl+K): lists every cell in a scroll view; typing filters live, Enter or click selects. */
 export default function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -87,11 +89,11 @@ export default function Palette({ open, onOpenChange }: { open: boolean; onOpenC
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40" style={{ background: "rgba(0,0,0,0.5)" }} />
+        <Dialog.Overlay className="fixed inset-0" style={{ ...layer("var(--z-overlay)"), background: "var(--scrim)" }} />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed left-1/2 top-24 z-50 w-[min(560px,92vw)] -translate-x-1/2 rounded-lg border shadow-xl"
-          style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+          className="fixed left-1/2 top-24 w-[min(560px,92vw)] -translate-x-1/2 rounded-lg border shadow-xl"
+          style={{ ...layer("var(--z-dialog)"), background: "var(--surface)", borderColor: "var(--border)" }}
         >
           <Dialog.Title className="sr-only">Search cells</Dialog.Title>
           <input
