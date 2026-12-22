@@ -1,0 +1,30 @@
+id: C-353
+title: Kit workflow template parses as YAML, and BLUEPRINT.md tells chats to pass repo (replaces C-350)
+type: normal
+goal: |
+  Problem: the cell-checks.yml template in src/kit.ts has a description line with an unquoted colon and space ("plan(W-NNN): or"), so GitHub rejects the file in every repository installed by New project and the gate never runs there.
+  Change 1: quote that description value (a double-quoted YAML string) in the template.
+  Change 2: a test that takes every workflow file the kit installs, parses each with the yaml package, and fails on any parse error, naming the file.
+  Change 3: bump KIT_VERSION to a new 8-hex value, so a repository can see that it has the old kit; fix any test that pins the old value.
+  Change 4: in the BLUEPRINT.md template, after the sentence that says to call next_work with no arguments, add one sentence: if the owner's prompt names a repository (a line "repo : owner/name"), pass it as repo and work on that repository only. Keep every other sentence the tests check.
+inputs: []
+after: [C-034, C-142, C-147, C-151, C-162, C-163, C-164, C-173, C-174, C-178, C-184, C-185, C-188, C-324, C-352]
+supersedes: [C-350]
+provides: []
+read:
+  - src/kit.ts
+  - test/kit_next_work.test.ts
+allowed_paths:
+  - src/kit.ts
+  - test/kit_yaml.test.ts
+  - test/kit_next_work.test.ts
+outputs:
+  - src/kit.ts
+  - test/kit_yaml.test.ts
+  - test/kit_next_work.test.ts
+acceptance:
+  - cmd: test -s test/kit_yaml.test.ts
+  - cmd: npm ci && node --test test/*.test.ts
+  - cmd: npm ci && npx tsc --noEmit
+notes: |
+  Use the kit's own exported file list. Do not read other cells. The live .github files of this repository are not changed here: they are protected.

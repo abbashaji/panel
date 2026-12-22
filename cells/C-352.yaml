@@ -1,0 +1,35 @@
+id: C-352
+title: next_work works on the one repository the owner names (replaces C-349)
+type: normal
+goal: |
+  Problem: the owner starts a chat with "repo : owner/name" and "Call next_work and follow it", but next_work takes no arguments and picks work across every repository the grant covers, so a chat can claim a task in another repository.
+  Change: next_work gets one optional argument, repo (string "owner/name"). The tool description tells the chat: if the person named a repository, pass it as repo; with repo the chat reads and works on that repository only. Without repo nothing changes.
+  With repo: resolve it with engine.resolveRepo and check canWork. If either fails, answer one line "NOT_IN_SCOPE: <repo> is not a repository your connection may work on." and read nothing. Otherwise the scope is exactly [that repo]: no listedRepos call, no other repository is loaded, peeked or named in the reply. Genesis, plan and cell claims then run for that repository as today. If nothing is ready there, answer NONE_READY for that repository only. A named repository that matches an "owner/*" allow-list entry is in scope without being listed.
+  Keep next_cell and every other tool as they are.
+  Why this cell replaces C-349: its branch failed on four tests it was not allowed to fix. Two old tests in test/next_work.test.ts pin the old behaviour and must change: (1) "next_work takes no arguments: identity comes from the grant..." calls next_work({ who: "mallory", repo: "evil/x" }) and expects the repo to be ignored; change it to call next_work({ who: "mallory" }) so it still proves that a typed who is ignored, and let test/next_work_repo.test.ts cover repo; (2) "the constant prompt lives in one place and the tool descriptions name next_work first" asserts that the next_work input schema has no keys; change it to expect exactly one key, repo, and keep the other assertions.
+  Test setup rule for test/next_work_repo.test.ts: canWork accepts the grant repo "*" only for the owner grant, so a test teammate must be granted the repositories by name, for example ["o/a", "o/b"], never ["*"].
+inputs: []
+after: [C-001, C-034, C-061, C-076, C-109, C-113, C-114, C-142, C-147, C-151, C-153, C-162, C-163, C-173, C-174, C-178, C-184, C-185, C-188, C-300, C-310, C-347]
+supersedes: [C-349]
+provides: []
+read:
+  - src/tools.ts
+  - src/next_work.ts
+  - test/cross_repo.test.ts
+allowed_paths:
+  - src/tools.ts
+  - src/next_work.ts
+  - test/next_work_repo.test.ts
+  - test/next_work.test.ts
+outputs:
+  - src/tools.ts
+  - src/next_work.ts
+  - test/next_work_repo.test.ts
+  - test/next_work.test.ts
+acceptance:
+  - cmd: test -s test/next_work_repo.test.ts
+  - cmd: npm ci && node --test test/*.test.ts
+  - cmd: npm ci && npx tsc --noEmit
+notes: |
+  The test uses a fake api that records every repository it is asked about. With repo set, only that repository appears in the record, even when the allow-list is a wildcard and other repositories have work. A repository outside the grant gets NOT_IN_SCOPE and the record is empty. Without repo the existing cross_repo tests still pass.
+  Implementation that passed the new tests on the C-349 branch (rewrite it; the branch is not available): in the next_work handler of toolHandlers, read a.repo (trimmed string). If non-empty: r = engine.resolveRepo(env, named); if it has an error or !canWork(grant, r.repo) return the NOT_IN_SCOPE one-liner (named with whitespace collapsed, at most 200 chars) before any api call; else call claimNextWork with repos [r.repo] and no listedRepos call; when the reply starts with NONE_READY append a line saying the answer is for that repository only and that a retry must pass repo again. The tool registration gets inputSchema { repo: z.string().optional().describe(...) } and a description that says: if the person named a repository, pass it as repo.
