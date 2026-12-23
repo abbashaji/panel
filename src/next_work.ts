@@ -146,7 +146,7 @@ export async function claimNextWork(a: { api: GitHubApi; repos: string[]; grant:
 
   // A repository without cells is not in loaded[], yet an accepted intent there needs its first plan.
   for (const repo of repos) {
-    if (!notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
+    if (!noCells.has(repo) && !notes.some((n) => n.startsWith(`${repo}: NO_PLAN`))) continue;
     try {
       const snap = await freshSnapshot(api, repo, opts, 0);
       if (typeof snap === "string" || snap.blueprint === null) continue;

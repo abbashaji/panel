@@ -16,6 +16,12 @@ vi.mock("../core/api", async (importOriginal) => {
   };
 });
 
+function RegisterCopy({ fn }: { fn: () => void }) {
+  const { registerLauncher } = usePanel();
+  useEffect(() => registerLauncher({ copySteward: fn }), [fn, registerLauncher]);
+  return null;
+}
+
 function Register({ fn }: { fn: () => void }) {
   const { registerLauncher } = usePanel();
   useEffect(() => registerLauncher({ startSteward: fn }), [fn, registerLauncher]);
@@ -43,6 +49,24 @@ describe("StewardChip with the real PanelProvider", () => {
       </QueryClientProvider>,
     );
     const button = await waitFor(() => screen.getByRole("button", { name: "Start steward" }));
+    act(() => {
+      fireEvent.click(button);
+    });
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Copy prompt and a click calls the registered copySteward", async () => {
+    const fn = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <PanelProvider>
+          <RegisterCopy fn={fn} />
+          <StewardChip />
+        </PanelProvider>
+      </QueryClientProvider>,
+    );
+    const button = await waitFor(() => screen.getByRole("button", { name: "Copy prompt" }));
     act(() => {
       fireEvent.click(button);
     });

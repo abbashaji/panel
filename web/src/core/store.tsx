@@ -38,6 +38,8 @@ export interface Launcher {
   startMany?: (ids: string[]) => void;
   /** start or resume the Steward through the launcher (default: none, the chip hides its Start / Resume buttons) */
   startSteward?: () => void;
+  /** copy a Steward prompt with a fresh one-time code, for a chat that is already open (no launcher needed) */
+  copySteward?: () => void;
 }
 
 /** Actions other slots provide for each other (the inspector registers requestRelease for the graph banner). */
@@ -552,6 +554,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       sync: launcherPart.sync ?? (() => {}),
       startMany: launcherPart.startMany ?? (() => {}),
       startSteward: launcherPart.startSteward ?? (() => toast("Launcher not installed. Install it with launcher/install.ps1.", "error")),
+      copySteward: launcherPart.copySteward,
       owner: launcherPart.owner ?? ((id) => stateRef.current?.cells.find((c) => c.id === id)?.reservedBy ?? null),
     }),
     [launcherPart, toast],

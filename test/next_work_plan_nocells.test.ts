@@ -69,3 +69,9 @@ test("a repository with cells behaves as before: build work is claimed", async (
   assert.ok(first(reply).startsWith("CLAIMED C-001 "), reply);
   assert.ok(![...fx.refs.keys()].some((b) => b.startsWith("plan/")));
 });
+
+test("a fresh install (only cells/.gitkeep and the template) with an accepted intent gets plan W-001", async () => {
+  const fx = seed({ "cells/.gitkeep": "", "cells/_TEMPLATE.yaml": lines("id: C-000"), "intents/I-001.md": INTENT, ...(await approval("approve")) });
+  const reply = await handlers(fx).next_work({});
+  assert.ok(first(reply).startsWith("CLAIMED W-001 base="), reply);
+});

@@ -40,6 +40,8 @@ export default function StewardChip() {
   const canStart = s.status === "none" && typeof start === "function";
   const canResume = (s.status === "expired" || s.status === "released") && typeof start === "function";
   const canRelease = s.status === "active" || s.status === "expired";
+  const copy = launcher?.copySteward;
+  const canCopy = s.status !== "active" && typeof copy === "function";
 
   return (
     <div
@@ -62,6 +64,15 @@ export default function StewardChip() {
       {canResume && (
         <button type="button" onClick={() => start?.()} style={{ ...small, background: "var(--accent)", color: "#06142B" }}>
           Resume steward
+        </button>
+      )}
+      {canCopy && (
+        <button
+          type="button"
+          onClick={() => copy?.()}
+          style={{ ...small, background: "var(--surface)", border: "1px solid var(--raised-border)" }}
+        >
+          Copy prompt
         </button>
       )}
       {canRelease && (
