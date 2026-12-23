@@ -9,6 +9,7 @@ import ProposalsCard from "./ProposalsCard";
 import RunReadyDialog from "../launch/RunReadyDialog";
 import RepoSwitcher from "./RepoSwitcher";
 import StewardChip from "./StewardChip";
+import VersionChip from "./VersionChip";
 
 /** localStorage key of the display name (written by the launch slot and the settings dialog). */
 export const WHO_KEY = "bp_who";
@@ -89,6 +90,7 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
       <RepoSwitcher />
 
       <StewardChip />
+      <VersionChip />
 
       <div className="ml-2 flex items-center gap-2.5" aria-label="Progress">
         <div
