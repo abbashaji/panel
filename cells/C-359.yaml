@@ -1,0 +1,30 @@
+id: C-359
+title: Report how far main and the gate tag are from what is deployed
+type: normal
+goal: |-
+  Change: new src/panel/release_status.ts and route GET /panel/api/release-status (panel auth, GET only). It returns {build, main, gate}. build is buildInfo(env). main is {ahead, commits_behind_deploy} from api.compare(repo, build.commit, "main"): ahead = commits on main not deployed, commits_behind_deploy = the result's behind. gate is {ahead, files_changed} from api.compare(repo, "gate", "main"), where files_changed is true if any file is under engine/ or is one of src/plan.ts, src/approvals.ts, src/artifacts.ts, src/genesis.ts, src/plan_bundle.ts, src/proposals.ts, package.json. repo is build.repo and must pass resolveRepo.
+  main and gate are each null when they cannot be read (no build commit or repo, repo not allowed, GitHub error); the route still answers 200 and never passes a GitHub error text on.
+  Test test/release_status.test.ts with a fake api, covering each null case and files_changed true and false.
+inputs:
+  - from: C-358
+    kind: implementation
+    contract: |-
+      src/panel/build_info.ts: buildInfo(env) -> {version, commit, built_at, repo}, each string | null
+after: [C-002, C-035, C-077, C-109, C-110, C-136, C-142, C-147, C-148, C-149, C-151, C-154, C-162, C-163, C-173, C-174, C-175, C-178, C-180, C-184, C-185, C-188]
+provides:
+  - "GET /panel/api/release-status -> {build: {version, commit, built_at, repo}, main: {ahead: number, commits_behind_deploy: number} | null, gate: {ahead: number, files_changed: boolean} | null}"
+read:
+  - src/panel/router.ts
+  - src/panel/build_info.ts
+  - src/api.ts
+allowed_paths:
+  - src/panel/release_status.ts
+  - src/panel/router.ts
+  - test/release_status.test.ts
+outputs:
+  - src/panel/release_status.ts
+  - test/release_status.test.ts
+acceptance:
+  - cmd: node --test test/release_status.test.ts
+  - cmd: npm ci && npm test
+notes: CompareResult is {ahead, behind, files}. Take the api from the router's deps so the test needs no network. files is capped by GitHub paging; that is acceptable here.

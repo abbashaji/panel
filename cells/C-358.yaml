@@ -1,0 +1,33 @@
+id: C-358
+title: Stamp each deploy and report it at /panel/api/build
+type: normal
+goal: |-
+  Problem: the Worker cannot say which version or commit it runs, so the owner has to remember it.
+  Change: the deploy scripts pass four plain vars to wrangler deploy (--var NAME:VALUE): BUILD_VERSION (git describe --tags --always --dirty), BUILD_COMMIT (git rev-parse HEAD), BUILD_TIME (UTC ISO 8601) and BUILD_REPO (owner/name taken from the origin remote). New src/panel/build_info.ts exports buildInfo(env) and router.ts serves it at GET /panel/api/build behind the same panel auth as /panel/api/version (405 for other methods, no GitHub call).
+  Test test/build_info.test.ts: all four vars set, none set (every field null), and the route's auth and method handling.
+inputs: []
+after: [C-002, C-035, C-057, C-077, C-109, C-110, C-136, C-141, C-142, C-147, C-148, C-149, C-151, C-154, C-162, C-163, C-173, C-174, C-175, C-178, C-180, C-184, C-185, C-188]
+provides:
+  - "src/panel/build_info.ts: buildInfo(env) -> {version, commit, built_at, repo}, each string | null"
+  - "GET /panel/api/build -> 200 that object, no-store"
+read:
+  - src/panel/router.ts
+  - scripts/release.sh
+  - scripts/release.ps1
+  - scripts/deploy-staging.sh
+allowed_paths:
+  - src/panel/build_info.ts
+  - src/panel/router.ts
+  - scripts/release.sh
+  - scripts/release.ps1
+  - scripts/deploy-staging.sh
+  - test/build_info.test.ts
+outputs:
+  - src/panel/build_info.ts
+  - test/build_info.test.ts
+acceptance:
+  - cmd: node --test test/build_info.test.ts
+  - cmd: npm ci && npm test
+  - cmd: bash -n scripts/release.sh && bash -n scripts/deploy-staging.sh
+  - cmd: grep -q BUILD_COMMIT scripts/release.sh && grep -q BUILD_COMMIT scripts/release.ps1 && grep -q BUILD_COMMIT scripts/deploy-staging.sh
+notes: A var that is unset or empty is null. Keep every existing step of the scripts; only add the vars to the deploy command.

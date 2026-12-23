@@ -1,0 +1,29 @@
+id: C-360
+title: Show the deployed version and release status in the Panel header
+type: normal
+goal: |-
+  Change: new web/src/shell/VersionChip.tsx, placed in Header.tsx next to StewardChip. It shows the deployed version (or "unknown build"). Clicking it opens a Modal (web/src/core/Modal.tsx) with rows: Version, Commit (7 characters), Deployed at (local time), Main ("up to date" or "N commits not deployed") and Gate ("gate files changed, not promoted" or "gate up to date"). A null value shows "unknown". It reads GET /panel/api/release-status?repo=<selected repo> with TanStack Query, at most once a minute, and renders nothing if the request fails.
+  Test web/src/shell/version.test.tsx (vitest): full data, main ahead, gate changed, all null, and a failed request.
+inputs:
+  - from: C-359
+    kind: contract
+    contract: |-
+      GET /panel/api/release-status -> 200 {build: {version: string|null, commit: string|null, built_at: string|null, repo: string|null}, main: {ahead: number, commits_behind_deploy: number}|null, gate: {ahead: number, files_changed: boolean}|null}. Same auth and base path as the other calls in web/src/core/api.ts.
+after: [C-007, C-012, C-013, C-019, C-029, C-036, C-040, C-042, C-043, C-045, C-101, C-111, C-121, C-155, C-180, C-356]
+read:
+  - web/src/shell/Header.tsx
+  - web/src/shell/StewardChip.tsx
+  - web/src/core/api.ts
+  - web/src/core/Modal.tsx
+allowed_paths:
+  - web/src/shell/VersionChip.tsx
+  - web/src/shell/Header.tsx
+  - web/src/shell/version.test.tsx
+outputs:
+  - web/src/shell/VersionChip.tsx
+  - web/src/shell/version.test.tsx
+acceptance:
+  - cmd: test -s web/src/shell/version.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Keep the header usable below 640 px (icon or short label with an accessible name). Do not rename existing header labels; other tests look for them.
