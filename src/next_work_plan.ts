@@ -99,7 +99,7 @@ function body(res: PlanDueResult, intent: Intent, repo: string, plan: Loaded): s
     `HOW TO WRITE THE PLAN: one YAML file, plans/${res.planId}.yaml, with the keys id (${res.planId}), kind (plan), intent (${intent.id}), continues (true when more waves will follow once these cells are merged, else false), assumes (accepted ids it relies on, [] for none) and cells.`,
     `Each cell has id, title, goal, read (non-empty list of paths), allowed_paths, outputs, acceptance (list of cmd) and optional after (cell ids). Ids run consecutively from ${res.firstCellId}${max ? `; at most ${max} cells` : ""}.`,
     "allowed_paths must not touch protected or approved paths. The PROJECT block above lists the decisions in force and the context files: obey them. Do not read other files to learn the format.",
-    "Write it with apply_changes (base from the first line, next: the exact next step), then finish; the owner approves or rejects the plan.",
+    `Write it with apply_changes (base from the first line, next: "call submit_cell for ${res.planId}"), then call submit_cell (cell_id: ${res.planId}, summary: one line on what the plan covers) and follow its reply. The owner can approve or reject the plan only once its PR is merged, so do not report it as ready before then.`,
   );
   return out.join(NL);
 }
