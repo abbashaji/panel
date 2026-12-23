@@ -3,6 +3,7 @@ import { resolveRepo } from "../engine.ts";
 import { handlePanelAction } from "./actions.ts";
 import { handleOwnerRoute, type OwnerDeps } from "./owner_routes.ts";
 import { handleLogin, json, readBounded, requirePanelAuth } from "./auth.ts";
+import { buildInfo } from "./build_info.ts";
 import { readVersion } from "./hub.ts";
 import { buildPanelState, isRateLimit, retryAfterSeconds, type PanelDeps } from "./state.ts";
 import type { PanelEnv } from "./types.ts";
@@ -45,6 +46,12 @@ export async function handlePanelRequest(req: Request, env: PanelEnv, ctx: Execu
     if ("error" in resolved) return json(resolved.error.startsWith("REPO_NOT_ALLOWED") ? 403 : 400, { error: resolved.error.slice(0, 200) });
     // No GitHub call. v null = no hub, keep polling. json() sets Cache-Control: no-store.
     return json(200, (await readVersion(env, resolved.repo)) ?? { v: null, at: null });
+  }
+
+  if (path === "/panel/api/build") {
+    if (r.method !== "GET") return json(405, { error: "method_not_allowed" }, { allow: "GET" });
+    // No GitHub call: only the vars set at deploy time.
+    return json(200, buildInfo(env));
   }
 
   if (path === "/panel/api/state") {

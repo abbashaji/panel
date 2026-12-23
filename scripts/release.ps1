@@ -44,8 +44,16 @@ if ($missing.Count -gt 0) {
 }
 Write-Host 'All required secrets exist.'
 
+# Build stamp, reported at /panel/api/build. A value git cannot give stays empty.
+$buildVersion = git describe --tags --always --dirty
+$buildCommit = git rev-parse HEAD
+$buildTime = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+$origin = git config --get remote.origin.url
+$buildRepo = ''
+if ("$origin" -match '[:/]([^/:]+/[^/:]+?)(\.git)?/*$') { $buildRepo = $Matches[1] }
+
 Write-Host '==> wrangler deploy'
-$deployOut = (npx wrangler deploy 2>&1 | Out-String)
+$deployOut = (npx wrangler deploy --var "BUILD_VERSION:$buildVersion" --var "BUILD_COMMIT:$buildCommit" --var "BUILD_TIME:$buildTime" --var "BUILD_REPO:$buildRepo" 2>&1 | Out-String)
 $code = $LASTEXITCODE
 Write-Host $deployOut
 if ($code -ne 0) {
