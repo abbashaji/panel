@@ -49,6 +49,7 @@ test("an accepted intent and no cells: plan W-001 is claimed with the quoted int
   assert.ok(first(reply).startsWith("CLAIMED W-001 base="), reply);
   assert.ok(reply.includes("> The owner's words."), reply);
   assert.ok(reply.includes("first cell id C-001"), reply);
+  assert.ok(reply.includes("call submit_cell (cell_id: W-001"), reply);
   assert.ok(await fx.branchTip("o/r", "plan/W-001"));
   assert.ok(first(await h.next_work({})).startsWith("RESUME W-001 base="));
 });
