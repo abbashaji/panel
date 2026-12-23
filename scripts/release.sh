@@ -40,10 +40,21 @@ if [ "${#missing[@]}" -gt 0 ]; then
 fi
 echo "All required secrets exist."
 
+# Build stamp, reported at /panel/api/build. A value git cannot give stays empty.
+build_version="$(git describe --tags --always --dirty || true)"
+build_commit="$(git rev-parse HEAD || true)"
+build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+build_repo="$( (git config --get remote.origin.url || true) | sed -nE 's#/+$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#p')"
+
 echo "==> wrangler deploy"
 deploy_log="$(mktemp)"
 trap 'rm -f "$deploy_log"' EXIT
-npx wrangler deploy 2>&1 | tee "$deploy_log" || fail "wrangler deploy"
+npx wrangler deploy \
+  --var "BUILD_VERSION:$build_version" \
+  --var "BUILD_COMMIT:$build_commit" \
+  --var "BUILD_TIME:$build_time" \
+  --var "BUILD_REPO:$build_repo" \
+  2>&1 | tee "$deploy_log" || fail "wrangler deploy"
 
 url="$(grep -Eo 'https://[A-Za-z0-9._-]+\.workers\.dev' "$deploy_log" | head -n 1 || true)"
 echo ""

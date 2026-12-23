@@ -28,5 +28,15 @@ fi
 
 [ -d web/dist ] || die "web/dist is missing; build the panel first: npm --prefix web ci && npm --prefix web run build"
 
+# Build stamp, reported at /panel/api/build. A value git cannot give stays empty.
+build_version="$(git describe --tags --always --dirty || true)"
+build_commit="$(git rev-parse HEAD || true)"
+build_time="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+build_repo="$( (git config --get remote.origin.url || true) | sed -nE 's#/+$##; s#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#p')"
+
 echo "==> wrangler deploy ($name)"
-npx wrangler deploy --config "$CONFIG"
+npx wrangler deploy --config "$CONFIG" \
+  --var "BUILD_VERSION:$build_version" \
+  --var "BUILD_COMMIT:$build_commit" \
+  --var "BUILD_TIME:$build_time" \
+  --var "BUILD_REPO:$build_repo"
