@@ -1,0 +1,26 @@
+id: C-357
+title: Planning instructions tell the chat to submit the plan
+type: normal
+goal: |-
+  Problem: body() in src/next_work_plan.ts ends with "then finish; the owner approves or rejects the plan" and never says to call submit_cell. A planning chat followed it, so the plan stayed on its plan/W-NNN branch, never reached main, and the owner saw nothing to approve.
+  Change: replace only that last pushed string with this template literal (keep the backticks, it uses res.planId):
+  `Write it with apply_changes (base from the first line, next: "call submit_cell for ${res.planId}"), then call submit_cell (cell_id: ${res.planId}, summary: one line on what the plan covers) and follow its reply. The owner can approve or reject the plan only once its PR is merged, so do not report it as ready before then.`
+  Test: in test/next_work_plan_nocells.test.ts, first test, after the assertion on "first cell id C-001", add:
+  assert.ok(reply.includes("call submit_cell (cell_id: W-001"), reply);
+inputs: []
+after: [C-173, C-184, C-188, C-300, C-310, C-311]
+provides: []
+read:
+  - src/next_work_plan.ts
+  - test/next_work_plan_nocells.test.ts
+allowed_paths:
+  - src/next_work_plan.ts
+  - test/next_work_plan_nocells.test.ts
+outputs:
+  - src/next_work_plan.ts
+  - test/next_work_plan_nocells.test.ts
+acceptance:
+  - cmd: grep -q "call submit_cell (cell_id" src/next_work_plan.ts
+  - cmd: npm ci && npm test
+  - cmd: npm ci && npm run typecheck
+notes: Change nothing else. This exact change already passed npm test and typecheck on main at b1cf2d5.
