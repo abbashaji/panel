@@ -315,6 +315,37 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
     [fire],
   );
 
+  /** asks the Worker for a one-time steward code, prompting for the admin key when needed; null = cancelled or failed */
+  const mintCode = useCallback(
+    async (r: string): Promise<string | null> => {
+      const say = live.current.toast;
+      let key = readOwnerKey();
+      let retried = false;
+      for (;;) {
+        if (!key) {
+          key = await askKey(retried);
+          if (!key) return null; // cancelled
+        }
+        try {
+          return (await stewardCode(r, key)).code;
+        } catch (e) {
+          if (statusOf(e) !== 403) {
+            say("Could not get a steward code. Try again.", "error");
+            return null;
+          }
+          forgetOwnerKey(); // the stored or typed key is wrong
+          key = null;
+          if (retried) {
+            say("The admin key was not accepted.", "error");
+            return null;
+          }
+          retried = true;
+        }
+      }
+    },
+    [askKey],
+  );
+
   /** open blueprint://steward; no reservation, the Worker lease decides who wins (a second chat gets STEWARD_BUSY) */
   const doSteward = useCallback(
     async (who: string) => {
@@ -322,47 +353,43 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
       stewardBusy.current = true;
       const { repo: r, toast: say, refresh: again } = live.current;
       try {
-        let key = readOwnerKey();
-        let retried = false;
-        for (;;) {
-          if (!key) {
-            key = await askKey(retried);
-            if (!key) return; // cancelled
-          }
-          let code: string;
-          try {
-            code = (await stewardCode(r, key)).code;
-          } catch (e) {
-            if (statusOf(e) !== 403) {
-              say("Could not get a steward code. Try again.", "error");
-              return;
-            }
-            forgetOwnerKey(); // the stored or typed key is wrong
-            key = null;
-            if (retried) {
-              say("The admin key was not accepted.", "error");
-              return;
-            }
-            retried = true;
-            continue;
-          }
-          let url: string;
-          try {
-            url = stewardUrl(r, who, code);
-          } catch {
-            say("Cannot build the launcher link.", "error");
-            return;
-          }
-          fire(url);
-          again();
+        const code = await mintCode(r);
+        if (!code) return;
+        let url: string;
+        try {
+          url = stewardUrl(r, who, code);
+        } catch {
+          say("Cannot build the launcher link.", "error");
           return;
         }
+        fire(url);
+        again();
       } finally {
         stewardBusy.current = false;
       }
     },
-    [fire, askKey],
+    [fire, mintCode],
   );
+
+  /** copy the prompt for a chat that is already open; if the clipboard is refused, show the text to copy by hand */
+  const copySteward = useCallback(async () => {
+    if (stewardBusy.current) return;
+    stewardBusy.current = true;
+    const { repo: r, toast: say } = live.current;
+    try {
+      const code = await mintCode(r);
+      if (!code) return;
+      const text = `You are the Steward. Call steward_next with repo "${r}" and code "${code}".`;
+      try {
+        await navigator.clipboard.writeText(text);
+        say("Steward prompt copied. The code works once, for 10 minutes.", "info");
+      } catch {
+        window.prompt("Copy this prompt. The code works once, for 10 minutes.", text);
+      }
+    } finally {
+      stewardBusy.current = false;
+    }
+  }, [mintCode]);
 
   const startSteward = useCallback(() => {
     const who = readWho();
@@ -382,8 +409,8 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
   }, [isMine]);
 
   useEffect(
-    () => registerLauncher({ start, startMany, startSteward, open, owner, sync: (ids: string[]) => sendSync(ids) }),
-    [registerLauncher, start, startMany, startSteward, open, owner, sendSync],
+    () => registerLauncher({ start, startMany, startSteward, copySteward, open, owner, sync: (ids: string[]) => sendSync(ids) }),
+    [registerLauncher, start, startMany, startSteward, copySteward, open, owner, sendSync],
   );
 
   // when the state changes: tell the launcher which cells are merged, and forget merged cells as mine
