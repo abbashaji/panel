@@ -12,5 +12,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     css: false,
+    // jsdom is slow on some machines (Windows releases): the 5 s default timed out a test that passes.
+    testTimeout: 20_000,
   },
 });
