@@ -56,11 +56,11 @@ export default function RepoSwitcher() {
       <Popover.Trigger asChild>
         <button
           type="button"
-          title="Switch repository"
-          className="mono flex min-w-0 items-center gap-1.5"
+          title={current ? `${current} · main` : "Switch repository"}
+          className="mono flex min-w-[140px] items-center gap-1.5 whitespace-nowrap"
           style={{ ...raised, font: "500 12px var(--font-mono)", padding: "6px 10px", color: "#c6cddd" }}
         >
-          <span className="truncate">{current ? `${current} · main` : "Choose repository"}</span>
+          <span className="min-w-0 truncate">{current ? `${current} · main` : "Choose repository"}</span>
           <Glyph d="M3.5 5.5L7 9l3.5-3.5" size={10} />
         </button>
       </Popover.Trigger>

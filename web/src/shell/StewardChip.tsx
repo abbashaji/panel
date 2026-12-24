@@ -50,19 +50,19 @@ export default function StewardChip() {
       style={{ background: "var(--surface-2)", border: "1px solid var(--raised-border)", borderRadius: 8, padding: "3px 4px 3px 10px" }}
     >
       <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor(s.status) }} />
-      <span className="hidden min-[1200px]:inline" style={{ font: "600 12px var(--font-sans)" }}>
+      <span className="sr-only min-[1650px]:not-sr-only min-[1650px]:whitespace-nowrap" style={{ font: "600 12px var(--font-sans)" }}>
         {text}
       </span>
-      <span className="hidden min-[1200px]:inline" style={{ font: "500 12px var(--font-sans)", color: "var(--muted)" }}>
+      <span className="sr-only min-[1650px]:not-sr-only min-[1650px]:whitespace-nowrap" style={{ font: "500 12px var(--font-sans)", color: "var(--muted)" }}>
         {problems}
       </span>
       {canStart && (
-        <button type="button" onClick={() => start?.()} style={{ ...small, background: "var(--accent)", color: "#06142B" }}>
+        <button type="button" onClick={() => start?.()} className="whitespace-nowrap" style={{ ...small, background: "var(--accent)", color: "#06142B" }}>
           Start steward
         </button>
       )}
       {canResume && (
-        <button type="button" onClick={() => start?.()} style={{ ...small, background: "var(--accent)", color: "#06142B" }}>
+        <button type="button" onClick={() => start?.()} className="whitespace-nowrap" style={{ ...small, background: "var(--accent)", color: "#06142B" }}>
           Resume steward
         </button>
       )}
@@ -70,6 +70,7 @@ export default function StewardChip() {
         <button
           type="button"
           onClick={() => copy?.()}
+          className="whitespace-nowrap"
           style={{ ...small, background: "var(--surface)", border: "1px solid var(--raised-border)" }}
         >
           Copy prompt
@@ -79,6 +80,7 @@ export default function StewardChip() {
         <button
           type="button"
           onClick={() => setReleaseFor(STEWARD_MARKER)}
+          className="whitespace-nowrap"
           style={{ ...small, background: "var(--surface)", border: "1px solid var(--raised-border)" }}
         >
           Release
