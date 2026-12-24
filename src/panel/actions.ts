@@ -4,7 +4,7 @@
 import { RESERVE_TTL_SECONDS, clearReservation, getReservation, setReservation, type ReserveKv } from "../claim.ts";
 import type { GitHubApi } from "../api.ts";
 import { claimsFromBranches, computeState, parseRuns } from "../plan.ts";
-import { loadPlan, mergedOf, type EngineOptions } from "../common.ts";
+import { freshSnapshot, loadPlan, mergedOf, type EngineOptions } from "../common.ts";
 import { publishPlan, resolveRepo } from "../engine.ts";
 import { PROPOSAL_DIR, parseProposal, proposalStatus, validateProposal } from "../proposals.ts";
 import { createGitHubApi } from "../github.ts";
@@ -19,7 +19,7 @@ import type { PanelEnv, PanelStatus, PanelSteward, ReserveResult, StewardCodeRes
 
 const CELL_RE = /^C-\d{3,5}$/;
 const WHO_RE = /^[\w .-]{1,40}$/;
-const OWNED = new Set(["/panel/api/reserve", "/panel/api/unreserve", "/panel/api/release", "/panel/api/clear-feedback", "/panel/api/steward-release", "/panel/api/steward-code", "/panel/api/proposals/publish"]);
+const OWNED = new Set(["/panel/api/reserve", "/panel/api/unreserve", "/panel/api/release", "/panel/api/clear-feedback", "/panel/api/steward-release", "/panel/api/steward-code", "/panel/api/proposals/publish", "/panel/api/proposals/reject"]);
 const CODE_RATE_MAX = 5; // codes per minute per repo
 
 /** The cell after the write, computed by the same logic as GET /panel/api/state. */
@@ -198,6 +198,78 @@ async function publishProposalAction(env: PanelEnv, repo: string, body: any, dep
   }
 }
 
+/** Every file below dir at ref, nested and non-text ones included. */
+async function filesUnder(api: GitHubApi, repo: string, ref: string, dir: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const name of (await api.listDir(repo, ref, dir)) ?? []) {
+    if (name.endsWith("/")) out.push(...(await filesUnder(api, repo, ref, `${dir}/${name.slice(0, -1)}`)));
+    else out.push(`${dir}/${name}`);
+  }
+  return out;
+}
+
+/** A 404 or 409 of reject: `error` as the endpoint contract says, `ok` and `result` as publish answers. */
+function refuseReject(status: number, text: string): Response {
+  return json(status, { ok: false, error: text, result: text });
+}
+
+/**
+ * POST /panel/api/proposals/reject: delete proposals/<wave>/ in one commit. The admin gate in handlePanelAction already ran.
+ * Errors from GitHub are never passed on.
+ */
+async function rejectProposalAction(env: PanelEnv, repo: string, body: any, deps: ActionDeps): Promise<Response> {
+  const wave = body.wave;
+  if (typeof wave !== "string" || !WAVE_RE.test(wave)) return json(400, { error: "bad_wave" });
+  const treeSha = body.tree_sha;
+  if (typeof treeSha !== "string" || !TREE_SHA_RE.test(treeSha)) return json(400, { error: "bad_tree_sha" });
+  const kv = env.OAUTH_KV as unknown as StewardCodeKv | undefined;
+  if (!kv) return json(503, { error: "kv_unavailable" });
+  try {
+    const rateKey = `proposalreject-rate:${repo}:${Math.floor(Date.now() / 60000)}`;
+    const used = Number.parseInt((await kv.get(rateKey)) ?? "0", 10) || 0;
+    if (used >= PUBLISH_RATE_MAX) return json(429, { error: "rate_limited" }, { "retry-after": "60" });
+    await kv.put(rateKey, String(used + 1), { expirationTtl: 120 });
+  } catch {
+    return json(503, { error: "kv_unavailable" });
+  }
+  try {
+    const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
+    const opts = deps.opts ?? engineOptions(env);
+    // When main moves between the read and the write, everything is read and checked again.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // The snapshot comes first: a later change to main makes the fast-forward fail.
+      const snap = await freshSnapshot(api, repo, opts, 0);
+      if (typeof snap === "string") return json(502, { error: "upstream_error" });
+      const pt = (await api.proposalsTree?.(repo, opts.mainBranch)) ?? null;
+      const current = pt?.waveShas[wave];
+      if (!pt || !current) return refuseReject(404, `NO_PROPOSAL ${wave}: there is no proposals/${wave}/ on ${opts.mainBranch}`);
+      if (current !== treeSha.toLowerCase()) return refuseReject(409, "proposal changed, reload and review again");
+      const dir = `${PROPOSAL_DIR}/${wave}`;
+      const files: Record<string, string> = {};
+      for (const [p, c] of Object.entries(pt.files)) if (p.startsWith(`${dir}/`)) files[p.slice(dir.length + 1)] = c;
+      const ids = parseProposal(wave, files).cells.map((c) => c.id);
+      const existing = Object.keys(snap.cellFiles)
+        .map((n) => /^(C-\d{3,})\.yaml$/.exec(n)?.[1])
+        .filter((x): x is string => !!x);
+      if (ids.length > 0 && proposalStatus(ids, existing) === "published") {
+        return refuseReject(409, `ALREADY_PUBLISHED ${wave}: all its cells are already in cells/`);
+      }
+      const entries = (await filesUnder(api, repo, opts.mainBranch, dir)).map((path) => ({ path, content: null }));
+      const oid = await api.commitFiles(repo, snap.mainOid, snap.mainTreeOid, entries, `reject proposal ${wave}`);
+      const moved = await api.fastForward(repo, opts.mainBranch, oid);
+      if (moved === "missing") return json(502, { error: "upstream_error" });
+      if (moved === "ok") {
+        clearPanelCache();
+        await bumpRepo(env, repo);
+        return json(200, { ok: true });
+      }
+    }
+    return refuseReject(409, `${opts.mainBranch} moved, reload and try again`);
+  } catch {
+    return json(502, { error: "upstream_error" });
+  }
+}
+
 export async function handlePanelAction(
   req: Request,
   env: PanelEnv,
@@ -248,6 +320,7 @@ export async function handlePanelAction(
     }
   }
   if (path === "/panel/api/proposals/publish") return publishProposalAction(env, r.repo, body, deps);
+  if (path === "/panel/api/proposals/reject") return rejectProposalAction(env, r.repo, body, deps);
   if (path === "/panel/api/steward-release") {
     try {
       const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
