@@ -15,6 +15,15 @@ export async function ownerPost(path: string, body: unknown): Promise<Answer> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+  return answer(res);
+}
+
+/** GETs an owner route; no key is sent. */
+export async function ownerGet(path: string): Promise<Answer> {
+  return answer(await fetch(`/panel/api${path}`, { credentials: "same-origin" }));
+}
+
+async function answer(res: Response): Promise<Answer> {
   let data: Record<string, unknown> = {};
   try {
     const j: unknown = await res.json();

@@ -3,11 +3,12 @@ import Modal from "../core/Modal";
 import { usePanel } from "../core/store";
 import InboxSection from "./InboxSection";
 import NewProject from "./NewProject";
+import ProjectsPage from "./ProjectsPage";
 import StatusSection from "./StatusSection";
 import TeamPage from "./TeamPage";
 import { btnClass, btnStyle, KeyField } from "./ui";
 
-const TABS = ["Inbox", "Status", "Team", "New project"] as const;
+const TABS = ["Inbox", "Status", "Team", "Projects", "New project"] as const;
 
 interface DockButtonProps {
   label: string;
@@ -78,6 +79,7 @@ export default function InboxLauncher() {
           {tab === "Inbox" && <InboxSection key={panel.repo} inbox={inbox} {...shared} onDone={() => void panel.refresh().catch(() => {})} />}
           {tab === "Status" && <StatusSection status={state?.status} />}
           {tab === "Team" && <TeamPage key={panel.repo} {...shared} />}
+          {tab === "Projects" && <ProjectsPage adminKey={shared.adminKey} onBadKey={shared.onBadKey} notify={shared.notify} />}
           {tab === "New project" && <NewProject adminKey={shared.adminKey} onBadKey={shared.onBadKey} notify={shared.notify} />}
       </Modal>
     </>
