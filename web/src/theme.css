@@ -21,6 +21,14 @@
   --danger-bg: #2b1512;
   --danger-border: #7a2e27;
 
+  --text-soft: #d5dbe8;
+  --text-row: #c6cddd;
+  --text-strong: #fff;
+  --text-error: #ffb4ab;
+  --text-success: #3dd6a3;
+  --text-warning: #ffc857;
+  --on-accent: #06142b;
+
   --st-done: #3dd6a3;
   --st-running: #5b9dff;
   --st-ready: #ffc857;
@@ -69,6 +77,14 @@
   --nav-active: #dfe7fb;
   --danger-bg: #fdecea;
   --danger-border: #f1b0a8;
+
+  --text-soft: #2a3342;
+  --text-row: #333d4f;
+  --text-strong: #151a24;
+  --text-error: #b42318;
+  --text-success: #0b6e4f;
+  --text-warning: #7a5200;
+  --on-accent: #ffffff;
   color-scheme: light;
 }
 

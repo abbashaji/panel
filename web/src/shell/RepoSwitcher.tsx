@@ -58,7 +58,7 @@ export default function RepoSwitcher() {
           type="button"
           title={current ? `${current} · main` : "Switch repository"}
           className="mono flex min-w-[140px] items-center gap-1.5 whitespace-nowrap"
-          style={{ ...raised, font: "500 12px var(--font-mono)", padding: "6px 10px", color: "#c6cddd" }}
+          style={{ ...raised, font: "500 12px var(--font-mono)", padding: "6px 10px", color: "var(--text-row)" }}
         >
           <span className="min-w-0 truncate">{current ? `${current} · main` : "Choose repository"}</span>
           <Glyph d="M3.5 5.5L7 9l3.5-3.5" size={10} />
@@ -103,13 +103,13 @@ export default function RepoSwitcher() {
             <button
               type="button"
               onClick={() => go(draft)}
-              style={{ height: 34, padding: "0 14px", borderRadius: 8, background: "var(--accent)", color: "#06142b", font: "700 12.5px var(--font-sans)" }}
+              style={{ height: 34, padding: "0 14px", borderRadius: 8, background: "var(--accent)", color: "var(--on-accent)", font: "700 12.5px var(--font-sans)" }}
             >
               Open
             </button>
           </div>
           {error && (
-            <p role="alert" style={{ margin: "8px 0 0", font: "500 12px var(--font-sans)", color: "#ffb4ab" }}>
+            <p role="alert" style={{ margin: "8px 0 0", font: "500 12px var(--font-sans)", color: "var(--text-error)" }}>
               {error}
             </p>
           )}
@@ -123,7 +123,7 @@ export default function RepoSwitcher() {
                       type="button"
                       onClick={() => go(r)}
                       className="mono flex min-w-0 flex-1 items-center gap-2 text-left"
-                      style={{ padding: "7px 8px", borderRadius: 8, font: "500 12.5px var(--font-mono)", color: "#d5dbe8" }}
+                      style={{ padding: "7px 8px", borderRadius: 8, font: "500 12.5px var(--font-mono)", color: "var(--text-soft)" }}
                     >
                       <span style={{ width: 12, display: "inline-flex", color: "var(--st-done)" }}>
                         {r === current && <Glyph d="M3 7.5l3 3 5-6" size={12} label="Current repository" />}

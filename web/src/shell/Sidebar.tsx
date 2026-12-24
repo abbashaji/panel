@@ -25,7 +25,7 @@ export default function Sidebar({ onSettings, onHide }: { onSettings?: () => voi
     borderRadius: 8,
     textAlign: "left" as const,
     background: on ? "var(--nav-active)" : "transparent",
-    color: on ? "#fff" : "var(--muted)",
+    color: on ? "var(--text-strong)" : "var(--muted)",
     font: `${on ? 600 : 500} 13px var(--font-sans)`,
   });
 
@@ -66,7 +66,7 @@ export default function Sidebar({ onSettings, onHide }: { onSettings?: () => voi
                 aria-pressed={on}
                 onClick={() => toggleStatusFilter(s)}
                 className="flex w-full items-center gap-2 text-left"
-                style={{ padding: "7px 8px", borderRadius: 8, font: "500 12.5px var(--font-sans)", color: "#d5dbe8", background: on ? "var(--nav-active)" : "transparent" }}
+                style={{ padding: "7px 8px", borderRadius: 8, font: "500 12.5px var(--font-sans)", color: "var(--text-soft)", background: on ? "var(--nav-active)" : "transparent" }}
               >
                 <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: statusVar(s), flexShrink: 0 }} />
                 <span>{STATUS_META[s].label}</span>
@@ -80,11 +80,11 @@ export default function Sidebar({ onSettings, onHide }: { onSettings?: () => voi
       </ul>
 
       <div style={{ ...caption, padding: "20px 8px 6px" }}>FILTERS</div>
-      <label className="flex items-center gap-2" style={{ padding: 8, font: "500 12.5px var(--font-sans)", color: "#d5dbe8" }}>
+      <label className="flex items-center gap-2" style={{ padding: 8, font: "500 12.5px var(--font-sans)", color: "var(--text-soft)" }}>
         <input type="checkbox" checked={criticalOnly} onChange={() => p.toggleCriticalOnly?.()} style={{ accentColor: "var(--accent)" }} />
         Critical path only
       </label>
-      <label className="flex items-center gap-2" style={{ padding: 8, font: "500 12.5px var(--font-sans)", color: "#d5dbe8" }}>
+      <label className="flex items-center gap-2" style={{ padding: 8, font: "500 12.5px var(--font-sans)", color: "var(--text-soft)" }}>
         <input type="checkbox" checked={hideMerged} onChange={() => p.toggleHideMerged?.()} style={{ accentColor: "var(--accent)" }} />
         Hide merged
       </label>
