@@ -1,0 +1,34 @@
+id: C-369
+title: Add a Projects tab with an Upgrade button
+type: normal
+goal: |-
+  Change: new web/src/inbox/ProjectsPage.tsx shown as a "Projects" tab in web/src/inbox/InboxLauncher.tsx. It reads GET /panel/api/projects and lists repo, installed version and "current" or "outdated". An outdated project that is not self gets an Upgrade button; self shows "upgraded by hand". Upgrade asks for confirmation inside the panel (never window.confirm), needs the admin key the tab already holds, posts /panel/api/init-blueprint {repo, upgrade: true, admin_key} for that one repo, shows the result and reloads the list. No automatic and no bulk upgrade.
+  Test web/src/inbox/projects.test.tsx (vitest): list, self, confirm, cancel, refused and failed upgrade.
+inputs:
+  - from: C-367
+    kind: contract
+    contract: |-
+      GET /panel/api/projects -> {kit_version: string, projects: {repo: string, installed: string, current: boolean, self: boolean}[], truncated: boolean}
+  - from: C-368
+    kind: contract
+    contract: |-
+      POST /panel/api/init-blueprint {repo, upgrade: true, admin_key} -> 200 {ok: boolean, result: string} | 403
+after: [C-012, C-040, C-042, C-045, C-155, C-180, C-190, C-330, C-343, C-354, C-356]
+read:
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/TeamPage.tsx
+  - web/src/inbox/api.ts
+allowed_paths:
+  - web/src/inbox/ProjectsPage.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/inbox/api.ts
+  - web/src/inbox/projects.test.tsx
+  - web/src/inbox/inbox.test.tsx
+outputs:
+  - web/src/inbox/ProjectsPage.tsx
+  - web/src/inbox/projects.test.tsx
+acceptance:
+  - cmd: test -s web/src/inbox/projects.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Keep the existing tab labels. When truncated is true, say that more projects exist.

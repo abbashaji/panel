@@ -1,0 +1,26 @@
+id: C-367
+title: List projects with their installed kit version
+type: normal
+goal: |-
+  Change: new src/panel/projects.ts and GET /panel/api/projects in src/panel/router.ts (panel auth, GET only, no-store). It returns {kit_version, projects: [{repo, installed, current, self}], truncated}.
+  Repos come from reposInScope (src/next_work.ts) with a grant for all repos, plus listedRepos. For each, read .github/blueprint-kit.version on main; a repo without it is left out. kit_version is KIT_VERSION from src/kit.ts, current = installed equals it, self = repo equals env BUILD_REPO (case ignored). At most 30 repos are read; truncated says more exist. A repo whose read fails is left out, and no GitHub error text is returned. The route writes nothing.
+  Test test/projects.test.ts with a fake api.
+inputs: []
+after: [C-002, C-035, C-077, C-109, C-110, C-136, C-142, C-147, C-148, C-149, C-151, C-154, C-162, C-163, C-173, C-174, C-175, C-178, C-180, C-184, C-185, C-188, C-358, C-359]
+provides:
+  - "GET /panel/api/projects -> {kit_version: string, projects: {repo: string, installed: string, current: boolean, self: boolean}[], truncated: boolean}"
+read:
+  - src/panel/router.ts
+  - src/next_work.ts
+  - src/panel/release_status.ts
+allowed_paths:
+  - src/panel/projects.ts
+  - src/panel/router.ts
+  - test/projects.test.ts
+outputs:
+  - src/panel/projects.ts
+  - test/projects.test.ts
+acceptance:
+  - cmd: node --test test/projects.test.ts
+  - cmd: npm ci && npx tsc --noEmit && npm test
+notes: Read the repos a few at a time, not all at once.
