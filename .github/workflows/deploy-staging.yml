@@ -1,0 +1,71 @@
+name: deploy-staging
+# The release workflow reads this run name to find the commit that is on staging.
+run-name: staging ${{ github.event.workflow_run.head_sha || github.sha }}
+on:
+  workflow_run:
+    workflows: [main-health]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+env:
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+jobs:
+  build: # runs repository code, so it gets no secrets
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm --prefix web ci --no-audit --no-fund
+      - run: npm --prefix web test
+      - run: npm --prefix web run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Refuse an outdated commit
+        run: |
+          head="$(git rev-parse origin/main)"
+          [ "$head" = "$SHA" ] || { echo "main moved to $head; its own run deploys it" >&2; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash .github/scripts/deploy.sh deploy/staging/wrangler.staging.jsonc "$(git describe --tags --always)" "$SHA"
+      - name: Smoke test
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          PANEL_PASSWORD: ${{ secrets.PANEL_PASSWORD }}
+        run: bash .github/scripts/smoke.sh "$SHA"
