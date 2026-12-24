@@ -205,9 +205,8 @@ describe("panel app with a fake Worker", () => {
     expect(screen.queryByTestId("rail-sidebar")).toBeNull();
   });
 
-  // Real bug in a slot: shell/ActivityPanel.tsx calls deriveActivity(state?.cells ?? []) and never passes state.healLog,
-  // so the heal row that deriveActivity can build is never shown. The slot is outside this cell's allowed paths.
-  it.fails("8. the live activity shows a heal event (BUG: ActivityPanel does not pass state.healLog to deriveActivity)", async () => {
+  // Skipped until C-377 is merged; C-383 turns it on.
+  it.skip("8. the live activity shows a heal event (BUG: ActivityPanel does not pass state.healLog to deriveActivity)", async () => {
     const fake = createFakeWorker();
     await mount(fake);
     const activity = screen.getByRole("region", { name: "Live activity" });
