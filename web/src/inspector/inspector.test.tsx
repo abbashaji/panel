@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, clearFeedback, release } from "../core/api";
 import type { PanelCell, PanelStatus } from "../core/types";
@@ -183,18 +183,10 @@ describe("Inspector", () => {
     expect((screen.getByLabelText(/admin key/i) as HTMLInputElement).value).toBe("");
   });
 
-  it("registers requestRelease so the graph banner can open the dialog", () => {
-    let part: { requestRelease(id: string): void } | undefined;
-    setup([cell("C-006", "running")], [], {
-      registerActions: vi.fn((p: { requestRelease(id: string): void }) => {
-        part = p;
-        return () => {};
-      }),
-    });
+  it("leaves requestRelease to ReleaseHost", () => {
+    const fns = setup([cell("C-006", "running")], []);
     render(<Inspector />);
-    expect(part).toBeDefined();
-    act(() => part!.requestRelease("C-006"));
-    expect(screen.getByRole("dialog").textContent).toContain("Release C-006?");
+    expect(fns.registerActions).not.toHaveBeenCalled();
   });
 
   it("shows the expired lease caption, the critical subline and a full bar", () => {

@@ -3,6 +3,7 @@ import { LoginScreen } from "./core/LoginScreen";
 import { PanelProvider, usePanel, type View } from "./core/store";
 import { STATUS_META, STATUS_ORDER } from "./core/status";
 import { ToastHost } from "./core/ToastHost";
+import ReleaseHost from "./inspector/ReleaseHost";
 
 // Feature slots live in their own folders (graph, inspector, shell, table, launch) and are owned by later cells.
 // Each folder's index.tsx is picked up here when it exists; a missing slot renders a labelled placeholder.
@@ -95,6 +96,7 @@ function Body() {
     </aside>
   );
   return (
+    <>
     <S aside={aside}>
       <main className="relative min-h-0 min-w-0 flex-1">
         {error && !state ? (
@@ -110,6 +112,8 @@ function Body() {
         )}
       </main>
     </S>
+    <ReleaseHost />
+    </>
   );
 }
 
