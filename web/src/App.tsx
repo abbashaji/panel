@@ -84,14 +84,23 @@ function MainView() {
 }
 
 function Body() {
-  const { state, error, loading } = usePanel();
+  const { state, error, loading, selection, clearSelection } = usePanel();
   const S = Shell ?? FallbackShell;
+  // Below lg the inspector is a slide-over while a cell is selected; at lg and above it stays a column.
+  const open = selection.length > 0;
   const aside = (
     <aside
       aria-label="Inspector"
-      className="hidden w-[320px] shrink-0 overflow-y-auto border-l p-5 lg:block"
+      className={`${open ? "fixed inset-y-0 right-0 z-[var(--z-popover)] block max-w-full lg:static lg:z-auto" : "hidden lg:block"} w-[320px] shrink-0 overflow-y-auto border-l p-5`}
       style={{ background: "var(--surface)", borderColor: "var(--border)" }}
     >
+      {open && (
+        <div className="mb-2 flex justify-end lg:hidden">
+          <button type="button" onClick={clearSelection} aria-label="Close details" className="rounded border px-2 py-1" style={{ borderColor: "var(--border)" }}>
+            Close
+          </button>
+        </div>
+      )}
       {Inspector ? <Inspector /> : <Placeholder name="inspector" />}
     </aside>
   );
