@@ -79,7 +79,7 @@ function Graph() {
   const { state, selection, search, statusFilter, criticalOnly, hideMerged, theme, launcher, actions, select, clearSelection, moveSelection } =
     usePanel();
   const rf = useReactFlow();
-  const byKeyboard = useRef(false);
+  const paneRef = useRef<HTMLDivElement>(null);
   const fit = useCallback(() => {
     void rf.fitView({ padding: 0.15, duration: reducedMotion() ? 0 : 200 });
   }, [rf]);  const allCells = useMemo(() => state?.cells ?? [], [state]);
@@ -96,7 +96,6 @@ function Graph() {
 
   const onAct = useCallback(
     (id: string, action: CardAction) => {
-      byKeyboard.current = false;
       const cell = cells.find((c) => c.id === id);
       if (!cell) return;
       const act = action === 'primary' ? primaryAction(cell.status) : action;
@@ -113,7 +112,6 @@ function Graph() {
   const onNodeClick = useCallback(
     (e: ReactMouseEvent, node: Node) => {
       if (node.type !== 'cell' || fromMenu(e)) return;
-      byKeyboard.current = false;
       select(node.id, e.shiftKey);
     },
     [select],
@@ -170,13 +168,17 @@ function Graph() {
 
   const edges = useMemo(() => layout.edges.map(toEdge), [layout.edges]);
 
-  // after an arrow-key move, keep the selected card in view (clicks never re-center)
+  // bring an off-screen selection (search, arrow keys) into view; a card even partly visible never moves the view
   useEffect(() => {
-    if (!byKeyboard.current) return;
-    byKeyboard.current = false;
     const id = selection[selection.length - 1];
     const n = id ? layoutRef.current.nodes.find((x) => x.id === id) : undefined;
-    if (n) void rf.setCenter(n.x + NODE_W / 2, n.y + NODE_H / 2, { zoom: rf.getZoom(), duration: reducedMotion() ? 0 : 200 });
+    const pane = paneRef.current?.getBoundingClientRect();
+    if (!n || !pane || pane.width === 0 || pane.height === 0) return;
+    const { x, y, zoom } = rf.getViewport();
+    const left = n.x * zoom + x;
+    const top = n.y * zoom + y;
+    if (left < pane.width && left + NODE_W * zoom > 0 && top < pane.height && top + NODE_H * zoom > 0) return;
+    void rf.setCenter(n.x + NODE_W / 2, n.y + NODE_H / 2, { zoom, duration: reducedMotion() ? 0 : 200 });
   }, [selection, rf]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -186,7 +188,6 @@ function Graph() {
       e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (dir === 0) return;
     e.preventDefault();
-    byKeyboard.current = true;
     moveSelection(dir);
   };
 
@@ -195,7 +196,7 @@ function Graph() {
       {bottleneck && showBanner(bottleneckCell) && (
         <Banner cell={bottleneckCell} blocks={bottleneck.blocks} onRelease={() => actions.requestRelease(bottleneck.id)} />
       )}
-      <div className='min-h-0 flex-1'>
+      <div ref={paneRef} className='min-h-0 flex-1'>
         <ReactFlow
           nodes={nodes}
           edges={edges}
