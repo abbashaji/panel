@@ -12,7 +12,7 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { STATUS_META } from '../core/status';
 import { usePanel } from '../core/store';
 import { visibleCells } from '../shell/filter';
@@ -76,7 +76,7 @@ function toEdge(e: LayoutEdge): Edge {
 }
 
 function Graph() {
-  const { state, selection, search, statusFilter, criticalOnly, hideMerged, theme, launcher, actions, select, clearSelection, moveSelection } =
+  const { state, repo, selection, search, statusFilter, criticalOnly, hideMerged, theme, launcher, actions, select, clearSelection, moveSelection } =
     usePanel();
   const rf = useReactFlow();
   const paneRef = useRef<HTMLDivElement>(null);
@@ -167,6 +167,39 @@ function Graph() {
   }, [layout, cells, bottleneck, selection, launcher, onAct]);
 
   const edges = useMemo(() => layout.edges.map(toEdge), [layout.edges]);
+
+  // the pane may get its size after the cells load (hidden tab, collapsed layout)
+  const [paneSized, setPaneSized] = useState(false);
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      setPaneSized(r.width > 0 && r.height > 0);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // once per repository: open on the first unfinished cell; later polls never move the view
+  const opening = useRef({ repo, state, stale: null as typeof state, done: false });
+  useEffect(() => {
+    const o = opening.current;
+    // right after a switch the state may still be the previous repository's: wait for a new one
+    if (o.repo !== repo) Object.assign(o, { repo, stale: o.state, done: false });
+    o.state = state;
+    if (o.done || !state || state === o.stale || allCells.length === 0 || rf.viewportInitialized === false) return;
+    const pane = paneRef.current?.getBoundingClientRect();
+    if (!pane || pane.width === 0 || pane.height === 0) return;
+    o.done = true;
+    const open = cells.filter((c) => c.status !== 'done');
+    const pool = open.length > 0 ? open : cells;
+    const waves = pool.map((c) => c.wave);
+    const wave = open.length > 0 ? Math.min(...waves) : Math.max(...waves);
+    const ids = new Set(pool.filter((c) => c.wave === wave).map((c) => c.id));
+    const target = layout.nodes.filter((n) => ids.has(n.id)).sort((a, b) => a.y - b.y || a.x - b.x)[0];
+    if (target) void rf.setCenter(target.x + NODE_W / 2, target.y + NODE_H / 2, { zoom: 1, duration: 0 });
+  }, [repo, state, allCells, cells, layout, paneSized, rf]);
 
   // bring an off-screen selection (search, arrow keys) into view; a card even partly visible never moves the view
   useEffect(() => {
