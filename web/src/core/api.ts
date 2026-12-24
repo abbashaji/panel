@@ -264,6 +264,28 @@ export async function publishProposal(repo: string, wave: string, treeSha: strin
   return (await actionResult(res)).text;
 }
 
+/** The `error` string of a JSON error body, or the text itself; max 200 chars. */
+function shortError(text: string): string {
+  try {
+    const e = (JSON.parse(text) as { error?: unknown } | null)?.error;
+    if (typeof e === "string" && e) return e.slice(0, 200);
+  } catch {
+    /* plain text */
+  }
+  return text.slice(0, 200);
+}
+
+/** Admin action: rejects a proposed wave. `adminKey` is typed by the user per action; never store it. Failures are an ApiError with the server's short error. */
+export async function rejectProposal(repo: string, wave: string, treeSha: string, adminKey: string): Promise<void> {
+  if (mock) return;
+  try {
+    await post("/proposals/reject", { repo, wave, tree_sha: treeSha, admin_key: adminKey });
+  } catch (e) {
+    if (e instanceof ApiError) throw new ApiError(e.status, shortError(e.message), e.retryAfter);
+    throw e;
+  }
+}
+
 /** Answer of POST /steward-code: a short-lived one-time code for the steward link. */
 export interface StewardCodeResult {
   ok: boolean;
