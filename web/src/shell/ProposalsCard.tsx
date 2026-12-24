@@ -4,6 +4,7 @@ import Modal from "../core/Modal";
 import { usePanel } from "../core/store";
 import type { ProposalView } from "../core/types";
 import { DockButton } from "../inbox/InboxLauncher";
+import { visible } from "../inbox/plan_model";
 import PublishProposalDialog from "./PublishProposalDialog";
 
 const STATUS_LABEL: Record<ProposalView["status"], string> = {
@@ -35,7 +36,7 @@ function RejectProposalDialog({ proposal, onClose }: { proposal: ProposalView; o
     setBusy(true);
     try {
       await rejectProposal(repo, proposal.wave, proposal.treeSha, typed);
-      toast(`Rejected ${proposal.wave}.`, "success");
+      toast(`Rejected ${visible(proposal.wave)}.`, "success");
       reload();
       onClose();
     } catch (err) {
@@ -56,7 +57,7 @@ function RejectProposalDialog({ proposal, onClose }: { proposal: ProposalView; o
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
-      title={`Reject ${proposal.title}?`}
+      title={`Reject ${visible(proposal.title)}?`}
       description="Enter the admin key to reject this proposal."
       footer={
         <>
@@ -118,7 +119,7 @@ export default function ProposalsCard() {
           <li key={p.wave}>
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate" style={{ font: "600 12.5px var(--font-sans)", color: p.status === "proposed" ? undefined : "var(--muted)" }}>
-                {p.title}
+                {visible(p.title)}
               </span>
               <span style={{ color: "var(--muted)", font: "500 12px var(--font-sans)" }}>{STATUS_LABEL[p.status]}</span>
             </div>
@@ -126,8 +127,8 @@ export default function ProposalsCard() {
                 <ul className="m-0 mt-1.5 flex list-none flex-col gap-1 p-0">
                   {p.cells.map((c) => (
                     <li key={c.id} style={{ color: "var(--muted)" }}>
-                      <span className="mono">{c.id}</span> {c.title}
-                      <span className="block text-[11.5px]">depends on: {c.after.length > 0 ? c.after.join(", ") : "none"}</span>
+                      <span className="mono">{visible(c.id)}</span> {visible(c.title)}
+                      <span className="block text-[11.5px]">depends on: {c.after.length > 0 ? c.after.map(visible).join(", ") : "none"}</span>
                     </li>
                   ))}
                 </ul>

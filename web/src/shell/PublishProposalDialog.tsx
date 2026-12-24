@@ -3,6 +3,7 @@ import { ApiError, publishProposal } from "../core/api";
 import Modal from "../core/Modal";
 import { usePanel } from "../core/store";
 import type { ProposalView } from "../core/types";
+import { visible } from "../inbox/plan_model";
 
 export const STALE_MESSAGE = "This proposal changed since you opened it. Reload and review it again before publishing.";
 const STALE_RE = /stale|no longer match|changed since/i;
@@ -30,7 +31,7 @@ function List({ label, items }: { label: string; items: string[] }) {
         <ul className="m-0 list-none p-0">
           {items.map((x) => (
             <li key={x} className="mono break-all text-[12px] text-[var(--text)]">
-              {x}
+              {visible(x)}
             </li>
           ))}
         </ul>
@@ -64,7 +65,7 @@ export function PublishProposalDialog({ proposal, onClose }: PublishProposalDial
         onClose();
         return;
       }
-      toast((text || `Published ${proposal.wave}.`).slice(0, 200), "success");
+      toast((text || `Published ${visible(proposal.wave)}.`).slice(0, 200), "success");
       if (typeof refresh === "function") void Promise.resolve(refresh()).catch(() => {});
       onClose();
     } catch (err) {
@@ -91,7 +92,7 @@ export function PublishProposalDialog({ proposal, onClose }: PublishProposalDial
           onClose();
         }
       }}
-      title={proposal ? `Publish ${proposal.title}?` : "Publish"}
+      title={proposal ? `Publish ${visible(proposal.title)}?` : "Publish"}
       description="Publishing lets these commands run in CI. Review every cell below before you enter the admin key."
       footer={
         <>
@@ -109,9 +110,9 @@ export function PublishProposalDialog({ proposal, onClose }: PublishProposalDial
     >
           <div className="mb-4 flex flex-col gap-3">
             {proposal?.cells.map((c) => (
-              <section key={c.id} aria-label={c.id} className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3">
+              <section key={c.id} aria-label={visible(c.id)} className="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3">
                 <div className="text-[13px] font-bold">
-                  {c.id} {c.title}
+                  {visible(c.id)} {visible(c.title)}
                 </div>
                 <List label="Allowed paths" items={c.allowedPaths} />
                 <List label="Acceptance commands" items={c.commands} />
