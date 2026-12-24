@@ -76,6 +76,7 @@ const node = layoutCells([cell], null).nodes[0]!;
 /** render with nothing selected, then select the cell the way the search palette does */
 function pick() {
   const { rerender } = render(<GraphView />);
+  h.rf.setCenter.mockClear(); // the opening move is covered by opening.test.tsx
   h.panel.selection = ['A'];
   rerender(<GraphView />);
 }
