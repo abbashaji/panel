@@ -1,0 +1,29 @@
+id: C-377
+title: Show self-heal notes in cell details and Live activity
+type: normal
+goal: |-
+  Problem: state.healLog is never passed on, so the notes never appear.
+  Change: inspector/index.tsx passes state.healLog to CellDetails; ActivityPanel.tsx passes it to deriveActivity (healLog is the fourth argument; keep the defaults of the others).
+  Test web/src/shell/heal_rows.test.tsx: a heal note appears in both places.
+inputs: []
+after: [C-374, C-006, C-007, C-012, C-013, C-015, C-017, C-020, C-040, C-042, C-045, C-054, C-112, C-155, C-180]
+provides: []
+read:
+  - web/src/inspector/index.tsx
+  - web/src/shell/ActivityPanel.tsx
+allowed_paths:
+  - web/src/inspector/index.tsx
+  - web/src/shell/ActivityPanel.tsx
+  - web/src/shell/heal_rows.test.tsx
+  - web/src/inspector/heals.test.tsx
+  - web/src/shell/shell.test.tsx
+  - web/src/shell/panels.test.tsx
+outputs:
+  - web/src/inspector/index.tsx
+  - web/src/shell/ActivityPanel.tsx
+  - web/src/shell/heal_rows.test.tsx
+acceptance:
+  - cmd: test -s web/src/shell/heal_rows.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

@@ -1,0 +1,37 @@
+id: C-378
+title: "Light theme: readable sidebar, activity, settings and repository switcher"
+type: normal
+goal: |-
+  Problem: fixed light text colors are unreadable on the light theme.
+  Change: add theme tokens to theme.css whose dark values equal the current hex colors exactly and whose light values reach 4.5:1 on their background; use them for text colors in Sidebar.tsx, ActivityPanel.tsx, Settings.tsx and RepoSwitcher.tsx.
+  Test web/src/shell/theme_text.test.ts: those files no longer contain #d5dbe8, #c6cddd or color "#fff".
+inputs: []
+after: [C-373, C-377, C-004, C-007, C-012, C-013, C-017, C-019, C-020, C-040, C-042, C-045, C-100, C-112, C-118, C-119, C-155, C-180, C-354, C-355]
+provides: []
+read:
+  - web/src/theme.css
+  - web/src/shell/Sidebar.tsx
+  - web/src/shell/ActivityPanel.tsx
+  - web/src/shell/Settings.tsx
+  - web/src/shell/RepoSwitcher.tsx
+allowed_paths:
+  - web/src/theme.css
+  - web/src/shell/Sidebar.tsx
+  - web/src/shell/ActivityPanel.tsx
+  - web/src/shell/Settings.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/shell/theme_text.test.ts
+  - web/src/shell/shell.test.tsx
+  - web/src/shell/repoSwitcher.test.tsx
+outputs:
+  - web/src/theme.css
+  - web/src/shell/Sidebar.tsx
+  - web/src/shell/ActivityPanel.tsx
+  - web/src/shell/Settings.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/shell/theme_text.test.ts
+acceptance:
+  - cmd: test -s web/src/shell/theme_text.test.ts
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

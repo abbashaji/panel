@@ -1,0 +1,32 @@
+id: C-374
+title: Release works when the inspector is hidden
+type: normal
+goal: |-
+  Problem: actions.requestRelease is registered by the Inspector, which is unmounted when the right panel is hidden, so Release now and the graph context menu only show "Release is not available yet".
+  Change: new web/src/inspector/ReleaseHost.tsx registers requestRelease and renders ReleaseDialog; mount it once in App.tsx so it is mounted whether or not the panel is visible. The Inspector keeps its own dialog for its own buttons and no longer registers the action. Hidden panel content stays unrendered.
+  Test web/src/inspector/release_host.test.tsx: with the inspector hidden, requestRelease opens the confirm dialog.
+inputs: []
+after: [C-004, C-006, C-011, C-012, C-013, C-015, C-024, C-031, C-040, C-042, C-045, C-055, C-080, C-138, C-155, C-180, C-356]
+provides: []
+read:
+  - web/src/App.tsx
+  - web/src/inspector/index.tsx
+allowed_paths:
+  - web/src/App.tsx
+  - web/src/inspector/ReleaseHost.tsx
+  - web/src/inspector/index.tsx
+  - web/src/inspector/inspector.test.tsx
+  - web/src/inspector/release_host.test.tsx
+  - web/src/integration.test.tsx
+  - web/src/e2e/app.integration.test.tsx
+outputs:
+  - web/src/App.tsx
+  - web/src/inspector/ReleaseHost.tsx
+  - web/src/inspector/index.tsx
+  - web/src/inspector/inspector.test.tsx
+  - web/src/inspector/release_host.test.tsx
+acceptance:
+  - cmd: test -s web/src/inspector/release_host.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

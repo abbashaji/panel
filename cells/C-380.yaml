@@ -1,0 +1,25 @@
+id: C-380
+title: Show cell details as a slide-over below 1024 px
+type: normal
+goal: |-
+  Problem: below 1024 px (also reached by browser zoom) selecting a cell shows no details or actions.
+  Change in App.tsx: below the lg breakpoint, while a cell is selected, the inspector aside shows as a fixed panel on the right, under dialogs (use the layer variables of theme.css), with a Close button that clears the selection. At lg and above nothing changes. A panel the user has hidden stays hidden.
+  Test web/src/narrow.test.tsx: classes follow the selection and Close clears it.
+inputs: []
+after: [C-374, C-004, C-011, C-012, C-013, C-040, C-042, C-045, C-055, C-080, C-138, C-155, C-180, C-356, C-375]
+provides: []
+read:
+  - web/src/App.tsx
+allowed_paths:
+  - web/src/App.tsx
+  - web/src/narrow.test.tsx
+  - web/src/integration.test.tsx
+  - web/src/e2e/app.integration.test.tsx
+outputs:
+  - web/src/App.tsx
+  - web/src/narrow.test.tsx
+acceptance:
+  - cmd: test -s web/src/narrow.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

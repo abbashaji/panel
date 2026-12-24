@@ -1,0 +1,24 @@
+id: C-376
+title: Center the graph on a cell picked from search
+type: normal
+goal: |-
+  Problem: picking a cell with Ctrl+K selects it but the graph does not move.
+  Change in graph/index.tsx only: when the last selected cell lies outside the visible pane, center on it at the current zoom (no animation under reduced motion). A cell already visible never moves the view, so clicks still do not re-center.
+  Test web/src/graph/center.test.tsx: off-screen selection centers, visible selection does not.
+inputs: []
+after: [C-005, C-012, C-014, C-018, C-023, C-040, C-042, C-045, C-155, C-180]
+provides: []
+read:
+  - web/src/graph/index.tsx
+allowed_paths:
+  - web/src/graph/index.tsx
+  - web/src/graph/center.test.tsx
+  - web/src/graph/graph.test.tsx
+outputs:
+  - web/src/graph/index.tsx
+  - web/src/graph/center.test.tsx
+acceptance:
+  - cmd: test -s web/src/graph/center.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.
