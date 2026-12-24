@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { usePanel } from "../core/store";
 import type { PanelCell } from "../core/types";
-import { filterCells } from "../shell/filter";
+import { visibleCells } from "../shell/filter";
 import { StatusBadge } from "../shell/StatusBadge";
 import { sortCells, type SortDir, type SortKey } from "./sort";
 
@@ -23,12 +23,12 @@ function leaseText(c: PanelCell): string {
 }
 
 export default function TableView() {
-  const { state, search, statusFilter, selection, select, clearFilters } = usePanel();
+  const { state, search, statusFilter, criticalOnly, hideMerged, selection, select, clearFilters } = usePanel();
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "wave", dir: "asc" });
 
   const rows = useMemo(
-    () => sortCells(filterCells(state?.cells ?? [], search, statusFilter), sort.key, sort.dir),
-    [state, search, statusFilter, sort],
+    () => sortCells(visibleCells(state?.cells ?? [], { search, statuses: statusFilter, criticalOnly, hideMerged }), sort.key, sort.dir),
+    [state, search, statusFilter, criticalOnly, hideMerged, sort],
   );
 
   const onHeader = (key: SortKey) =>

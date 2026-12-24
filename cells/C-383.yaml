@@ -1,0 +1,18 @@
+id: C-383
+title: Turn e2e test 8 (heal row in Live activity) back on
+type: normal
+goal: |-
+  In web/src/e2e/app.integration.test.tsx turn test 8 from it.skip into it, drop "(BUG: ...)" from its name and delete the comment line above it. Change nothing else.
+inputs: []
+after: [C-377, C-382]
+provides: []
+read:
+  - web/src/e2e/app.integration.test.tsx
+allowed_paths:
+  - web/src/e2e/app.integration.test.tsx
+outputs:
+  - web/src/e2e/app.integration.test.tsx
+acceptance:
+  - cmd: grep -q ' it("8\.' web/src/e2e/app.integration.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+notes: Change only what the goal asks.

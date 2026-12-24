@@ -1,0 +1,19 @@
+id: C-382
+title: Skip e2e test 8 so C-377 can pass the gate
+type: normal
+goal: |-
+  Problem: test 8 in web/src/e2e/app.integration.test.tsx is it.fails for the bug C-377 fixes, so C-377 fails the gate and may not edit the file.
+  Change: turn that it.fails into it.skip. Replace the two comment lines above it with one: "Skipped until C-377 is merged; C-383 turns it on." Change nothing else.
+inputs: []
+after: [C-380]
+provides: []
+read:
+  - web/src/e2e/app.integration.test.tsx
+allowed_paths:
+  - web/src/e2e/app.integration.test.tsx
+outputs:
+  - web/src/e2e/app.integration.test.tsx
+acceptance:
+  - cmd: grep -q 'it.skip("8\.' web/src/e2e/app.integration.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+notes: Change only what the goal asks.
