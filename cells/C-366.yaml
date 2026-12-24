@@ -1,0 +1,13 @@
+id: "C-366"
+title: "Add the propose_plan connector tool, no Steward code needed"
+type: "normal"
+goal: "Change: register propose_plan {repo, title, cells: [{id, yaml}]} in src/tools.ts (toolHandlers and buildServer), calling proposePlan from src/propose.ts. It needs no steward_session. The connection's grant must allow the repo (grantOf and canWork, as next_work does), else reply NOT_IN_SCOPE without any GitHub call; no valid grant replies NOT_AUTHORIZED. Add it to WRITE_TOOLS so the panel refreshes. The tool description says it only proposes: the owner publishes or rejects in the panel. publish_plan is unchanged.\nTest test/propose_tool.test.ts; update the tool lists in existing tests."
+inputs: [{"contract":"src/propose.ts: proposePlan(api, repo, opts, args: {title: string, cells: {id: string, yaml: string}[]}) -> Promise<string>, starts 'OK ' or 'REJECTED'","from":"C-361","kind":"implementation"}]
+after: ["C-310","C-347","C-349","C-352","C-361"]
+provides: ["connector tool propose_plan"]
+read: ["src/tools.ts","test/tools.test.ts","test/steward_tools.test.ts"]
+allowed_paths: ["src/tools.ts","test/propose_tool.test.ts","test/tools.test.ts","test/no_admin_key.test.ts","test/steward_tools.test.ts"]
+outputs: ["src/tools.ts","test/propose_tool.test.ts"]
+acceptance: [{"cmd":"node --test test/propose_tool.test.ts"},{"cmd":"npm ci && npx tsc --noEmit && npm test"}]
+notes: "Replaces C-362, whose allowed_paths missed test/steward_tools.test.ts (line 56 asserts 12 cell tools; now 13, also fix the test title). The finished work is commit 35a6da8 on branch cell/C-362 (PR #244): copy its src/tools.ts change, test/propose_tool.test.ts and test/tools.test.ts edit, then make that one edit."
+supersedes: ["C-362"]
