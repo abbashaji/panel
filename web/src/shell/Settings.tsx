@@ -19,7 +19,7 @@ const STEPS: [string, string][] = [
 const NOTES: { title: string; color: string; items: string[] }[] = [
   {
     title: "STAYS ON YOUR PC",
-    color: "var(--st-done)",
+    color: "var(--text-success)",
     items: [
       "Profile names: read by the launcher, shown only in its own window",
       "A small record per cell: cell id, profile, time, and an optional pasted chat link",
@@ -36,7 +36,7 @@ const NOTES: { title: string; color: string; items: string[] }[] = [
   },
   {
     title: "HONEST LIMITS",
-    color: "var(--st-ready)",
+    color: "var(--text-warning)",
     items: [
       "Windows only. First click: Chrome asks permission to open the launcher",
       "No automatic chat link and no automatic release at the usage limit. Use Release in the panel",
@@ -86,7 +86,7 @@ export default function Settings({ open, onOpenChange }: { open: boolean; onOpen
                 style={{ width: 240, background: "var(--surface-2)", borderColor: "var(--raised-border)", color: "var(--text)", font: "500 13px var(--font-sans)", letterSpacing: 0 }}
               />
             </label>
-            <button type="button" onClick={save} className="rounded px-3 py-1.5" style={{ background: "var(--accent)", color: "#06142b", font: "700 13px var(--font-sans)" }}>
+            <button type="button" onClick={save} className="rounded px-3 py-1.5" style={{ background: "var(--accent)", color: "var(--on-accent)", font: "700 13px var(--font-sans)" }}>
               Save
             </button>
             <button type="button" onClick={toggleTheme} className="rounded border px-3 py-1.5" style={{ borderColor: "var(--raised-border)", font: "600 13px var(--font-sans)" }}>
@@ -97,7 +97,7 @@ export default function Settings({ open, onOpenChange }: { open: boolean; onOpen
                 {err}
               </span>
             )}
-            {saved && <span style={{ color: "var(--st-done)", font: "500 12px var(--font-sans)" }}>Saved</span>}
+            {saved && <span style={{ color: "var(--text-success)", font: "500 12px var(--font-sans)" }}>Saved</span>}
           </div>
 
           <h2 className="mt-7" style={{ font: "700 18px var(--font-sans)" }}>
@@ -109,7 +109,7 @@ export default function Settings({ open, onOpenChange }: { open: boolean; onOpen
                 <span
                   aria-hidden="true"
                   className="mb-3 flex items-center justify-center"
-                  style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--accent)", color: "#06142b", font: "700 11px var(--font-sans)" }}
+                  style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--accent)", color: "var(--on-accent)", font: "700 11px var(--font-sans)" }}
                 >
                   {i + 1}
                 </span>
@@ -125,7 +125,7 @@ export default function Settings({ open, onOpenChange }: { open: boolean; onOpen
             {NOTES.map((n) => (
               <section key={n.title} className="rounded-xl border p-5" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
                 <h3 style={{ font: "700 11px var(--font-sans)", letterSpacing: ".08em", color: n.color }}>{n.title}</h3>
-                <ul className="mt-3 list-disc pl-4" style={{ font: "500 12.5px/1.5 var(--font-sans)", color: "#d5dbe8" }}>
+                <ul className="mt-3 list-disc pl-4" style={{ font: "500 12.5px/1.5 var(--font-sans)", color: "var(--text-soft)" }}>
                   {n.items.map((t) => (
                     <li key={t} className="mt-1.5">
                       {t}

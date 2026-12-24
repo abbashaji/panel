@@ -50,7 +50,7 @@ export default function Activity({ visible = true, onToggle }: { visible?: boole
               type="button"
               onClick={() => select(r.cellId)}
               className="flex w-full gap-3 text-left"
-              style={{ padding: "6px 0", font: "500 12px var(--font-sans)", color: "#c6cddd" }}
+              style={{ padding: "6px 0", font: "500 12px var(--font-sans)", color: "var(--text-row)" }}
             >
               <span className="mono" style={{ color: "var(--muted-3)", width: 44, flexShrink: 0 }}>
                 {r.time}
