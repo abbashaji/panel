@@ -2,26 +2,29 @@ import { useMemo } from "react";
 import { statusVar } from "../core/status";
 import { usePanel } from "../core/store";
 import type { PanelCell } from "../core/types";
-import { filterCells } from "../shell/filter";
+import { visibleCells } from "../shell/filter";
 import { StatusBadge } from "../shell/StatusBadge";
 
 /** Cells grouped by wave, each with its status color, icon and label. */
 export default function Timeline() {
-  const { state, search, statusFilter, selection, select } = usePanel();
+  const { state, search, statusFilter, criticalOnly, hideMerged, selection, select, clearFilters } = usePanel();
   const waves = useMemo(() => {
     const m = new Map<number, PanelCell[]>();
-    for (const c of filterCells(state?.cells ?? [], search, statusFilter)) {
+    for (const c of visibleCells(state?.cells ?? [], { search, statuses: statusFilter, criticalOnly, hideMerged })) {
       const list = m.get(c.wave);
       if (list) list.push(c);
       else m.set(c.wave, [c]);
     }
     return [...m.entries()].sort((a, b) => a[0] - b[0]);
-  }, [state, search, statusFilter]);
+  }, [state, search, statusFilter, criticalOnly, hideMerged]);
 
   if (waves.length === 0) {
     return (
-      <div className="p-6" style={{ color: "var(--muted)" }}>
-        No cells match the filters.
+      <div className="flex flex-col items-start gap-2 p-6" style={{ color: "var(--muted)" }}>
+        <span>No cells match the filters.</span>
+        <button type="button" onClick={clearFilters} className="rounded border px-2 py-1 text-sm" style={{ borderColor: "var(--border)" }}>
+          Clear filters
+        </button>
       </div>
     );
   }
