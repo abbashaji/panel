@@ -190,7 +190,7 @@ test("gate promote answers with the two git commands when the token may not move
 });
 
 test("publish-plan, takeover and init-blueprint reuse the connector handlers", async () => {
-  const env = makeEnv();
+  const env = { ...makeEnv(), BUILD_REPO: "someone/panel" };
   const calls: [string, any][] = [];
   const handlers = {
     async publish_plan(a: any) {
