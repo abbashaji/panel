@@ -1,0 +1,23 @@
+id: C-368
+title: Refuse a kit upgrade of the Panel's own repository
+type: normal
+goal: |-
+  Problem: the Panel's repository has customised files under .github/; a kit upgrade would overwrite them.
+  Change: in src/panel/owner_routes.ts, POST /panel/api/init-blueprint with upgrade true for the repo named by env BUILD_REPO (case ignored) answers 200 {ok: false, result: "REFUSED: ..."} without calling the installer. When BUILD_REPO is unset, refuse the DEFAULT_REPO instead. Other repos and the other routes are unchanged.
+  Test test/upgrade_self.test.ts: both refusals, another repo still upgrades, a wrong admin key is still 403.
+inputs: []
+after: [C-142, C-147, C-148, C-149, C-151, C-153, C-154, C-162, C-163, C-173, C-174, C-175, C-178, C-180, C-184, C-185, C-188, C-329]
+provides:
+  - "init-blueprint upgrade refuses the Panel's own repo with a result starting REFUSED"
+read:
+  - src/panel/owner_routes.ts
+allowed_paths:
+  - src/panel/owner_routes.ts
+  - test/upgrade_self.test.ts
+outputs:
+  - src/panel/owner_routes.ts
+  - test/upgrade_self.test.ts
+acceptance:
+  - cmd: node --test test/upgrade_self.test.ts
+  - cmd: npm ci && npx tsc --noEmit && npm test
+notes: Existing tests of this route must keep passing; if one upgrades DEFAULT_REPO, set BUILD_REPO in the new tests rather than changing old ones, and use cell_signal feedback if that is impossible.

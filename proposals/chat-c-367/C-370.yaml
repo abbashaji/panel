@@ -1,0 +1,24 @@
+id: C-370
+title: Test listing, upgrading and refusing through the panel router
+type: integration
+goal: |-
+  New test/projects_flow.test.ts with one in-memory fake api and the real router: an outdated project is listed as not current, POST /panel/api/init-blueprint upgrades it, the list then shows it current; upgrading the Panel's own repo is refused and writes nothing. No real network.
+inputs:
+  - from: C-367
+    kind: implementation
+    contract: "GET /panel/api/projects"
+  - from: C-368
+    kind: implementation
+    contract: "init-blueprint upgrade refuses the Panel's own repo"
+after: [C-142, C-151, C-162, C-163, C-173, C-174, C-175, C-178, C-184, C-185, C-188]
+read:
+  - src/panel/router.ts
+  - src/panel/owner_routes.ts
+allowed_paths:
+  - test/projects_flow.test.ts
+outputs:
+  - test/projects_flow.test.ts
+acceptance:
+  - cmd: node --test test/projects_flow.test.ts
+  - cmd: npm ci && npx tsc --noEmit && npm test
+notes: If the flow itself is broken, use cell_signal feedback; do not change src.
