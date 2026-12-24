@@ -205,8 +205,7 @@ describe("panel app with a fake Worker", () => {
     expect(screen.queryByTestId("rail-sidebar")).toBeNull();
   });
 
-  // Skipped until C-377 is merged; C-383 turns it on.
-  it.skip("8. the live activity shows a heal event (BUG: ActivityPanel does not pass state.healLog to deriveActivity)", async () => {
+  it("8. the live activity shows a heal event", async () => {
     const fake = createFakeWorker();
     await mount(fake);
     const activity = screen.getByRole("region", { name: "Live activity" });
