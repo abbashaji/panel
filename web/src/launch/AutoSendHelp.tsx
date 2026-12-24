@@ -3,7 +3,7 @@ import { useState } from "react";
 /** Relative to the current /panel/ path, so it resolves next to the panel's index page. */
 export const AUTOSEND_SCRIPT_HREF = "blueprint-autosend.user.js";
 
-const muted = { font: "500 12px var(--font-sans)", color: "var(--muted, #A9B2C6)" } as const;
+const muted = { font: "500 12px var(--font-sans)", color: "var(--muted)" } as const;
 
 /** Collapsed-by-default block that explains the built-in auto-send and keeps the userscript as a legacy option. */
 export default function AutoSendHelp() {
@@ -18,7 +18,7 @@ export default function AutoSendHelp() {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        style={{ font: "600 12.5px var(--font-sans)", color: "var(--text, #E8ECF5)" }}
+        style={{ font: "600 12.5px var(--font-sans)", color: "var(--text)" }}
       >
         {open ? "\u25BE" : "\u25B8"} Auto-send (optional)
       </button>
@@ -40,7 +40,7 @@ export default function AutoSendHelp() {
               type="button"
               aria-expanded={legacyOpen}
               onClick={() => setLegacyOpen((v) => !v)}
-              style={{ font: "600 12px var(--font-sans)", color: "var(--text, #E8ECF5)" }}
+              style={{ font: "600 12px var(--font-sans)", color: "var(--text)" }}
             >
               {legacyOpen ? "\u25BE" : "\u25B8"} Legacy browser helper
             </button>

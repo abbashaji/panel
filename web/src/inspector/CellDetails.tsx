@@ -18,16 +18,16 @@ const STEWARD_HELP =
 
 const base =
   "flex h-11 w-full cursor-pointer items-center justify-center rounded-[10px] border text-[13.5px] no-underline disabled:cursor-default disabled:opacity-40";
-const primary = `${base} border-[#5B9DFF] bg-[#5B9DFF] font-bold text-[#06142B]`;
-const danger = `${base} border-[#FF6B5E] bg-[#FF6B5E] font-semibold text-[#1A0B09]`;
-const secondary = `${base} border-[#33405E] bg-[#18213A] font-semibold text-[#E8ECF5]`;
+const primary = `${base} border-[var(--accent)] bg-[var(--accent)] font-bold text-[var(--on-accent)]`;
+const danger = `${base} border-[var(--danger)] bg-[var(--danger)] font-semibold text-[var(--on-danger)]`;
+const secondary = `${base} border-[var(--button-border)] bg-[var(--surface-2)] font-semibold text-[var(--text)]`;
 
 /** Short summary shown when more than one cell is selected. */
 export function MultiSummary({ cells }: { cells: PanelCell[] }) {
   return (
     <div data-testid="multi-summary">
-      <h2 className="m-0 mb-3 text-[18px] font-bold text-[#E8ECF5]">{cells.length} cells selected</h2>
-      <ul className="m-0 mb-3 flex list-none flex-col gap-1.5 p-0 text-[12.5px] font-medium text-[#C6CDDD]">
+      <h2 className="m-0 mb-3 text-[18px] font-bold text-[var(--text)]">{cells.length} cells selected</h2>
+      <ul className="m-0 mb-3 flex list-none flex-col gap-1.5 p-0 text-[12.5px] font-medium text-[var(--text-row)]">
         {STATUS_ORDER.map((s) => {
           const n = cells.filter((c) => c.status === s).length;
           return n ? (
@@ -40,8 +40,8 @@ export function MultiSummary({ cells }: { cells: PanelCell[] }) {
           ) : null;
         })}
       </ul>
-      <p className="m-0 font-mono text-[11.5px] text-[#9AA3B8]">{cells.map((c) => c.id).join(", ")}</p>
-      <p className="mb-0 mt-3 text-[11.5px] font-medium leading-[1.5] text-[#8A93A8]">
+      <p className="m-0 font-mono text-[11.5px] text-[var(--muted-2)]">{cells.map((c) => c.id).join(", ")}</p>
+      <p className="mb-0 mt-3 text-[11.5px] font-medium leading-[1.5] text-[var(--muted-3)]">
         Select a single cell for details and actions. Esc clears the selection.
       </p>
     </div>
@@ -65,6 +65,7 @@ export function CellDetails({
   const gh = REPO_OK.test(repo) ? `https://github.com/${repo}` : null;
   const resumable = isResumable(cell);
   const meta = displayMeta(cell);
+  const metaText = `var(--status-text-${resumable ? "resume" : cell.status}, ${meta.color})`;
   const canOpenChat = (cell.status === "running" || cell.status === "expired") && !resumable;
   // a ready cell that only has a reservation: one-click "Cancel reservation" (no admin key) instead of Release
   const reservedOnly = cell.status === "ready" && !!cell.reservedBy;
@@ -112,14 +113,14 @@ export function CellDetails({
   return (
     <div data-testid="cell-details">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[12px] font-semibold" style={{ color: meta.color }}>
+        <span className="font-mono text-[12px] font-semibold" style={{ color: metaText }}>
           {cell.id}
         </span>
         {resumable ? (
           <span
             data-testid="resume-chip"
             className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold"
-            style={{ color: meta.color, borderColor: meta.color }}
+            style={{ color: metaText, borderColor: meta.color }}
           >
             <span aria-hidden="true">{meta.icon}</span>
             <span>{meta.label}</span>
@@ -128,20 +129,20 @@ export function CellDetails({
           <StatusChip status={cell.status} />
         )}
       </div>
-      <h2 className="mb-1 mt-2 text-[22px] font-bold leading-tight text-[#E8ECF5]">{cell.title}</h2>
-      <p className="m-0 text-[12.5px] font-medium text-[#A9B2C6]">{subline}</p>
+      <h2 className="mb-1 mt-2 text-[22px] font-bold leading-tight text-[var(--text)]">{cell.title}</h2>
+      <p className="m-0 text-[12.5px] font-medium text-[var(--muted)]">{subline}</p>
       {resumable && (
-        <p data-testid="resume-note" className="mb-0 mt-2 text-[12.5px] font-semibold text-[#FFC857]">
+        <p data-testid="resume-note" className="mb-0 mt-2 text-[12.5px] font-semibold text-[var(--text-warning)]">
           Ready to resume, the last chat left a handoff
         </p>
       )}
 
       {heals > 0 && (
-        <div data-testid="heal-note" className="mt-2 text-[12.5px] font-medium text-[#A9B2C6]">
+        <div data-testid="heal-note" className="mt-2 text-[12.5px] font-medium text-[var(--muted)]">
           <p className="m-0">{`Self-healed ${heals} ${heals === 1 ? "time" : "times"}`}</p>
-          {lastHeal?.note ? <p className="m-0 mt-0.5 text-[11.5px] text-[#8A93A8]">{lastHeal.note}</p> : null}
+          {lastHeal?.note ? <p className="m-0 mt-0.5 text-[11.5px] text-[var(--muted-3)]">{lastHeal.note}</p> : null}
           {heals >= HEAL_BUDGET && (
-            <p data-testid="heal-budget" className="m-0 mt-0.5 font-semibold text-[#FFC857]">
+            <p data-testid="heal-budget" className="m-0 mt-0.5 font-semibold text-[var(--text-warning)]">
               Self-heal budget used, the Steward takes over
             </p>
           )}
@@ -176,7 +177,7 @@ export function CellDetails({
         </Field>
         {cell.pr && gh && (
           <Field label="Pull request">
-            <a className="text-[#5B9DFF] underline" href={`${gh}/pull/${cell.pr.number}`} target="_blank" rel="noopener noreferrer">
+            <a className="text-[var(--accent)] underline" href={`${gh}/pull/${cell.pr.number}`} target="_blank" rel="noopener noreferrer">
               #{cell.pr.number} ({cell.pr.state})
             </a>
           </Field>
@@ -212,7 +213,7 @@ export function CellDetails({
         )}
         {cell.status === "needs_human" && (
           <>
-            <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8A93A8]">Owner override</span>
+            <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted-3)]">Owner override</span>
             <button type="button" className={secondary} onClick={() => onAdmin("clear-feedback")}>
               Clear feedback
             </button>
@@ -226,11 +227,11 @@ export function CellDetails({
       </div>
 
       {cell.status === "needs_human" && (
-        <p data-testid="steward-help" className="mb-0 mt-4 text-[11.5px] font-medium leading-[1.5] text-[#C792FF]">
+        <p data-testid="steward-help" className="mb-0 mt-4 text-[11.5px] font-medium leading-[1.5] text-[var(--text-needs-human)]">
           {STEWARD_HELP}
         </p>
       )}
-      <p className="mb-0 mt-4 text-[11.5px] font-medium leading-[1.5] text-[#8A93A8]">{HELP}</p>
+      <p className="mb-0 mt-4 text-[11.5px] font-medium leading-[1.5] text-[var(--muted-3)]">{HELP}</p>
     </div>
   );
 }

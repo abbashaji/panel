@@ -28,6 +28,9 @@
   --text-success: #3dd6a3;
   --text-warning: #ffc857;
   --on-accent: #06142b;
+  --on-danger: #1a0b09;
+  --button-border: #33405e;
+  --text-needs-human: #c792ff;
 
   --st-done: #3dd6a3;
   --st-running: #5b9dff;
@@ -85,6 +88,18 @@
   --text-success: #0b6e4f;
   --text-warning: #7a5200;
   --on-accent: #ffffff;
+  --on-danger: #ffffff;
+  --button-border: #b8c0d4;
+  --text-needs-human: #6b21a8;
+  /* Status-colored text. Dark leaves these unset and keeps the status color itself. */
+  --status-text-done: #0b6e4f;
+  --status-text-running: #1d5fd1;
+  --status-text-ready: #7a5200;
+  --status-text-waiting: #4a5568;
+  --status-text-expired: #b42318;
+  --status-text-needs_human: #6b21a8;
+  --status-text-needs_split: #9d174d;
+  --status-text-resume: #7a5200;
   color-scheme: light;
 }
 
