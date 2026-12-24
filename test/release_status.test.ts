@@ -53,7 +53,8 @@ test("no build commit: main is null, gate is still read", async () => {
 });
 
 test("no build repo or repo not allowed: both null without a GitHub call", async () => {
-  for (const vars of [{ BUILD_REPO: "", DEFAULT_REPO: REPO }, { BUILD_REPO: "other/repo" }]) {
+  const cases: Record<string, string>[] = [{ BUILD_REPO: "", DEFAULT_REPO: REPO }, { BUILD_REPO: "other/repo" }];
+  for (const vars of cases) {
     const calls: string[] = [];
     const s = await releaseStatus(envWith(vars), fakeApi({}, calls));
     assert.equal(s.main, null);
