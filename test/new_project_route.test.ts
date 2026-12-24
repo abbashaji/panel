@@ -10,11 +10,11 @@ const KEY = "admin-secret";
 const env: any = { PANEL_TOKEN: "panel-secret", ADMIN_TOKEN: KEY, ALLOWED_REPOS: REPO, DEFAULT_REPO: REPO, GITHUB_TOKEN: "gh-token" };
 const opts: any = { mainBranch: "main", historyPages: 5, now: () => 0, sleep: async () => {}, uuid: () => "u" };
 
-async function call(path: string, body: unknown, deps: any, auth = true): Promise<Response> {
+async function call(path: string, body: unknown, deps: any, auth = true, callEnv: any = env): Promise<Response> {
   const headers: Record<string, string> = { "content-type": "application/json" };
-  if (auth) headers.cookie = `${COOKIE}=${await makeSession(env)}`;
+  if (auth) headers.cookie = `${COOKIE}=${await makeSession(callEnv)}`;
   const req = new Request(`https://panel.test${path}`, { method: "POST", headers, body: JSON.stringify(body) });
-  const res = await handleOwnerRoute(req, env, path, deps);
+  const res = await handleOwnerRoute(req, callEnv, path, deps);
   assert.ok(res, "route must be owned");
   return res;
 }
@@ -104,7 +104,7 @@ test("init-blueprint still behaves as before", async () => {
       return "OK installed";
     },
   };
-  const res = await call("/panel/api/init-blueprint", { repo: REPO, upgrade: true, admin_key: KEY }, { handlers, opts });
+  const res = await call("/panel/api/init-blueprint", { repo: REPO, upgrade: true, admin_key: KEY }, { handlers, opts }, true, { ...env, BUILD_REPO: "someone/panel" });
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { ok: true, result: "OK installed" });
   assert.deepEqual(seen, [{ repo: REPO, upgrade: true }]);
