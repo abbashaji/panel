@@ -1,6 +1,7 @@
 # Release pipeline
 
-- **Staging** deploys by itself after `main-health` passes on `main`. To retry, run the `deploy-staging` workflow by hand.
+- **Staging** deploys by itself after `main-health` passes on `main`. A merged cell does not start `main-health`, so the
+  gate starts `deploy-staging` itself, which runs the same checks. To retry, run `deploy-staging` by hand.
 - **Production**: Actions, then `release`, then **Run workflow**, and type the new version (for example `v1.8.0`).
   It takes the commit of the newest successful staging run, tests it, deploys, checks it and then creates the tag.
 - If the check fails after a production deploy, the workflow runs `wrangler rollback`. A release that adds a
