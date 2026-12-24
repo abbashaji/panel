@@ -1,0 +1,11 @@
+id: C-900
+title: Dummy proposal, do not publish
+type: normal
+goal: |
+  Dummy cell to check that propose_plan reaches the panel. Reject it.
+allowed_paths:
+  - docs/dummy-proposal.md
+outputs:
+  - docs/dummy-proposal.md
+acceptance:
+  - cmd: "test -f docs/dummy-proposal.md"
