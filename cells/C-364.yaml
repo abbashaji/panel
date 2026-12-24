@@ -1,0 +1,30 @@
+id: C-364
+title: Add a Reject button to proposals in the panel
+type: normal
+goal: |-
+  Change: each proposal that is not published gets a Reject button next to Publish in web/src/shell/ProposalsCard.tsx. It asks for confirmation inside the panel (never window.confirm), uses the admin key the same way PublishProposalDialog does, calls a new rejectProposal(repo, wave, treeSha, adminKey) in web/src/core/api.ts and refreshes the state. Failures show the server's short error.
+  Test web/src/shell/reject.test.tsx (vitest): confirm, cancel, success and failure.
+inputs:
+  - from: C-363
+    kind: contract
+    contract: |-
+      POST /panel/api/proposals/reject {repo, wave, tree_sha, admin_key} -> 200 {ok: true} | {error} with 403, 404, 409, 429, 502
+after: [C-004, C-007, C-012, C-013, C-031, C-036, C-040, C-042, C-043, C-045, C-079, C-080, C-100, C-111, C-118, C-121, C-137, C-138, C-155, C-180, C-356]
+read:
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/core/api.ts
+allowed_paths:
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/core/api.ts
+  - web/src/shell/reject.test.tsx
+  - web/src/shell/proposals.test.tsx
+outputs:
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/core/api.ts
+  - web/src/shell/reject.test.tsx
+acceptance:
+  - cmd: test -s web/src/shell/reject.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Keep the labels "Proposals" and "Publish" exactly.

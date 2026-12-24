@@ -1,0 +1,29 @@
+id: C-362
+title: Add the propose_plan connector tool, no Steward code needed
+type: normal
+goal: |-
+  Change: register propose_plan {repo, title, cells: [{id, yaml}]} in src/tools.ts (toolHandlers and buildServer), calling proposePlan from src/propose.ts. It needs no steward_session. The connection's grant must allow the repo (grantOf and canWork, as next_work does), else reply NOT_IN_SCOPE without any GitHub call; no valid grant replies NOT_AUTHORIZED. Add it to WRITE_TOOLS so the panel refreshes. The tool description says it only proposes: the owner publishes or rejects in the panel. publish_plan is unchanged.
+  Test test/propose_tool.test.ts; update the tool lists in existing tests.
+inputs:
+  - from: C-361
+    kind: implementation
+    contract: |-
+      src/propose.ts: proposePlan(api, repo, opts, args: {title: string, cells: {id: string, yaml: string}[]}) -> Promise<string>, starts 'OK ' or 'REJECTED'
+after: [C-001, C-034, C-052, C-061, C-076, C-109, C-113, C-114, C-142, C-147, C-148, C-149, C-151, C-153, C-154, C-162, C-163, C-173, C-174, C-175, C-178, C-184, C-185, C-188, C-310, C-347, C-349, C-352]
+provides:
+  - "connector tool propose_plan"
+read:
+  - src/tools.ts
+  - test/tools.test.ts
+allowed_paths:
+  - src/tools.ts
+  - test/propose_tool.test.ts
+  - test/tools.test.ts
+  - test/no_admin_key.test.ts
+outputs:
+  - src/tools.ts
+  - test/propose_tool.test.ts
+acceptance:
+  - cmd: node --test test/propose_tool.test.ts
+  - cmd: npm ci && npx tsc --noEmit && npm test
+notes: Read tools.ts by line ranges (run, next_work, WRITE_TOOLS, buildServer).

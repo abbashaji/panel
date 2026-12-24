@@ -1,0 +1,27 @@
+id: C-361
+title: Write a chat's plan as a proposal
+type: normal
+goal: |-
+  Change: new src/propose.ts exports proposePlan(api, repo, opts, {title, cells}) -> Promise<string>. It writes a proposal the owner can publish from the panel; it never writes cells/.
+  Format as in docs/v2/proposals.md: proposals/<wave>/PROPOSAL.md ("# <title>", "Final: yes", the table) plus <id>.yaml per cell; wave = "chat-" + the lowest cell id in lower case. Validate with validateProposal from src/proposals.ts against a fresh snapshot of main, then one commit (api.commitFiles) and api.fastForward, the same way publishPlan does in src/engine.ts.
+  Replies: "OK proposed <wave>: <ids>. The owner publishes or rejects it in the panel." or a refusal starting REJECTED, with nothing committed: empty or multi-line title (max 120 chars), invalid plan (first 8 errors), a cell over 20000 bytes, an existing proposals/<wave>/, or 5 proposals already waiting (status proposed).
+  Test test/propose.test.ts with a fake api: success, each refusal, and that cells/ is never written.
+inputs: []
+after: [C-142, C-147, C-148, C-149, C-151, C-154, C-162, C-163, C-173, C-174, C-175, C-178, C-184, C-185, C-188]
+provides:
+  - "src/propose.ts: proposePlan(api, repo, opts, args: {title: string, cells: {id, yaml}[]}) -> Promise<string>, starts 'OK ' or 'REJECTED'"
+read:
+  - docs/v2/proposals.md
+  - src/proposals.ts
+  - src/engine.ts
+  - src/api.ts
+allowed_paths:
+  - src/propose.ts
+  - test/propose.test.ts
+outputs:
+  - src/propose.ts
+  - test/propose.test.ts
+acceptance:
+  - cmd: node --test test/propose.test.ts
+  - cmd: npm ci && npx tsc --noEmit && npm test
+notes: api.proposalsTree may be absent on a fake; then treat it as no proposals. Read engine.ts by line range around publishPlan.

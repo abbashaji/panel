@@ -1,0 +1,24 @@
+id: C-365
+title: Test the whole path from proposing to publishing or rejecting
+type: integration
+goal: |-
+  New test/proposal_flow.test.ts with one in-memory fake api: propose_plan through toolHandlers writes a proposal, the panel state lists it as proposed, /panel/api/proposals/publish turns it into cells; a second proposal is removed by /panel/api/proposals/reject. No real network.
+inputs:
+  - from: C-362
+    kind: implementation
+    contract: "connector tool propose_plan"
+  - from: C-363
+    kind: implementation
+    contract: "POST /panel/api/proposals/reject"
+after: [C-142, C-151, C-162, C-163, C-173, C-174, C-175, C-178, C-184, C-185, C-188]
+read:
+  - src/tools.ts
+  - src/panel/actions.ts
+allowed_paths:
+  - test/proposal_flow.test.ts
+outputs:
+  - test/proposal_flow.test.ts
+acceptance:
+  - cmd: node --test test/proposal_flow.test.ts
+  - cmd: npm ci && npx tsc --noEmit && npm test
+notes: If the flow itself is broken, use cell_signal feedback; do not change src.
