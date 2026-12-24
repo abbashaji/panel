@@ -14,7 +14,7 @@ export default function Inspector() {
 
   let body;
   if (!state || picked.length === 0) {
-    body = <p className="m-0 text-[12.5px] font-medium text-[#8A93A8]">Select a cell to see its details.</p>;
+    body = <p className="m-0 text-[12.5px] font-medium text-[var(--muted-3)]">Select a cell to see its details.</p>;
   } else if (picked.length > 1) {
     body = <MultiSummary cells={picked} />;
   } else {
@@ -22,7 +22,7 @@ export default function Inspector() {
   }
 
   return (
-    <section aria-label="Inspector" className="h-full overflow-y-auto text-[#E8ECF5]">
+    <section aria-label="Inspector" className="h-full overflow-y-auto text-[var(--text)]">
       {body}
       <ReleaseDialog action={dialog?.action ?? "release"} cellId={dialog?.id ?? null} onClose={() => setDialog(null)} />
     </section>

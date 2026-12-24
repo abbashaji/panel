@@ -23,8 +23,8 @@ export function StatusChip({ status }: { status: PanelStatus }) {
   const m = STATUS_META[status];
   const style =
     status === "expired"
-      ? { color: "#FF6B5E", background: "#2B1512", border: "1px solid #7A2E27" }
-      : { color: m.color, background: `${m.color}1F`, border: `1px solid ${m.color}66` };
+      ? { color: "var(--danger)", background: "var(--danger-bg)", border: "1px solid var(--danger-border)" }
+      : { color: `var(--status-text-${status}, ${m.color})`, background: `${m.color}1F`, border: `1px solid ${m.color}66` };
   return (
     <span data-testid="status-chip" className="inline-flex items-center gap-1.5 rounded-full px-[9px] py-1 text-[11px] font-semibold" style={style}>
       <StatusIcon status={status} size={12} />
@@ -36,9 +36,9 @@ export function StatusChip({ status }: { status: PanelStatus }) {
 /** One key/value row: 1px top border, key left, value right-aligned. */
 export function Field({ label, mono, children }: { label: string; mono?: boolean; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-t border-[#1E2740] py-[9px] text-[12.5px] font-medium">
-      <dt className="shrink-0 text-[#9AA3B8]">{label}</dt>
-      <dd className={`m-0 min-w-0 break-words text-right text-[#E8ECF5]${mono ? " font-mono" : ""}`}>{children}</dd>
+    <div className="flex items-start justify-between gap-3 border-t border-[var(--border)] py-[9px] text-[12.5px] font-medium">
+      <dt className="shrink-0 text-[var(--muted-2)]">{label}</dt>
+      <dd className={`m-0 min-w-0 break-words text-right text-[var(--text)]${mono ? " font-mono" : ""}`}>{children}</dd>
     </div>
   );
 }
@@ -72,11 +72,11 @@ export function LeaseBar({
         aria-valuemin={0}
         aria-valuemax={LEASE_MINUTES}
         aria-valuenow={left}
-        className="h-2 w-full overflow-hidden rounded-full bg-[#1E2740]"
+        className="h-2 w-full overflow-hidden rounded-full bg-[var(--border)]"
       >
         <div className="h-2 rounded-full" style={{ width: `${pct}%`, background: isExpired ? "var(--st-expired)" : "var(--st-running)" }} />
       </div>
-      <p className="mb-0 mt-2 text-[11.5px] font-medium" style={{ color: isExpired ? "#FFB4AB" : "#A9B2C6" }}>
+      <p className="mb-0 mt-2 text-[11.5px] font-medium" style={{ color: isExpired ? "var(--text-error)" : "var(--muted)" }}>
         {caption}
       </p>
     </div>
