@@ -50,10 +50,10 @@ function rig(fx: FakeGitHub, over: Partial<Env> = {}) {
   return { env, h, start };
 }
 
-test("the Steward handlers are exactly three, and the cell tools are 12 with next_work", () => {
+test("the Steward handlers are exactly three, and the cell tools are 13 with next_work", () => {
   const fx = seed();
   assert.deepEqual(Object.keys(steward(fx, envOf())).sort(), ["steward_next", "steward_note", "steward_release"]);
-  assert.equal(Object.keys(toolHandlers(envOf(), opts(fx), () => fx)).length, 12);
+  assert.equal(Object.keys(toolHandlers(envOf(), opts(fx), () => fx)).length, 13);
 });
 
 test("ADMIN_TOKEN unset or not: without a code or session all three Steward tools write nothing", async () => {

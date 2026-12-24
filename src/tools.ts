@@ -13,6 +13,7 @@ import { afterClaim, claimNextWork, listedRepos, reposInScope } from "./next_wor
 import { genesisApply, genesisStatus, genesisSubmit, isGenesisId } from "./next_work_genesis.ts";
 import { isPlanId, planApply, planPreflightText, planStatus, planSubmit } from "./next_work_plan_write.ts";
 import { NO_CLAIM_TEXT } from "./prompt.ts";
+import { proposePlan } from "./propose.ts";
 import { SERVER_INSTRUCTIONS } from "./protocol.ts";
 import { cellSignal } from "./signal.ts";
 import { cellClear, cellHelp, cellNote, cellSync, type HealOptions } from "./selfheal.ts";
@@ -88,6 +89,21 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
         const listed = await listedRepos(api, env, grant);
         const repos = reposInScope(env, grant, (repo) => engine.resolveRepo(env, repo), listed);
         return await claimNextWork({ api, repos, grant, opts, kv });
+      } catch (e) {
+        return `ERROR: ${String((e as Error)?.message ?? e).slice(0, 400)}`;
+      }
+    },
+    // propose_plan only writes under proposals/, so it needs the grant's repo scope and no Steward session.
+    propose_plan: async (a: any) => {
+      try {
+        if (!env.GITHUB_TOKEN) return "NOT_CONFIGURED: GITHUB_TOKEN secret is not set";
+        const grant = grantOf(props);
+        if (!grant) return "NOT_AUTHORIZED: this connection carries no valid grant; connect the connector again.";
+        const named = typeof a?.repo === "string" ? a.repo.trim() : "";
+        // Checked before any api call: a refused name reads nothing.
+        const r = engine.resolveRepo(env, named);
+        if ("error" in r || !canWork(grant, r.repo)) return `NOT_IN_SCOPE: ${named.replace(/\s+/g, " ").slice(0, 200)} is not a repository your connection may work on.`;
+        return await proposePlan(apiFactory(env.GITHUB_TOKEN), r.repo, opts, { title: a.title, cells: a.cells });
       } catch (e) {
         return `ERROR: ${String((e as Error)?.message ?? e).slice(0, 400)}`;
       }
@@ -228,7 +244,7 @@ export function healToolHandlers(env: Env, opts: engine.EngineOptions, apiFactor
 }
 
 // Tools that can change a repo: after one returns, the panel's change hub is told so open panels refetch at once.
-const WRITE_TOOLS = new Set(["next_cell", "next_work", "apply_changes", "submit_cell", "cell_signal", "takeover", "publish_plan", "cell_note", "cell_sync", "cell_clear", "cell_fix", "steward_next", "steward_note", "steward_release"]);
+const WRITE_TOOLS = new Set(["next_cell", "next_work", "apply_changes", "submit_cell", "cell_signal", "takeover", "publish_plan", "propose_plan", "cell_note", "cell_sync", "cell_clear", "cell_fix", "steward_next", "steward_note", "steward_release"]);
 // A refusal changed nothing. A false positive only costs one panel refresh.
 const REFUSED = /^(?:NONE_READY|NOT_|CONFLICT|ERROR|BAD_|MISSING_|UNKNOWN_|REJECTED)/;
 
@@ -386,6 +402,11 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi, 
     description: "STEWARD ONLY (pass steward_session): add NEW cells (cells/C-NNN.yaml) to main, e.g. a superseding cell. Validated as a whole; existing cells are never changed.",
     inputSchema: { repo, steward_session: z.string().optional(), cells: z.array(z.object({ id: z.string(), yaml: z.string() })), message: z.string().optional() },
   }, async (a) => text(await h.publish_plan(a)));
+
+  server.registerTool("propose_plan", {
+    description: "Propose NEW cells (C-NNN) as a plan under proposals/. It only proposes: the owner publishes or rejects it in the panel. No Steward code is needed.",
+    inputSchema: { repo: z.string().describe("owner/name"), title: z.string(), cells: z.array(z.object({ id: z.string(), yaml: z.string() })) },
+  }, async (a) => text(await h.propose_plan(a)));
 
   server.registerTool("takeover", {
     description: "STEWARD ONLY (pass steward_session): take over a running cell whose chat died (force, handoff, clear_feedback). Cell agents never call this; expired cells come back through next_cell.",
