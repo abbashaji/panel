@@ -19,6 +19,7 @@ import { approveArtifact } from "../owner_actions.ts";
 import { PLAN_TARGET_RE, decidePlan } from "../plan_approval.ts";
 import { engineOptions } from "../tools.ts";
 import { json, readBounded, requirePanelAuth, timingSafeEqual } from "./auth.ts";
+import { buildInfo } from "./build_info.ts";
 import { bumpRepo } from "./hub.ts";
 import { gateClientOf, ownerClientOf } from "./owner_wiring.ts";
 import { clearPanelCache } from "./state.ts";
@@ -149,6 +150,15 @@ export async function handleOwnerRoute(req: Request, env: PanelEnv, path: string
   const r = resolveRepo(env, body.repo);
   if ("error" in r) return json(400, { error: "bad_repo" });
   const repo = r.repo;
+
+  // The Panel's own repo has customised files under .github/ that a kit upgrade would overwrite.
+  if (path === `${P}init-blueprint` && body.upgrade === true) {
+    const own = buildInfo(env).repo ?? env.DEFAULT_REPO;
+    if (own && own.toLowerCase() === repo.toLowerCase()) {
+      return json(200, { ok: false, result: "REFUSED: this is the Panel's own repository; a kit upgrade would overwrite its customised files under .github/." });
+    }
+  }
+
   if (!deps.api && !deps.handlers && !env.GITHUB_TOKEN) return json(503, { error: "not_configured" });
 
   try {
