@@ -1,0 +1,28 @@
+id: C-375
+title: Table and Timeline honour Critical path only and Hide merged
+type: normal
+goal: |-
+  Problem: table/index.tsx and table/Timeline.tsx use filterCells, so two sidebar filters do nothing there.
+  Change: both use visibleCells from web/src/shell/filter.ts with criticalOnly and hideMerged, as the graph does. Both empty states keep "No cells match the filters." and offer Clear filters.
+  Test web/src/table/filters.test.tsx: each filter in both views.
+inputs: []
+after: [C-007, C-011, C-012, C-013, C-040, C-042, C-045, C-055, C-080, C-155, C-180, C-374]
+provides: []
+read:
+  - web/src/table/index.tsx
+  - web/src/table/Timeline.tsx
+allowed_paths:
+  - web/src/table/index.tsx
+  - web/src/table/Timeline.tsx
+  - web/src/table/filters.test.tsx
+  - web/src/integration.test.tsx
+  - web/src/e2e/app.integration.test.tsx
+outputs:
+  - web/src/table/index.tsx
+  - web/src/table/Timeline.tsx
+  - web/src/table/filters.test.tsx
+acceptance:
+  - cmd: test -s web/src/table/filters.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

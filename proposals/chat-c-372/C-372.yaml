@@ -1,0 +1,27 @@
+id: C-372
+title: Show hidden characters when reviewing a proposal
+type: normal
+goal: |-
+  Problem: a proposed command with invisible or right-to-left characters is shown differently from what it contains in the Publish dialog.
+  Change: in PublishProposalDialog.tsx and ProposalsCard.tsx pass every proposal string shown (wave title, cell id and title, dependencies, allowed paths, commands) through visible() from web/src/inbox/plan_model.ts. Display only: the values sent to the server stay unchanged.
+  Test web/src/shell/hidden_chars.test.tsx: a command containing U+202E and U+200B is rendered with the escapes \u202e and \u200b.
+inputs: []
+after: [C-007, C-012, C-013, C-040, C-042, C-045, C-138, C-155, C-180, C-354, C-356, C-364]
+provides: []
+read:
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/shell/ProposalsCard.tsx
+allowed_paths:
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/shell/hidden_chars.test.tsx
+  - web/src/shell/proposals.test.tsx
+outputs:
+  - web/src/shell/PublishProposalDialog.tsx
+  - web/src/shell/ProposalsCard.tsx
+  - web/src/shell/hidden_chars.test.tsx
+acceptance:
+  - cmd: test -s web/src/shell/hidden_chars.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

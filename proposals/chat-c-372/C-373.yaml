@@ -1,0 +1,36 @@
+id: C-373
+title: Make the header fit 1366 px without squashing the repository name
+type: normal
+goal: |-
+  Problem: the header is one row that cannot collapse. At 1366 px the page scrolls sideways, labels wrap and the repository switcher shrinks to an empty box.
+  Change: the repository switcher keeps a minimum width of 140 px (truncate with a title showing the full name). Labels do not wrap. By viewport width, progressively hide the progress bar (keep the merged count), shrink Search to an icon button, show only the initials for the user and only the dot for freshness, and hide the steward text before any button. Every control keeps its accessible name.
+  Requirement: with Resume steward, Copy prompt, the version chip, Inbox, Proposals and Run ready all shown, no horizontal page scroll at 1366, 1600 or 1920 px.
+  Do NOT add an Outdated badge or any other new element.
+  Test web/src/shell/header_fit.test.tsx: the responsive classes and accessible names.
+inputs: []
+after: [C-007, C-012, C-013, C-019, C-029, C-036, C-040, C-042, C-043, C-045, C-101, C-111, C-121, C-155, C-180, C-355, C-356, C-360]
+provides: []
+read:
+  - web/src/shell/Header.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/shell/StewardChip.tsx
+allowed_paths:
+  - web/src/shell/Header.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/shell/StewardChip.tsx
+  - web/src/shell/header_fit.test.tsx
+  - web/src/shell/header.test.tsx
+  - web/src/shell/repoSwitcher.test.tsx
+  - web/src/shell/steward.test.tsx
+  - web/src/shell/version.test.tsx
+  - web/src/shell/dock.test.tsx
+outputs:
+  - web/src/shell/Header.tsx
+  - web/src/shell/RepoSwitcher.tsx
+  - web/src/shell/StewardChip.tsx
+  - web/src/shell/header_fit.test.tsx
+acceptance:
+  - cmd: test -s web/src/shell/header_fit.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

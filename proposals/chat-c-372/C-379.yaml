@@ -1,0 +1,37 @@
+id: C-379
+title: "Light theme: readable cell details and help text"
+type: normal
+goal: |-
+  Problem: inspector text and the auto-send help use fixed light colors that vanish on the light theme.
+  Change: replace those text and divider colors in CellDetails.tsx, inspector/parts.tsx, inspector/index.tsx and launch/AutoSendHelp.tsx with theme tokens (add missing ones to theme.css; dark values equal the current hex exactly, light values reach 4.5:1). Filled buttons keep a readable text/background pair in both themes.
+  Test web/src/inspector/theme_text.test.ts: those files no longer use #E8ECF5, #C6CDDD or #A9B2C6 for text on the page background.
+inputs: []
+after: [C-378, C-004, C-006, C-010, C-012, C-015, C-024, C-031, C-032, C-040, C-042, C-045, C-054, C-066, C-072, C-097, C-101, C-116, C-121, C-155, C-180, C-354]
+provides: []
+read:
+  - web/src/theme.css
+  - web/src/inspector/CellDetails.tsx
+  - web/src/inspector/parts.tsx
+  - web/src/inspector/index.tsx
+  - web/src/launch/AutoSendHelp.tsx
+allowed_paths:
+  - web/src/theme.css
+  - web/src/inspector/CellDetails.tsx
+  - web/src/inspector/parts.tsx
+  - web/src/inspector/index.tsx
+  - web/src/launch/AutoSendHelp.tsx
+  - web/src/inspector/theme_text.test.ts
+  - web/src/inspector/inspector.test.tsx
+  - web/src/launch/autosendHelp.test.tsx
+outputs:
+  - web/src/theme.css
+  - web/src/inspector/CellDetails.tsx
+  - web/src/inspector/parts.tsx
+  - web/src/inspector/index.tsx
+  - web/src/launch/AutoSendHelp.tsx
+  - web/src/inspector/theme_text.test.ts
+acceptance:
+  - cmd: test -s web/src/inspector/theme_text.test.ts
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.

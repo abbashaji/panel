@@ -1,0 +1,25 @@
+id: C-381
+title: Open the graph on unfinished work
+type: normal
+goal: |-
+  Problem: the graph opens at a fixed position, so a large project can open on empty space.
+  Change in graph/index.tsx: once per repository, after cells first load and the pane has a size, center at zoom 1 on the first cell (lowest wave) that is not done, or on a cell of the latest wave when all are done. Later polls never move the view.
+  Test web/src/graph/opening.test.tsx: both cases and no second move.
+inputs: []
+after: [C-376, C-005, C-012, C-014, C-018, C-023, C-040, C-042, C-045, C-155, C-180]
+provides: []
+read:
+  - web/src/graph/index.tsx
+allowed_paths:
+  - web/src/graph/index.tsx
+  - web/src/graph/opening.test.tsx
+  - web/src/graph/graph.test.tsx
+  - web/src/graph/center.test.tsx
+outputs:
+  - web/src/graph/index.tsx
+  - web/src/graph/opening.test.tsx
+acceptance:
+  - cmd: test -s web/src/graph/opening.test.tsx
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: Change only what the goal asks. Keep existing labels and accessible names. Dark theme must look as it does now. Add a test that fails without the change.
