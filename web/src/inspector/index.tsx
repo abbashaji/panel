@@ -18,7 +18,7 @@ export default function Inspector() {
   } else if (picked.length > 1) {
     body = <MultiSummary cells={picked} />;
   } else {
-    body = <CellDetails cell={picked[0]} repo={state.repo} onAdmin={(action) => setDialog({ action, id: picked[0].id })} />;
+    body = <CellDetails cell={picked[0]} repo={state.repo} healLog={state.healLog} onAdmin={(action) => setDialog({ action, id: picked[0].id })} />;
   }
 
   return (

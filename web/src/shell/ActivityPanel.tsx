@@ -13,7 +13,7 @@ const ICON: Record<ActivityKind, { name: IconName; color: string }> = {
 /** Live activity panel (172 px) under the main view; rows are derived from the state. */
 export default function Activity({ visible = true, onToggle }: { visible?: boolean; onToggle?: () => void }) {
   const { state, select } = usePanel();
-  const rows = deriveActivity(state?.cells ?? []);
+  const rows = deriveActivity(state?.cells ?? [], undefined, undefined, state?.healLog);
   if (!visible) {
     return (
       <section
