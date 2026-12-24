@@ -1,0 +1,14 @@
+id: "C-371"
+title: "Set BUILD_REPO in the old init-blueprint upgrade tests"
+type: "normal"
+priority: 22
+lease_minutes: 15
+goal: "Problem: two old tests upgrade DEFAULT_REPO through POST /panel/api/init-blueprint with BUILD_REPO unset. C-368 must refuse exactly that, so its gate fails on them.\nChange (tests only): give the env of each of these two tests a BUILD_REPO that differs from the repo being upgraded, for example \"someone/panel\". The tests are \"init-blueprint still behaves as before\" in test/new_project_route.test.ts and \"publish-plan, takeover and init-blueprint reuse the connector handlers\" in test/worker_routes.test.ts. Keep every assertion unchanged. Do not change src/."
+inputs: []
+after: ["C-142","C-147","C-148","C-149","C-151","C-153","C-154","C-162","C-163","C-173","C-174","C-175","C-178","C-180","C-184","C-185","C-188","C-329"]
+provides: ["old init-blueprint upgrade tests set BUILD_REPO to another repo"]
+read: ["test/new_project_route.test.ts","test/worker_routes.test.ts"]
+allowed_paths: ["test/new_project_route.test.ts","test/worker_routes.test.ts"]
+outputs: ["test/new_project_route.test.ts","test/worker_routes.test.ts"]
+acceptance: [{"cmd":"node --test test/new_project_route.test.ts test/worker_routes.test.ts"},{"cmd":"npm ci && npx tsc --noEmit && npm test"}]
+notes: "Blocks C-368: its allowed_paths do not include these two test files, and its required refusal of DEFAULT_REPO (BUILD_REPO unset) makes them fail."
