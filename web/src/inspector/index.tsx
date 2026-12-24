@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePanel } from "../core/store";
 import type { PanelCell } from "../core/types";
 import { CellDetails, MultiSummary } from "./CellDetails";
@@ -6,11 +6,8 @@ import ReleaseDialog, { type AdminAction } from "./ReleaseDialog";
 
 /** Right panel (320 px): details and admin actions for the selected cell(s). */
 export default function Inspector() {
-  const { state, selection, registerActions } = usePanel();
+  const { state, selection } = usePanel();
   const [dialog, setDialog] = useState<{ action: AdminAction; id: string } | null>(null);
-
-  // the graph banner calls actions.requestRelease(id); this panel owns the confirm dialog
-  useEffect(() => registerActions({ requestRelease: (id) => setDialog({ action: "release", id }) }), [registerActions]);
 
   const cells = state?.cells ?? [];
   const picked = selection.map((id) => cells.find((c) => c.id === id)).filter((c): c is PanelCell => c !== undefined);
