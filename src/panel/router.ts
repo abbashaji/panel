@@ -5,6 +5,7 @@ import { handleOwnerRoute, type OwnerDeps } from "./owner_routes.ts";
 import { handleLogin, json, readBounded, requirePanelAuth } from "./auth.ts";
 import { buildInfo } from "./build_info.ts";
 import { readVersion } from "./hub.ts";
+import { listProjects } from "./projects.ts";
 import { releaseStatus } from "./release_status.ts";
 import { buildPanelState, isRateLimit, retryAfterSeconds, type PanelDeps } from "./state.ts";
 import type { PanelEnv } from "./types.ts";
@@ -58,6 +59,11 @@ export async function handlePanelRequest(req: Request, env: PanelEnv, ctx: Execu
   if (path === "/panel/api/release-status") {
     if (r.method !== "GET") return json(405, { error: "method_not_allowed" }, { allow: "GET" });
     return json(200, await releaseStatus(env, deps.api));
+  }
+
+  if (path === "/panel/api/projects") {
+    if (r.method !== "GET") return json(405, { error: "method_not_allowed" }, { allow: "GET" });
+    return json(200, await listProjects(env, deps.api));
   }
 
   if (path === "/panel/api/state") {
