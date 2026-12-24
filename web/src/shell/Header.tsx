@@ -79,10 +79,10 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
 
   return (
     <header
-      className="flex h-14 shrink-0 items-center gap-4 border-b px-5"
+      className="flex h-14 shrink-0 items-center gap-2.5 border-b px-3 min-[1500px]:gap-4 min-[1500px]:px-5"
       style={{ background: "var(--surface)", borderColor: "var(--border)" }}
     >
-      <div className="flex items-center gap-2.5" style={{ font: "700 15px var(--font-sans)" }}>
+      <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap" style={{ font: "700 15px var(--font-sans)" }}>
         <Icon name="logo" size={22} color="var(--accent)" />
         Blueprint
       </div>
@@ -92,11 +92,11 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
       <StewardChip />
       <VersionChip />
 
-      <div className="ml-2 flex items-center gap-2.5" aria-label="Progress">
+      <div className="ml-2 flex shrink-0 items-center gap-2.5 whitespace-nowrap" aria-label="Progress">
         <div
           role="img"
           aria-label={`${p.merged} of ${p.total} merged, ${p.running} running, ${p.expired} lease expired`}
-          className="flex overflow-hidden"
+          className="hidden overflow-hidden min-[2200px]:flex"
           style={{ width: 180, height: 8, borderRadius: 99, background: "var(--border)" }}
         >
           <span style={{ width: `${p.pct.merged}%`, background: "var(--st-done)" }} />
@@ -166,11 +166,15 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
         type="button"
         onClick={onSearch}
         aria-label="Search cells"
-        className="flex items-center gap-2 text-left"
-        style={{ ...chip, height: 36, width: 200, padding: "0 10px", color: "var(--muted-2)", font: "500 12.5px var(--font-sans)" }}
+        title="Search cells (Ctrl K)"
+        className="flex w-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap text-left min-[2000px]:w-[200px] min-[2000px]:justify-start min-[2000px]:px-2.5"
+        style={{ ...chip, height: 36, color: "var(--muted-2)", font: "500 12.5px var(--font-sans)" }}
       >
-        <span>Search cells</span>
-        <span className="mono ml-auto" style={{ font: "500 11px var(--font-mono)", color: "var(--muted-3)" }}>
+        <svg aria-hidden="true" className="min-[2000px]:hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4" />
+        </svg>
+        <span className="hidden min-[2000px]:inline">Search cells</span>
+        <span className="mono ml-auto hidden min-[2000px]:inline" style={{ font: "500 11px var(--font-mono)", color: "var(--muted-3)" }}>
           Ctrl K
         </span>
       </button>
@@ -179,10 +183,10 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
       <button
         type="button"
         onClick={onRefresh}
-        title={freshness.error ?? undefined}
+        title={freshness.error ?? `${label}${secs === null ? "" : ` · ${secs}s`}`}
         aria-live="polite"
         data-status={freshness.status}
-        className="flex items-center gap-[7px]"
+        className="flex min-h-9 min-w-6 shrink-0 items-center justify-center gap-[7px] whitespace-nowrap"
         style={{ font: "500 12px var(--font-sans)", color: "var(--muted)", cursor: "pointer" }}
       >
         <span
@@ -196,12 +200,15 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
             animation: freshness.status === "live" ? "pulse 2s infinite" : undefined,
           }}
         />
-        {refreshing ? "Refreshing…" : secs === null ? "Connecting…" : `${label} · ${secs}s`}
+        <span className="sr-only min-[1750px]:not-sr-only min-[1750px]:whitespace-nowrap">
+          {refreshing ? "Refreshing…" : secs === null ? "Connecting…" : `${label} · ${secs}s`}
+        </span>
       </button>
 
       <span
-        className="flex items-center gap-2"
-        style={{ border: "1px solid var(--raised-border)", borderRadius: 99, padding: "4px 12px 4px 4px", font: "600 12px var(--font-sans)" }}
+        title={name}
+        className="flex shrink-0 items-center gap-2 whitespace-nowrap py-1 pl-1 pr-1 min-[1850px]:pr-3"
+        style={{ border: "1px solid var(--raised-border)", borderRadius: 99, font: "600 12px var(--font-sans)" }}
       >
         <span
           aria-hidden="true"
@@ -210,7 +217,7 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
         >
           {initials(name)}
         </span>
-        {name}
+        <span className="sr-only min-[1850px]:not-sr-only min-[1850px]:max-w-[140px] min-[1850px]:truncate">{name}</span>
       </span>
     </header>
   );
