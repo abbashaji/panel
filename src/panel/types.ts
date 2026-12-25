@@ -174,6 +174,8 @@ export interface PanelInboxArtifact {
   title?: string;
   /** proposed plans only; absent when this blob cannot be read in full, and then it cannot be approved */
   plan?: PanelPlan;
+  /** set when the newest approver verdict on this blob is reject or change: it no longer waits for approval */
+  sentBack?: { verdict: "reject" | "change"; note: string };
 }
 
 export interface PanelPlanCell {
