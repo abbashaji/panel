@@ -1,5 +1,5 @@
 // Integration: login -> state -> reserve -> pinned next_cell -> plain next_cell skips reserved -> release needs the admin key.
-// Runs against FakeGitHub (never real GitHub). The /panel/api/reserve and /release actions get readiness/takeover from the same fake.
+// Runs against FakeGitHub (never real GitHub). The reserve action gets readiness from the same fake; release and clear-feedback run the default takeover on it.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { clearPlanCache } from "../src/common.ts";
@@ -7,6 +7,8 @@ import { handlePanelRequest } from "../src/panel/router.ts";
 import { handlePanelAction, type ActionDeps } from "../src/panel/actions.ts";
 import { buildPanelState, clearPanelCache } from "../src/panel/state.ts";
 import { toolHandlers } from "../src/tools.ts";
+import { warnKey } from "../src/ext.ts";
+import { carry, isFeedback } from "../src/trailers.ts";
 import { FakeGitHub } from "./fakegh.ts";
 
 const REPO = "o/r";
@@ -43,19 +45,16 @@ function setup() {
   const env: any = { PANEL_TOKEN: "pw", ADMIN_TOKEN: "adm", ALLOWED_REPOS: REPO, GITHUB_TOKEN: "x", OAUTH_KV: kv };
   const opts = { mainBranch: "main", historyPages: 3, now: () => gh.clock, sleep: async () => {}, uuid: () => `u${gh.commits.size}` };
   const tools = toolHandlers(env, opts, () => gh);
-  let takeovers = 0;
   const deps: ActionDeps = {
+    api: gh,
+    opts,
     readiness: async (e, repo, cell) => {
       const st = await buildPanelState(e, repo, { api: gh, opts });
       const c = st.cells.find((x) => x.id === cell);
       return { ready: c?.status === "ready" || c?.status === "expired", detail: c?.status ?? "unknown cell" };
     },
-    takeover: async (_e, repo, cell, key, mode) => {
-      takeovers++;
-      return tools.takeover({ repo, cell_id: cell, admin_key: key, handoff: mode === "release" });
-    },
   };
-  return { gh, kv, env, opts, tools, deps, takeovers: () => takeovers };
+  return { gh, kv, env, opts, tools, deps };
 }
 
 async function login(env: any, opts: any, gh: FakeGitHub): Promise<string> {
@@ -127,14 +126,36 @@ test("a plain next_cell skips a reserved cell", async () => {
 });
 
 test("release needs the admin key", async () => {
-  const { gh, env, opts, deps, tools, takeovers } = setup();
+  const { gh, kv, env, opts, deps, tools } = setup();
   const cookie = await login(env, opts, gh);
   await tools.next_cell({ repo: REPO, cell_id: "C-001" });
   const base = { repo: REPO, cell_id: "C-001" };
+  const commits = gh.commits.size;
+  kv.m.set(warnKey(REPO, "C-001"), "1");
   assert.equal((await api(env, deps, cookie, "/panel/api/release", base))!.status, 403);
   assert.equal((await api(env, deps, cookie, "/panel/api/release", { ...base, admin_key: "wrong" }))!.status, 403);
-  assert.equal(takeovers(), 0, "takeover is never reached without the key");
+  assert.equal(gh.commits.size, commits, "nothing is written without the key");
   const ok = await api(env, deps, cookie, "/panel/api/release", { ...base, admin_key: "adm" });
   assert.equal(ok!.status, 200);
-  assert.equal(takeovers(), 1);
+  const out: any = await ok!.json();
+  assert.equal(out.ok, true);
+  assert.match(out.result, /^RELEASED C-001/);
+  const tip = (await gh.branchCommits(REPO, "cell/C-001", 1, 1))![0];
+  assert.match(tip.message, /^release\(C-001\): handoff/);
+  assert.ok(!kv.m.has(warnKey(REPO, "C-001")), "the limit warning is deleted");
+});
+
+test("clear feedback resumes a cell with feedback", async () => {
+  const { gh, env, opts, deps, tools } = setup();
+  const cookie = await login(env, opts, gh);
+  await tools.next_cell({ repo: REPO, cell_id: "C-001" });
+  const claimed = (await gh.branchCommits(REPO, "cell/C-001", 1, 1))![0];
+  gh.commit("cell/C-001", {}, carry(claimed.message, "feedback(C-001): stuck"));
+  const res = await api(env, deps, cookie, "/panel/api/clear-feedback", { repo: REPO, cell_id: "C-001", admin_key: "adm" });
+  assert.equal(res!.status, 200);
+  const out: any = await res!.json();
+  assert.equal(out.ok, true);
+  assert.match(out.result, /^RESUME C-001/);
+  const tip = (await gh.branchCommits(REPO, "cell/C-001", 1, 1))![0];
+  assert.ok(!isFeedback(tip.message), "the feedback flag is gone");
 });

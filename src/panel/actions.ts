@@ -5,11 +5,13 @@ import { RESERVE_TTL_SECONDS, clearReservation, getReservation, setReservation, 
 import type { GitHubApi } from "../api.ts";
 import { claimsFromBranches, computeState, parseRuns } from "../plan.ts";
 import { freshSnapshot, loadPlan, mergedOf, type EngineOptions } from "../common.ts";
-import { publishPlan, resolveRepo } from "../engine.ts";
+import { publishPlan, resolveRepo, takeoverCell } from "../engine.ts";
+import { warnKey, type KvLike } from "../ext.ts";
+import { clearPlanFeedback } from "../next_work_plan.ts";
 import { PROPOSAL_DIR, parseProposal, proposalStatus, validateProposal } from "../proposals.ts";
 import { createGitHubApi } from "../github.ts";
 import { isFeedback, isRelease, parseTrailers } from "../trailers.ts";
-import { engineOptions, toolHandlers } from "../tools.ts";
+import { engineOptions } from "../tools.ts";
 import { json, readBounded, requirePanelAuth, timingSafeEqual } from "./auth.ts";
 import { bumpRepo } from "./hub.ts";
 import { STEWARD_BRANCH, parseLease, readTip, releaseSteward, stewardStatus } from "../steward.ts";
@@ -112,9 +114,22 @@ async function cellInfoOf(env: PanelEnv, repo: string, id: string, deps: ActionD
   }
 }
 
-async function defaultTakeover(env: PanelEnv, repo: string, cell: string, adminKey: string, mode: "release" | "clear"): Promise<string> {
-  const h = toolHandlers(env, engineOptions(env));
-  return h.takeover(mode === "release" ? { repo, cell_id: cell, admin_key: adminKey, handoff: true } : { repo, cell_id: cell, admin_key: adminKey, clear_feedback: true });
+/** Calls the engine directly (the takeover tool accepts only a steward_session). The admin gate in handlePanelAction is the authorization. */
+async function defaultTakeover(env: PanelEnv, repo: string, cell: string, _adminKey: string, mode: "release" | "clear", deps: ActionDeps = {}): Promise<string> {
+  const api = deps.api ?? createGitHubApi(env.GITHUB_TOKEN);
+  const opts = deps.opts ?? engineOptions(env);
+  const planReply = mode === "clear" && cell.startsWith("W-") ? await clearPlanFeedback(api, repo, cell) : null;
+  const reply = planReply ?? (await takeoverCell(api, repo, opts, cell, false, mode === "release" ? { handoff: true } : { clear_feedback: true }));
+  // A taken over cell loses its advisory limit warning, as with the takeover tool.
+  const kv = env.OAUTH_KV as unknown as KvLike | undefined;
+  if (kv && /^(?:RESUME|RELEASED) /.test(reply)) {
+    try {
+      await kv.delete(warnKey(repo, cell));
+    } catch {
+      /* advisory only */
+    }
+  }
+  return reply;
 }
 
 /** Owner override: handoff-release the Steward lease whoever holds it (the holder's own session is read from the lease). */
@@ -378,7 +393,10 @@ export async function handlePanelAction(
       await bumpRepo(env, r.repo);
       return json(200, { status: "reserved", detail: `${cell} reserved for ${who} for ${RESERVE_TTL_SECONDS / 60} minutes`, ...(info ? { cell: info } : {}) });
     }
-    const text = await (deps.takeover ?? defaultTakeover)(env, r.repo, cell, body.admin_key, path === "/panel/api/release" ? "release" : "clear");
+    const mode = path === "/panel/api/release" ? "release" : "clear";
+    const text = deps.takeover
+      ? await deps.takeover(env, r.repo, cell, body.admin_key, mode)
+      : await defaultTakeover(env, r.repo, cell, body.admin_key, mode, deps);
     const result = String(text).replace(/\s+/g, " ").slice(0, 200);
     const ok = /^(RELEASED|RESUME)\b/.test(text);
     // The cell is free again: the old reservation must not keep the old name on it (advisory, errors ignored).
