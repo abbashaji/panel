@@ -38,7 +38,8 @@ test("reject and change are sent back with the note and are not counted", async 
   for (const verdict of ["reject", "change"] as const) {
     const inbox = await view([[verdict, "why"]]);
     assert.deepEqual(inbox.artifacts!.intent[0].sentBack, { verdict, note: "why" });
-    assert.equal(waitingCount(inbox), 0);
+    // Genesis due is counted on its own, so only the artifacts are counted here.
+    assert.equal(waitingCount({ artifacts: inbox.artifacts }), 0);
   }
 });
 
