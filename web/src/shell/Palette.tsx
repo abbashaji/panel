@@ -141,7 +141,7 @@ export default function Palette({ open, onOpenChange }: { open: boolean; onOpenC
                 <span className="mono">{c.id}</span>
                 <span className="flex-1 truncate">{c.title}</span>
                 <span className="text-xs" style={{ color: "var(--muted)" }}>
-                  Wave {c.wave}
+                  Step {c.wave}
                 </span>
                 <span
                   className="inline-flex items-center gap-1 text-xs font-semibold"

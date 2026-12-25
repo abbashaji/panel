@@ -79,7 +79,7 @@ describe('layoutCells', () => {
 
   it('labels each wave above its nodes', () => {
     const l = layoutCells(cells);
-    expect(l.waves.map((w) => w.label)).toEqual(['WAVE 1', 'WAVE 2', 'WAVE 3']);
+    expect(l.waves.map((w) => w.label)).toEqual(['STEP 1', 'STEP 2', 'STEP 3']);
     expect(l.waves.map((w) => w.count)).toEqual([1, 2, 1]);
     const top = Math.min(...l.nodes.map((n) => n.y));
     for (const w of l.waves) expect(w.y).toBeLessThan(top);

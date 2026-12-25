@@ -48,7 +48,7 @@ describe("Palette", () => {
   it("shows wave and status label on each row", () => {
     render(<Palette open onOpenChange={() => {}} />);
     const first = screen.getAllByRole("option")[0];
-    expect(first.textContent).toContain("Wave 1");
+    expect(first.textContent).toContain("Step 1");
     expect(first.querySelector("svg")).not.toBeNull();
   });
 
