@@ -1,0 +1,12 @@
+id: "C-399"
+title: "Timeline test accepts Wave or Step"
+type: "normal"
+priority: 22
+lease_minutes: 15
+goal: "Why: C-393 renames the timeline aria label from 'Wave 1' to 'Step 1', but web/src/shell/shell.test.tsx (test 'groups cells by wave', line 220) is outside C-393's allowed_paths.\nChange: in that test only, find the region with { name: /^(Wave|Step) 1$/ } instead of { name: \"Wave 1\" }. It must pass both before and after C-393. Change nothing else."
+after: ["C-007","C-012","C-013","C-020","C-040","C-042","C-045","C-112","C-155","C-180","C-377","C-378"]
+read: ["web/src/shell/shell.test.tsx"]
+allowed_paths: ["web/src/shell/shell.test.tsx"]
+outputs: ["web/src/shell/shell.test.tsx"]
+acceptance: [{"cmd":"npm --prefix web ci && npm --prefix web test"}]
+notes: "Broken: C-393's gate fails only because web/src/shell/shell.test.tsx:220 asserts the old aria label 'Wave 1', and that file is missing from C-393's allowed_paths."
