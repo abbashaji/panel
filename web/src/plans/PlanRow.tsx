@@ -1,8 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { clearFeedback } from "../core/api";
+import { Icon, type IconName } from "../core/Icon";
 import { usePanel } from "../core/store";
-import type { PanelPlanRow, PanelPlanState } from "../core/types";
+import type { PanelPlanRow, PanelPlanState, PanelStatus } from "../core/types";
 import { visible } from "../inbox/plan_model";
 import { btnClass, btnStyle, KeyField, muted } from "../inbox/ui";
 
@@ -17,6 +18,28 @@ const LABEL: Record<PanelPlanState, string> = {
 };
 
 const surface = { background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" };
+
+// Tones are the status colors of cells. The icon and the label always go with the color.
+const LOOK: Record<PanelPlanState, { tone: PanelStatus; icon: IconName }> = {
+  due: { tone: "ready", icon: "play" },
+  writing: { tone: "running", icon: "clock-running" },
+  needs_you: { tone: "needs_human", icon: "alert-circle" },
+  waiting: { tone: "needs_human", icon: "lock" },
+  sent_back: { tone: "waiting", icon: "chevron-left" },
+  building: { tone: "running", icon: "clock-running" },
+  done: { tone: "done", icon: "check" },
+};
+
+function boxStyle(state: PanelPlanState) {
+  if (state === "done" || state === "sent_back") return { ...surface, borderStyle: state === "sent_back" ? "dashed" : "solid" };
+  const color = `var(--st-${LOOK[state].tone})`;
+  const strong = state === "needs_you" || state === "waiting";
+  return {
+    background: `color-mix(in srgb, ${color} 10%, var(--card))`,
+    borderColor: strong ? color : `color-mix(in srgb, ${color} 53%, transparent)`,
+    color: "var(--text)",
+  };
+}
 
 function Details({ plan }: { plan: PanelPlanRow }) {
   const { repo, toast, refresh } = usePanel();
@@ -84,13 +107,18 @@ export default function PlanRow() {
       <ul className="m-0 flex list-none gap-2 overflow-x-auto p-2">
         {plans.map((p) => (
           <li key={p.id} className="shrink-0">
-            <button type="button" aria-haspopup="dialog" onClick={() => setOpenId(p.id)} className="w-48 cursor-pointer rounded-lg border p-2 text-left text-[12px]" style={surface}>
+            <button type="button" aria-haspopup="dialog" onClick={() => setOpenId(p.id)} className="w-48 cursor-pointer rounded-lg border p-2 text-left text-[12px]" style={boxStyle(p.state)}>
               <span className="mono block font-semibold">{p.id}</span>
               <span className="block truncate">{visible(p.intent)}</span>
-              <span className="block" style={muted}>
+              <span className="flex items-center gap-1" style={{ color: `var(--status-text-${LOOK[p.state].tone}, var(--st-${LOOK[p.state].tone}))` }}>
+                <Icon name={LOOK[p.state].icon} />
                 {LABEL[p.state]}
-                {p.cells.length > 0 && ` · ${p.merged}/${p.cells.length} cells`}
               </span>
+              {p.cells.length > 0 && (
+                <span className="block" style={muted}>
+                  {p.merged}/{p.cells.length} cells
+                </span>
+              )}
             </button>
             {p.state === "due" && (
               <button type="button" aria-label={`Start ${p.id}`} className={`${btnClass} mt-1 w-full`} style={btnStyle} onClick={() => launcher.start(p.id)}>
