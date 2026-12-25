@@ -46,7 +46,7 @@ public static class PromptPolicy
         }
         if (kind == PromptKind.Cell)
         {
-            if (cell is null || !ProtocolParser.IsValidCell(cell))
+            if (cell is null || !ProtocolParser.IsValidStartId(cell))
             {
                 reason = "The cell id is not valid.";
                 return false;

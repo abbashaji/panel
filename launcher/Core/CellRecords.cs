@@ -21,7 +21,7 @@ public sealed class CellRecords
     private const long MaxBytes = 5_000_000;
 
     private static readonly Regex ChatRx = new(@"^https://claude\.ai/chat/[0-9a-f-]{36}\z", RegexOptions.CultureInvariant);
-    private static readonly Regex KeyRx = new(@"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100} C-[0-9]{3,5}\z", RegexOptions.CultureInvariant);
+    private static readonly Regex KeyRx = new(@"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100} [CW]-[0-9]{3,5}\z", RegexOptions.CultureInvariant);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -94,7 +94,7 @@ public sealed class CellRecords
     public CellRecord Upsert(string repo, string cell, string browser, string profileFolder, string profileName)
     {
         if (!ProtocolParser.IsValidRepo(repo)) throw new ArgumentException("invalid repo", nameof(repo));
-        if (!ProtocolParser.IsValidCell(cell)) throw new ArgumentException("invalid cell", nameof(cell));
+        if (!ProtocolParser.IsValidStartId(cell)) throw new ArgumentException("invalid cell", nameof(cell));
         if (!BrowserCatalog.IsKnown(browser)) throw new ArgumentException("invalid browser", nameof(browser));
         if (!BrowserProfiles.IsValidProfileId(browser, profileFolder)) throw new ArgumentException("invalid profile folder", nameof(profileFolder));
         var rec = new CellRecord
@@ -113,7 +113,7 @@ public sealed class CellRecords
     /// <summary>Stores the chat link only if it matches the strict pattern and the record exists.</summary>
     public bool SetChatUrl(string repo, string cell, string? chatUrl)
     {
-        if (!ProtocolParser.IsValidRepo(repo) || !ProtocolParser.IsValidCell(cell)) return false;
+        if (!ProtocolParser.IsValidRepo(repo) || !ProtocolParser.IsValidStartId(cell)) return false;
         if (!IsValidChatUrl(chatUrl)) return false;
         var all = Load();
         var key = Key(repo, cell);
