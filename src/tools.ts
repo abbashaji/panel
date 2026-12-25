@@ -11,6 +11,7 @@ import { nextCellWait } from "./longpoll.ts";
 import { canWork, grantOf } from "./auth.ts";
 import { afterClaim, claimNextWork, listedRepos, reposInScope } from "./next_work.ts";
 import { genesisApply, genesisStatus, genesisSubmit, isGenesisId } from "./next_work_genesis.ts";
+import { PLAN_TEST_ADVICE } from "./next_work_plan.ts";
 import { isPlanId, planApply, planPreflightText, planStatus, planSubmit } from "./next_work_plan_write.ts";
 import { NO_CLAIM_TEXT } from "./prompt.ts";
 import { proposePlan } from "./propose.ts";
@@ -404,7 +405,7 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi, 
   }, async (a) => text(await h.publish_plan(a)));
 
   server.registerTool("propose_plan", {
-    description: "Propose NEW cells (C-NNN) as a plan under proposals/. It only proposes: the owner publishes or rejects it in the panel. No Steward code is needed.",
+    description: `Propose NEW cells (C-NNN) as a plan under proposals/. It only proposes: the owner publishes or rejects it in the panel. No Steward code is needed. ${PLAN_TEST_ADVICE}`,
     inputSchema: { repo: z.string().describe("owner/name"), title: z.string(), cells: z.array(z.object({ id: z.string(), yaml: z.string() })) },
   }, async (a) => text(await h.propose_plan(a)));
 

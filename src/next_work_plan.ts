@@ -25,6 +25,9 @@ const NL = String.fromCharCode(10);
 const INTENT_RE = /^intents\/I-\d{3,}\.md$/;
 const PLAN_RE = /^plans\/W-\d{3,}\.yaml$/;
 
+export const PLAN_TEST_ADVICE =
+  "When a cell changes existing behaviour, search the tests for it (tool names, counts, routes) and put every test that asserts the old behaviour in allowed_paths and outputs; when it changes a shared type, include its copies and mocks.";
+
 export const planBranchOf = (planId: string): string => `plan/${planId}`;
 
 function newest(approvals: Approval[], target: string, sha: string, approvers: string[]): Approval | null {
@@ -99,6 +102,7 @@ function body(res: PlanDueResult, intent: Intent, repo: string, plan: Loaded): s
     `HOW TO WRITE THE PLAN: one YAML file, plans/${res.planId}.yaml, with the keys id (${res.planId}), kind (plan), intent (${intent.id}), continues (true when more waves will follow once these cells are merged, else false), assumes (accepted ids it relies on, [] for none) and cells.`,
     `Each cell has id, title, goal, read (non-empty list of paths), allowed_paths, outputs, acceptance (list of cmd) and optional after (cell ids). Ids run consecutively from ${res.firstCellId}${max ? `; at most ${max} cells` : ""}.`,
     "allowed_paths must not touch protected or approved paths. The PROJECT block above lists the decisions in force and the context files: obey them. Do not read other files to learn the format.",
+    PLAN_TEST_ADVICE,
     `Write it with apply_changes (base from the first line, next: "call submit_cell for ${res.planId}"), then call submit_cell (cell_id: ${res.planId}, summary: one line on what the plan covers) and follow its reply. The owner can approve or reject the plan only once its PR is merged, so do not report it as ready before then.`,
   );
   return out.join(NL);
