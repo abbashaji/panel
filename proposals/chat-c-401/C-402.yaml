@@ -1,0 +1,65 @@
+id: C-402
+title: Web test failures name the failing test
+type: normal
+goal: |-
+  Why: a failed web run ends in colour codes and stack lines, so the gate's short tail does not say which test failed.
+  Change: create web/test-reporter.ts with exactly the source below. In web/vite.config.ts add to the test block:
+      reporters: process.env.GITHUB_ACTIONS ? ["./test-reporter.ts"] : ["default"],
+  Create test/web_reporter.test.ts: import ../web/test-reporter.ts, call onTestRunEnd with small fake module objects, capture console.log, and assert the lines for a failed test, a file that fails to load, a suite error, an unhandled error and an all-passing run.
+
+  SOURCE:
+  // Prints only what failed, then the totals: the gate keeps the last lines of output.
+  const line = (e: { message?: string }) => String(e?.message ?? e).replace(/\x1b\[[0-9;]*m/g, "").split("\n")[0].slice(0, 200);
+
+  export default class FailuresOnly {
+    onTestRunEnd(modules: readonly any[], unhandled: readonly any[] = []) {
+      const bad: string[] = [];
+      let passed = 0;
+      for (const m of modules) {
+        const file = m.relativeModuleId;
+        for (const e of m.errors()) bad.push(`FAILED ${file} :: ${line(e)}`);
+        for (const s of m.children.allSuites()) for (const e of s.errors()) bad.push(`FAILED ${file} :: ${s.fullName} :: ${line(e)}`);
+        for (const t of m.children.allTests()) {
+          const r = t.result();
+          if (r.state === "passed") passed++;
+          if (r.state === "failed") bad.push(`FAILED ${file} :: ${t.fullName} :: ${line(r.errors?.[0])}`);
+        }
+      }
+      for (const e of unhandled) bad.push(`UNHANDLED ${line(e)}`);
+      console.log([...bad.slice(0, 12), `${bad.length} failed, ${passed} passed`].join("\n"));
+    }
+  }
+inputs: []
+after:
+- C-004
+- C-142
+- C-151
+- C-162
+- C-163
+- C-173
+- C-174
+- C-175
+- C-178
+- C-184
+- C-185
+- C-188
+provides:
+- 'web/test-reporter.ts: vitest reporter used on GitHub'
+read:
+- web/vite.config.ts
+- web/package.json
+allowed_paths:
+- web/test-reporter.ts
+- web/vite.config.ts
+- test/web_reporter.test.ts
+outputs:
+- web/test-reporter.ts
+- web/vite.config.ts
+- test/web_reporter.test.ts
+acceptance:
+- cmd: node --test test/web_reporter.test.ts
+- cmd: npm --prefix web ci && npm --prefix web test
+- cmd: npm --prefix web run build
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  Do not edit .github/.
