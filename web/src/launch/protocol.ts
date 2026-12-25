@@ -3,6 +3,8 @@
 
 export const REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 export const CELL_RE = /^C-\d{3,5}$/;
+/** what start and open links may name: a cell (C) or a plan (W) */
+export const START_RE = /^[CW]-\d{3,5}$/;
 export const WHO_RE = /^[\w .-]{1,40}$/;
 /** a steward launch code from the Worker */
 export const CODE_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -26,10 +28,10 @@ function fit(url: string): string {
   return url;
 }
 
-/** blueprint://start?repo=&cell=&who=  (only repo, cell id and display name leave the panel) */
+/** blueprint://start?repo=&cell=&who=  (only repo, cell or plan id and display name leave the panel) */
 export function startUrl(repo: string, cell: string, who: string): string {
   need(REPO_RE, repo, "repo");
-  need(CELL_RE, cell, "cell");
+  need(START_RE, cell, "cell");
   need(WHO_RE, who, "name");
   return fit(`blueprint://start?repo=${enc(repo)}&cell=${enc(cell)}&who=${enc(who)}`);
 }
@@ -58,7 +60,7 @@ export function stewardUrl(repo: string, who: string, code?: string): string {
 /** blueprint://open?repo=&cell= */
 export function openUrl(repo: string, cell: string): string {
   need(REPO_RE, repo, "repo");
-  need(CELL_RE, cell, "cell");
+  need(START_RE, cell, "cell");
   return fit(`blueprint://open?repo=${enc(repo)}&cell=${enc(cell)}`);
 }
 

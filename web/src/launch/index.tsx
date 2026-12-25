@@ -5,7 +5,7 @@ import OwnerKeyDialog, { forgetOwnerKey, readOwnerKey, saveOwnerKey } from "./Ow
 import { readStore, writeStore } from "../core/storage";
 import { usePanel } from "../core/store";
 import type { PanelState, ReserveResult } from "../core/types";
-import { CELL_RE, MAX_CELLS, WHO_RE, openUrl, startManyUrl, startUrl, stewardUrl, syncUrl, transport } from "./protocol";
+import { CELL_RE, MAX_CELLS, START_RE, WHO_RE, openUrl, startManyUrl, startUrl, stewardUrl, syncUrl, transport } from "./protocol";
 
 const WHO_KEY = "bp_who";
 const OWN_KEY = "bp_own";
@@ -189,6 +189,10 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
           say(`Cannot build the launcher link: ${errText(e)}`, "error");
           return;
         }
+        if (!CELL_RE.test(id)) {
+          fire(url); // a plan has no reservation
+          return;
+        }
         let res: ReserveResult;
         try {
           res = await reserve(r, id, who);
@@ -213,8 +217,8 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
 
   const start = useCallback(
     (id: string) => {
-      if (!CELL_RE.test(id)) {
-        live.current.toast("Not a valid cell id.", "error");
+      if (!START_RE.test(id)) {
+        live.current.toast("Not a valid cell or plan id.", "error");
         return;
       }
       const who = readWho();
@@ -501,8 +505,11 @@ export default function LaunchProvider({ children }: { children?: ReactNode }) {
             <Dialog.Content className={box}>
               <Dialog.Title className="text-base font-semibold">Start {dlg.id}</Dialog.Title>
               <Dialog.Description className="mt-2 text-sm">
-                {dlg.id} will be reserved for {dlg.who} for 3 minutes so idle chats do not take it. Your browser opens claude.ai
-                with a pre-filled prompt; the launcher window lets you pick the profile and edit the prompt.
+                {CELL_RE.test(dlg.id)
+                  ? `${dlg.id} will be reserved for ${dlg.who} for 3 minutes so idle chats do not take it. `
+                  : `You need the launcher version that knows plans to start ${dlg.id}. `}
+                Your browser opens claude.ai with a pre-filled prompt; the launcher window lets you pick the profile and edit the
+                prompt.
               </Dialog.Description>
               <div className="mt-4 flex justify-end gap-2">
                 <Dialog.Close className={btn}>Cancel</Dialog.Close>

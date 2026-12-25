@@ -74,7 +74,7 @@ function Details({ plan }: { plan: PanelPlanRow }) {
 
 /** One box per plan, above the main view. Plans are not graph nodes. */
 export default function PlanRow() {
-  const { state } = usePanel();
+  const { state, launcher } = usePanel();
   const [openId, setOpenId] = useState<string | null>(null);
   const plans = [...(state?.plans ?? [])].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   if (!plans.length) return null;
@@ -92,6 +92,11 @@ export default function PlanRow() {
                 {p.cells.length > 0 && ` · ${p.merged}/${p.cells.length} cells`}
               </span>
             </button>
+            {p.state === "due" && (
+              <button type="button" aria-label={`Start ${p.id}`} className={`${btnClass} mt-1 w-full`} style={btnStyle} onClick={() => launcher.start(p.id)}>
+                Start
+              </button>
+            )}
           </li>
         ))}
       </ul>
