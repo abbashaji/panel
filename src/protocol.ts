@@ -18,13 +18,14 @@ export const RULES = `RULES
 - Blocked (tests fail on something outside your paths, branch behind main, a cell text gap, main broken): call cell_help(repo, cell_id, base, problem) BEFORE cell_signal feedback and follow its steps (no admin key needed). cell_signal feedback is only for ESCALATE answers.
 - Wrong or impossible contract: no workaround; cell_signal feedback (what, why, proposed fix), then stop.
 - About 60% of your context used and not nearly done: cell_signal release with next:, then stop (never only reply PARTIAL).
-- preflight(id) dry-runs CI on your branch; keep working and read ci_result once later. Never poll ci_result in a loop.
-- Finish: submit_cell, then ci_result. PASS = CI merges it, you are done. FAIL = every push to the open PR re-runs the gate, so preflight, then fix ALL listed failures in ONE apply_changes (max 2 tries), else cell_signal feedback.
+- Testing: if you can run code and fetch the repo without a secret, after apply_changes clone your cell branch into your sandbox (pull after later commits), run the acceptance commands and fix failures there.
+- preflight(id) dry-runs CI on your branch: use it only when you cannot test locally. Read ci_result once later; never poll in a loop. Never submit_cell while your latest preflight is red.
+- Finish: submit_cell, then ci_result. PASS = CI merges it, you are done. FAIL = every push to the open PR re-runs the gate, so test locally (else preflight), then fix ALL listed failures in ONE apply_changes (max 2 tries), else cell_signal feedback.
 - Final reply, max 5 lines: cell id, PASS/FAIL/PENDING, assumptions or deviations, feedback if any.`;
 
 export const SERVER_INSTRUCTIONS =
   "Blueprint cell engine. Start every chat with next_cell: it either gives you exactly one cell with its rules, " +
   "or tells you nothing can be done now (NONE_READY ... retry_after: call next_cell(wait_seconds=45) again, at most 8 times, then end the turn). " +
-  "You never run git or scripts; you only call these tools. " +
+  "You write and submit only through these tools; you may run git and tests in your own sandbox to check your branch. " +
   "Exception: a chat the owner told 'you are the Steward' starts with steward_next (repo, code) with the one-time code the owner gave it (it has no admin key and never asks for one), works through its briefing once from the first problem to the last, calls steward_release and stops; every other chat starts with next_cell. " +
   "When blocked, call cell_help first (no admin key needed); cell_note, cell_sync, cell_clear and cell_fix heal your own cell.";
