@@ -253,8 +253,8 @@ jobs:
           if [ "$merged" != "1" ]; then echo "merge failed after retries"; exit 1; fi
           # Merges made with GITHUB_TOKEN do not trigger push workflows: re-validate the plan explicitly.
           gh workflow run validate-plan.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" || true
-          # Same reason: main-health does not run for this merge, so start the staging deploy (it tests first).
-          gh workflow run deploy-staging.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" || true
+          # Same reason: test the merged main explicitly. main-health starts the staging deploy when all cells are done.
+          gh workflow run main-health.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" || echo "::warning::main-health did not start"
       - name: Fail the job when the gate failed
         if: steps.agg.outcome != 'success'
         run: exit 1

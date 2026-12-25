@@ -1,11 +1,8 @@
 name: deploy-staging
 # The release workflow reads this run name to find the commit that is on staging.
-run-name: staging ${{ github.event.workflow_run.head_sha || github.sha }}
+run-name: staging ${{ github.sha }}
+# Started by main-health once all cells are done, or by hand.
 on:
-  workflow_run:
-    workflows: [main-health]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,10 +10,10 @@ concurrency:
   group: deploy-staging
   cancel-in-progress: false
 env:
-  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  SHA: ${{ github.sha }}
 jobs:
   build: # runs repository code, so it gets no secrets
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
