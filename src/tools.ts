@@ -11,7 +11,7 @@ import { nextCellWait } from "./longpoll.ts";
 import { canWork, grantOf } from "./auth.ts";
 import { afterClaim, claimNextWork, listedRepos, reposInScope } from "./next_work.ts";
 import { genesisApply, genesisStatus, genesisSubmit, isGenesisId } from "./next_work_genesis.ts";
-import { PLAN_TEST_ADVICE, clearPlanFeedback } from "./next_work_plan.ts";
+import { PLAN_TEST_ADVICE, claimNamedPlan, clearPlanFeedback } from "./next_work_plan.ts";
 import { isPlanId, planApply, planPreflightText, planStatus, planSubmit } from "./next_work_plan_write.ts";
 import { NO_CLAIM_TEXT } from "./prompt.ts";
 import { proposePlan } from "./propose.ts";
@@ -116,6 +116,11 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
       // Empty props (a connection from before invites) name nobody: next_cell then writes no holder record.
       const named = typeof props === "object" && props !== null && Object.keys(props).length > 0 ? grantOf(props)?.name : undefined;
       const claimed = (reply: string) => afterClaim(api, r, opts, kv, who ?? named, reply);
+      if (typeof a.cell_id === "string" && /^W-\d{3,}$/.test(a.cell_id)) {
+        // A named plan is claimed before the cell engine runs: it must work in a repository without cells.
+        const holder = who ?? named;
+        return claimNamedPlan({ api, repo: r, opts, kv: holder ? kv : undefined, who: holder ?? "", id: a.cell_id });
+      }
       if (a.cell_id !== undefined && a.cell_id !== null) {
         // Pinned: exactly this cell or NOT_READY / RESERVED. Never falls back to another cell, never waits.
         const pinned: ClaimOptions = { ...opts, claim: { kv, who, pin: String(a.cell_id) } };
@@ -317,7 +322,7 @@ function withWarning(env: Env, h: Record<string, (args: any) => Promise<string>>
         const r = engine.resolveRepo(env, a?.repo);
         if ("error" in r) return reply;
         if (name === "next_cell") {
-          const m = /^(?:CLAIMED|RESUME) (C-\d+)\b/.exec(reply);
+          const m = /^(?:CLAIMED|RESUME) ([CW]-\d+)\b/.exec(reply);
           if (m) await kv.delete(warnKey(r.repo, m[1]));
           return reply;
         }
@@ -352,7 +357,7 @@ export function buildServer(env: Env, apiFactory: ApiFactory = createGitHubApi, 
   }, async (a) => text(await h.next_work(a)));
 
   server.registerTool("next_cell", {
-    description: "Alias of next_work, which is your first call (this alias keeps its arguments). Claim the next ready cell (or resume an abandoned one). With cell_id: claim exactly that cell, or reply NOT_READY / RESERVED (never another cell).",
+    description: "Alias of next_work, which is your first call (this alias keeps its arguments). Claim the next ready cell (or resume an abandoned one). With cell_id: claim exactly that cell, or reply NOT_READY / RESERVED (never another cell). A plan id (W-NNN) as cell_id claims that plan if it is due, also in a repository without cells, or replies NOT_READY.",
     inputSchema: { repo, wait_seconds: z.number().int().optional(), cell_id: z.string().optional(), who: z.string().optional() },
   }, async (a) => text(await h.next_cell(a)));
 

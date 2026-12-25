@@ -9,7 +9,7 @@
 import type { BranchInfo, GitHubApi, Snapshot } from "./api.ts";
 import { APPROVALS_DIR, DEFAULT_APPROVERS, acceptedTargets, parseApproval, type Approval } from "./approvals.ts";
 import { tryClaim, tryTakeover, type ReserveKv } from "./claim.ts";
-import { mergedOf, short, type EngineOptions, type Loaded } from "./common.ts";
+import { freshSnapshot, loadPlan, mergedOf, short, type EngineOptions, type Loaded } from "./common.ts";
 import { parseIntent, type Intent } from "./intent.ts";
 import { HOLDER_TTL_SECONDS, holderKey } from "./next_work.ts";
 import { approversOf } from "./owner_actions.ts";
@@ -125,16 +125,40 @@ function body(res: PlanDueResult, intent: Intent, repo: string, plan: Loaded, qu
   return out.join(NL);
 }
 
-export async function claimPlanWork(a: { api: GitHubApi; repo: string; opts: EngineOptions; kv?: ReserveKv; who: string; snap: Snapshot; state: State; plan: Loaded }): Promise<string | null> {
+type PlanArgs = { api: GitHubApi; repo: string; opts: EngineOptions; kv?: ReserveKv; who: string; snap: Snapshot; plan: Loaded };
+// why: the reason nothing was claimed, shown only to a caller that named the plan.
+type PlanClaim = { reply: string } | { why: string };
+
+export async function claimPlanWork(a: PlanArgs & { state: State }): Promise<string | null> {
+  const r = await claimDue(a);
+  return "reply" in r ? r.reply : null;
+}
+
+/** next_cell with a W id: exactly this plan or NOT_READY, never other work. Needs no cells. */
+export async function claimNamedPlan(a: { api: GitHubApi; repo: string; opts: EngineOptions; kv?: ReserveKv; who: string; id: string }): Promise<string> {
+  const { api, repo, opts, id } = a;
+  const no = (why: string) => `NOT_READY ${id} ${why}`;
+  const snap = await freshSnapshot(api, repo, opts, opts.historyPages);
+  if (typeof snap === "string") return no(snap.split(NL)[0]);
+  if (snap.blueprint === null) return no("Blueprint is not installed");
+  const plan = loadPlan(repo, snap, opts);
+  // A repository without cells reports exactly "no cells found": that is when the first plan is due.
+  if (plan.errors.some((e) => !e.includes("no cells found"))) return no("the cell files are invalid");
+  const r = await claimDue({ ...a, snap, plan }, id);
+  return "reply" in r ? r.reply : no(r.why);
+}
+
+async function claimDue(a: PlanArgs, only?: string): Promise<PlanClaim> {
   const { api, repo, opts, kv, who, snap, plan } = a;
   let due: { res: PlanDueResult; intent: Intent } | null;
   try {
     due = await dueOf(api, repo, opts, snap, plan);
   } catch {
-    return null; // plans are never allowed to stop build work
+    return { why: "the plan state could not be read" }; // plans are never allowed to stop build work
   }
-  if (!due) return null;
+  if (!due) return { why: "no plan is due" };
   const { res, intent } = due;
+  if (only !== undefined && res.planId !== only) return { why: `not the due plan (${res.planId} is due)` };
   const id = res.planId;
   const branch = planBranchOf(id);
   const lease = plan.cfg.lease_minutes;
@@ -147,7 +171,7 @@ export async function claimPlanWork(a: { api: GitHubApi; repo: string; opts: Eng
     tip = await tryClaim(api, repo, snap, id, opts, branch);
   } else {
     const msg = (await api.branchCommits(repo, branch, 1, 1))?.[0]?.message ?? "";
-    if (isFeedback(msg)) return null; // a human decides first, however old the tip is
+    if (isFeedback(msg)) return { why: "waits for feedback" }; // a human decides first, however old the tip is
     const released = isRelease(msg);
     const live = !released && Date.parse(cur.committedDate) + lease * 60000 > opts.now();
     let mine = false;
@@ -167,7 +191,11 @@ export async function claimPlanWork(a: { api: GitHubApi; repo: string; opts: Eng
       if (!released) attempt += 1;
     }
   }
-  if (!tip) return null;
+  if (!tip) {
+    const left = cur ? Math.ceil((Date.parse(cur.committedDate) + lease * 60000 - opts.now()) / 60000) : 0;
+    // A live tip that is not ours is never taken over, so verb is RESUME and time is left on the lease.
+    return { why: left > 0 && verb === "RESUME" ? `held by another chat (lease ${left} min left)` : "taken by someone else just now" };
+  }
   if (kv) {
     try {
       await kv.put(holderKey(repo, id), who, { expirationTtl: HOLDER_TTL_SECONDS });
@@ -177,5 +205,5 @@ export async function claimPlanWork(a: { api: GitHubApi; repo: string; opts: Eng
   }
   const head = `${verb} ${id} base=${short(tip)} repo=${repo}${verb === "RESUME" ? ` on ${branch}${attempt > 0 ? ` attempt ${attempt}` : ""}` : ""} (lease ${lease} min, renewed by every apply_changes)`;
   const question = know?.startsWith(QUESTION) ? know : undefined;
-  return withProject(api, repo, opts, `${head}${NL}${NL}${body(res, intent, repo, plan, question)}`);
+  return { reply: await withProject(api, repo, opts, `${head}${NL}${NL}${body(res, intent, repo, plan, question)}`) };
 }
