@@ -5,10 +5,11 @@
 
 import { parse as parseYaml } from "yaml";
 import type { GitHubApi } from "../api.ts";
-import { APPROVALS_DIR, acceptedTargets, parseApproval } from "../approvals.ts";
+import { APPROVALS_DIR, DEFAULT_APPROVERS, acceptedTargets, parseApproval } from "../approvals.ts";
 import type { Approval } from "../approvals.ts";
 import { BUILTIN_KINDS, artifactKinds, kindOfPath, parseFrontMatter } from "../artifacts.ts";
 import { gatePending } from "../gate_pending.ts";
+import { superseders, type Cell } from "../plan.ts";
 import type { GatePending } from "../gate_pending.ts";
 import { approversOf } from "../owner_actions.ts";
 import { statusView, treeFiles } from "../status_view.ts";
@@ -34,6 +35,46 @@ function titleOf(path: string, text: string): string {
     }
   } else data = parseFrontMatter(text).data;
   return data && typeof data === "object" && typeof data.title === "string" ? data.title.trim().slice(0, 160) : "";
+}
+
+/**
+ * superseders() for the planned cells that may block a next wave. Cells are read only when the latest plan of an
+ * intent is approved, continues and has a waiting cell (a superseded cell stays waiting), and only from the lowest
+ * such id up: a replacement is always newer than the cell it replaces.
+ */
+async function supersededFor(
+  api: GitHubApi,
+  repo: string,
+  mainBranch: string,
+  files: Record<string, string>,
+  plans: PlanFile[],
+  cellStates: Record<string, string>,
+): Promise<Record<string, string[]>> {
+  const latest = new Map<string, PlanFile>();
+  for (const p of plans) if (p.plan) latest.set(p.plan.intent, p);
+  const stuck = [...latest.values()]
+    .filter((p) => p.accepted && p.plan!.continues)
+    .flatMap((p) => p.plan!.cells.map((c) => c.id))
+    .filter((id) => cellStates[id] === "waiting");
+  if (!stuck.length) return {};
+  const num = (id: string) => Number(id.slice(2));
+  const from = Math.min(...stuck.map(num));
+  const idOf = (p: string) => /^cells\/(C-\d{3,})[.]yaml$/.exec(p)?.[1];
+  const paths = Object.keys(files).filter((p) => {
+    const id = idOf(p);
+    return id !== undefined && num(id) >= from;
+  });
+  const text = await api.readFiles(repo, mainBranch, paths);
+  const cells: Record<string, Cell> = {};
+  for (const p of paths) {
+    try {
+      const data = parseYaml(text[p] ?? "");
+      if (data && typeof data === "object") cells[idOf(p)!] = { ...data, id: idOf(p)! };
+    } catch {
+      // an unreadable cell replaces nothing
+    }
+  }
+  return superseders(cells);
 }
 
 export async function ownerViewOf(
@@ -107,14 +148,16 @@ export async function ownerViewOf(
     for (const p of planPaths) {
       const plan = await readPlan(p, contents[p], files[p]);
       if (plan) plans.set(p, plan);
-      const refused = approvals.some((a) => a.target === p && a.blob === files[p] && a.verdict !== "approve");
+      const who = approvers.length ? approvers : DEFAULT_APPROVERS;
+      const refused = approvals.some((a) => a.target === p && a.blob === files[p] && a.verdict !== "approve" && who.includes(a.by));
       planFiles.push({ path: p, plan, accepted: accepted.has(p), refused });
     }
     const intents = [...accepted]
       .filter((p) => kindOf.get(p) === "intent")
       .map((p) => p.slice(p.lastIndexOf("/") + 1).replace(/[.](md|ya?ml)$/, ""))
       .sort();
-    const planDue = planDueOf(intents, planFiles, cellStates);
+    const superseded = await supersededFor(api, repo, mainBranch, files, planFiles, cellStates);
+    const planDue = planDueOf(intents, planFiles, cellStates, superseded);
 
     const genesisIntents: GenesisDueIntent[] = [];
     for (const p of Object.keys(artifactFiles).sort()) {

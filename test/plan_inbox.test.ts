@@ -55,12 +55,12 @@ test("a plan that cannot be read in full cannot be approved", async () => {
 });
 
 test("plan due: no plan, rejected plan, next wave", async () => {
-  assert.deepEqual((await view(null))!.plan_due, [{ intent: "I-001", reason: "no_plan" }]);
-  assert.deepEqual((await view(PLAN, "reject"))!.plan_due, [{ intent: "I-001", reason: "rejected" }]);
+  assert.deepEqual((await view(null))!.plan_due, [{ intent: "I-001", reason: "no_plan", plan: "W-001" }]);
+  assert.deepEqual((await view(PLAN, "reject"))!.plan_due, [{ intent: "I-001", reason: "rejected", plan: "W-002" }]);
   assert.equal((await view(PLAN))?.plan_due, undefined);
   assert.equal((await view(PLAN, "approve", { "C-002": "done" }))?.plan_due, undefined);
   const due = (await view(PLAN, "approve", { "C-002": "done", "C-003": "done" }))!.plan_due!;
-  assert.deepEqual(due, [{ intent: "I-001", reason: "next_wave", after: "W-001" }]);
+  assert.deepEqual(due, [{ intent: "I-001", reason: "next_wave", after: "W-001", plan: "W-002" }]);
   assert.match(dueText(due[0]), /W-001 is merged/);
 });
 
