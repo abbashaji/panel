@@ -1,0 +1,26 @@
+id: C-400
+title: "Panel Release and Clear feedback call the engine"
+type: normal
+priority: 30
+lease_minutes: 30
+goal: |-
+  Why: in src/panel/actions.ts defaultTakeover calls the takeover tool with admin_key, but that tool accepts only steward_session, so the panel's Release and Clear feedback always answer NOT_STEWARD.
+  Change: after the existing admin key gate, the default takeover calls the engine directly, as takeover in src/panel/owner_routes.ts does: takeoverCell (src/engine.ts) with force false, handoff for release, clear_feedback for clear. For clear on a W id, call clearPlanFeedback (src/next_work_plan.ts) first and use takeoverCell only if it returns null. On a reply starting RESUME or RELEASED delete the warnKey KV flag (errors ignored). No steward session is involved.
+after: ["C-000","C-003","C-011","C-030","C-035","C-069","C-077","C-099","C-109","C-136","C-363","C-389"]
+read:
+  - src/panel/actions.ts
+  - src/panel/owner_routes.ts
+  - src/takeover.ts
+  - test/panel_integration.test.ts
+allowed_paths:
+  - src/panel/actions.ts
+  - test/panel_integration.test.ts
+outputs:
+  - src/panel/actions.ts
+  - test/panel_integration.test.ts
+acceptance:
+  - cmd: "node --test test/panel_integration.test.ts test/panel_actions.test.ts test/plan_lifecycle.test.ts test/panel_version.test.ts"
+  - cmd: "npm test"
+notes: |-
+  Keep the ActionDeps.takeover signature: test/panel_actions.test.ts injects it and checks its arguments. The default may take deps as an extra argument so that deps.api and deps.opts reach the engine in tests.
+  The mock in test/panel_integration.test.ts repeats the bug and only checks HTTP 200. Replace it with the default takeover and assert ok true and the release commit for Release, and add the same for Clear feedback on a cell with feedback. Adjust the takeover counter assertions as needed.
