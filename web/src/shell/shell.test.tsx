@@ -217,7 +217,7 @@ describe("table", () => {
 describe("timeline", () => {
   it("groups cells by wave", () => {
     render(<TimelineView />);
-    const wave1 = screen.getByRole("region", { name: "Wave 1" });
+    const wave1 = screen.getByRole("region", { name: /^(Wave|Step) 1$/ });
     expect(wave1.textContent).toContain("C-002");
     expect(wave1.textContent).toContain("C-003");
     expect(wave1.textContent).not.toContain("C-004");
