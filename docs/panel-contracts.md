@@ -85,12 +85,44 @@ All types are in `src/panel/types.ts` and must match the JSON below exactly.
 
 - `POST /panel/api/release` `{repo, cell_id, admin_key}` -> `takeover(... handoff:true)`. Result text passed through (<= 200 chars).
 - `POST /panel/api/clear-feedback` `{repo, cell_id, admin_key}` -> takeover with `clear_feedback`.
+- Plan ids: `clear-feedback` also takes `cell_id` = `W-NNN` (`^W-\d{3,}$`); `release`, `reserve` and `unreserve` answer `400 bad_cell_id` for a W id. When the tip of `plan/W-NNN` is a feedback commit, clearing adds `release(W-NNN): feedback cleared`, keeps the question in a `know:` line (`open question: ...`) and answers `RELEASED W-NNN: feedback cleared` (`CONFLICT ...` if the branch moved). The next claim of that plan shows the question; it stores no answer.
+- `release` and `clear-feedback` are authorised by the admin key alone and need no Steward session.
 - `POST /panel/api/unreserve` `{repo, cell_id}`: panel cookie only, no `admin_key` (a reservation is an advisory KV key; nothing is written to git). Deletes the reservation whoever holds it -> `{ok: true, result: "UNRESERVED <cell>", cell}`; with no reservation -> `{ok: true, result: "NOT_RESERVED <cell>"}` (no `cell`). A repo outside the allow-list or a bad cell id is `400`; a KV error is `503`.
 - The confirm step in the UI states exactly the git write (one empty commit, or branch state change) before sending.
+
+### 3.5 Plans in the state (`plans`)
+
+Optional `plans` array in the state of 3.2: one row per plan id, sorted by number, absent when there are none. Plans are not cells and are not in `counts`.
+
+```json
+{ "id":"W-001","intent":"I-001","state":"due","continues":true,"cells":[],"merged":0,"note":"...","question":"..." }
+```
+
+| state | meaning |
+|---|---|
+| `due` | the plan can be claimed now (the box has Start) |
+| `writing` | `plan/W-NNN` has a live lease |
+| `needs_you` | the branch tip is feedback; `question` holds the planner's text (the box offers Clear feedback) |
+| `waiting` | the plan file is on main and has no verdict |
+| `sent_back` | the newest verdict on that version is reject or change; `note` when the owner wrote one |
+| `building` | approved, not all cells merged |
+| `done` | approved, every cell merged or replaced by merged cells |
+
+`continues` is present only when true. `cells` holds the planned cell ids, `merged` how many are satisfied. A row in `due`, `writing` or `needs_you` has no cells. At most one row comes from the plan-due rule, and none is added when that id already has a row.
+
+### 3.6 Sent-back artifacts (`sentBack`)
+
+An entry of `inbox.artifacts[kind]` has `sentBack: {verdict: "reject"|"change", note}` when the newest approver verdict on that blob is reject or change. It no longer waits for approval and the Inbox shows it as sent back. A changed file is a new blob and waits for approval again.
+
+### 3.7 `next_cell` with a plan id
+
+`next_cell` with `cell_id` = `W-NNN` claims exactly that plan (`CLAIMED W-NNN base=... repo=...`, or `RESUME ...`) or answers `NOT_READY W-NNN <reason>`. It never hands out other work and works in a repository without cells. Reasons include: `no plan is due`, `not the due plan (W-NNN is due)`, `waits for feedback`, `held by another chat (lease N min left)`, `taken by someone else just now`, `Blueprint is not installed`.
 
 ## 4. Launcher protocol
 
 The only input is a URL; treat it as hostile.
+
+In `start` and `open` links `cell` may be a cell (`C-NNN`) or a plan (`W-NNN`). `merged` and `cells` (`sync`, `startmany`) take cell ids only. A plan uses the same prompt template, with `cell_id=W-NNN`, and the same auto-send rules (userscript 1.2.0 or later for the legacy engine).
 
 - `blueprint://start?repo=<owner/name>&cell=<C-NNN>&who=<name>`: confirm window, then launch.
 - `blueprint://open?repo=&cell=`: "my cell" window (open claude.ai in the saved profile; optional chat link box).
@@ -103,7 +135,7 @@ The only input is a URL; treat it as hostile.
 |---|---|
 | URL length | max 400 |
 | repo | `^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$` |
-| cell | `^C-\d{3,5}$` |
+| cell | `^C-\d{3,5}$`; in `start` and `open` also `^W-\d{3,5}$` |
 | who | `^[\w .-]{1,40}$` |
 | merged | comma list of valid cells |
 | cells (startmany) | 1 to 12 valid cells, comma separated, no duplicates, nothing else |
