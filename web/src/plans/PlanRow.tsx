@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { clearFeedback } from "../core/api";
 import { Icon, type IconName } from "../core/Icon";
+import { openInbox } from "../core/openInbox";
 import { usePanel } from "../core/store";
 import type { PanelPlanRow, PanelPlanState, PanelStatus } from "../core/types";
 import { visible } from "../inbox/plan_model";
@@ -41,7 +42,7 @@ function boxStyle(state: PanelPlanState) {
   };
 }
 
-function Details({ plan }: { plan: PanelPlanRow }) {
+function Details({ plan, onOpenInbox }: { plan: PanelPlanRow; onOpenInbox(): void }) {
   const { repo, toast, refresh } = usePanel();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,6 +84,11 @@ function Details({ plan }: { plan: PanelPlanRow }) {
           ) : null,
         )}
       </dl>
+      {plan.state === "waiting" && (
+        <button type="button" className={`${btnClass} mt-3 mr-2`} style={btnStyle} onClick={onOpenInbox}>
+          Open in Inbox
+        </button>
+      )}
       {plan.state === "needs_you" && (
         <div className="mt-3">
           <KeyField label={`Admin key for ${plan.id} (typed every time)`} value={key} onChange={setKey} />
@@ -99,6 +105,8 @@ function Details({ plan }: { plan: PanelPlanRow }) {
 export default function PlanRow() {
   const { state, launcher } = usePanel();
   const [openId, setOpenId] = useState<string | null>(null);
+  const box = useRef<HTMLButtonElement | null>(null);
+  const toInbox = useRef(false);
   const plans = [...(state?.plans ?? [])].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   if (!plans.length) return null;
   const open = plans.find((p) => p.id === openId);
@@ -107,7 +115,10 @@ export default function PlanRow() {
       <ul className="m-0 flex list-none gap-2 overflow-x-auto p-2">
         {plans.map((p) => (
           <li key={p.id} className="shrink-0">
-            <button type="button" aria-haspopup="dialog" onClick={() => setOpenId(p.id)} className="w-48 cursor-pointer rounded-lg border p-2 text-left text-[12px]" style={boxStyle(p.state)}>
+            <button type="button" aria-haspopup="dialog" onClick={(e) => {
+              box.current = e.currentTarget;
+              setOpenId(p.id);
+            }} className="w-48 cursor-pointer rounded-lg border p-2 text-left text-[12px]" style={boxStyle(p.state)}>
               <span className="mono block font-semibold">{p.id}</span>
               <span className="block truncate">{visible(p.intent)}</span>
               <span className="flex items-center gap-1" style={{ color: `var(--status-text-${LOOK[p.state].tone}, var(--st-${LOOK[p.state].tone}))` }}>
@@ -131,9 +142,28 @@ export default function PlanRow() {
       <Dialog.Root open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
         <Dialog.Portal>
           <Dialog.Overlay className="modal-overlay fixed inset-0 z-[var(--z-overlay)]" style={{ background: "var(--scrim)" }} />
-          <Dialog.Content aria-describedby={undefined} className="modal-content fixed inset-x-4 top-[10vh] z-[var(--z-dialog)] mx-auto max-h-[80vh] max-w-md overflow-y-auto rounded-lg border p-4" style={surface}>
+          <Dialog.Content
+            aria-describedby={undefined}
+            // The Inbox opens only after this popup is gone, with the plan box focused: that is where its Modal returns focus.
+            onCloseAutoFocus={(e) => {
+              if (!toInbox.current) return;
+              toInbox.current = false;
+              e.preventDefault();
+              box.current?.focus();
+              openInbox();
+            }}
+            className="modal-content fixed inset-x-4 top-[10vh] z-[var(--z-dialog)] mx-auto max-h-[80vh] max-w-md overflow-y-auto rounded-lg border p-4" style={surface}>
             <Dialog.Title className="m-0 text-[14px] font-bold">Plan {open?.id}</Dialog.Title>
-            {open && <Details key={open.id} plan={open} />}
+            {open && (
+              <Details
+                key={open.id}
+                plan={open}
+                onOpenInbox={() => {
+                  toInbox.current = true;
+                  setOpenId(null);
+                }}
+              />
+            )}
             <Dialog.Close className={`${btnClass} mt-3`} style={btnStyle}>
               Close
             </Dialog.Close>
