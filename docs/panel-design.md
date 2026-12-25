@@ -79,3 +79,19 @@ Dark, rounded look to match artboards 2 and 4 (`docs/design/2-launcher-start.png
 ## 7. Settings dialog ("How Start works")
 
 Opened by the sidebar "Settings" item. Contains the display name field (stored in localStorage by the launch slot; look up its key in `web/src/launch/index.tsx`) and the explainer from artboard 3 (`3-launch-flow.png`): title "What happens when a teammate clicks Start (Windows, local launcher, no extension)", six numbered steps: 1 Click Start in the panel (On a card, in the inspector, or double-click. The panel sends only repo and cell id.) 2 Panel reserves the cell (The Worker holds it for you for 10 minutes. It learns the cell id and your name, nothing from your browser.) 3 Launcher window opens (A small local Windows window lists your profiles, shows the prompt, and asks you to confirm.) 4 Chrome opens your profile (The chosen profile opens claude.ai/new with the prompt filled. You press Send.) 5 Chat claims the cell (next_cell with cell_id returns CLAIMED. The launcher already saved cell, profile and time on your PC.) 6 Card shows you (Open chat reopens that profile on claude.ai. Records are deleted when the cell turns green.). Three notes: STAYS ON YOUR PC (profile names read by the launcher and shown only in its own window; a small record per cell: cell id, profile, time, optional pasted chat link; the launcher opens no network connection), LEAVES YOUR PC (BY DESIGN) (repo and cell id and your name to the Worker for the reservation; the prompt, inside the claude.ai link, because that is the chat you asked for), HONEST LIMITS (Windows only, first click Chrome asks permission to open the launcher; no automatic chat link and no automatic release at the usage limit, use Release in the panel; the page that calls the launcher is untrusted, so the launcher validates it and always asks you to confirm).
+
+## Plan boxes
+
+One box per plan (`web/src/plans/PlanRow.tsx`), colored with the status colors of cells. Each box also shows an icon and a text label, so color is never the only signal. The cell count has its own muted line, only when the plan has cells.
+
+| Plan state | Label | Tone (`--st-*`) | Icon | Box |
+|---|---|---|---|---|
+| due | Ready to plan | ready | play | tint, border 53% |
+| writing | Being written | running | clock-running | tint, border 53% |
+| needs_you | Needs you | needs_human | alert-circle | tint, full border |
+| waiting | Waiting for approval | needs_human | lock | tint, full border |
+| sent_back | Sent back | waiting | chevron-left | surface, dashed `--border` |
+| building | Building | running | clock-running | tint, border 53% |
+| done | Done | done | check | surface, solid `--border` |
+
+"Tint" is `color-mix` of the tone at 10% on `--card`. The label color is `var(--status-text-<tone>, var(--st-<tone>))`.

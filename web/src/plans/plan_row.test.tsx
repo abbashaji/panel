@@ -24,6 +24,54 @@ describe("PlanRow", () => {
     expect(second.textContent).not.toContain("cells");
   });
 
+  it("gives each state its tone, icon and label color", () => {
+    const rows = [
+      ["due", "Ready to plan", "ready"],
+      ["writing", "Being written", "running"],
+      ["needs_you", "Needs you", "needs_human"],
+      ["waiting", "Waiting for approval", "needs_human"],
+      ["sent_back", "Sent back", "waiting"],
+      ["building", "Building", "running"],
+      ["done", "Done", "done"],
+    ];
+    const before = panel.state.plans;
+    panel.state.plans = rows.map(([state], i) => ({ id: `W-${i}`, intent: "I-001", state, cells: [], merged: 0 }));
+    try {
+      render(<PlanRow />);
+      const icons = new Map<string, string>();
+      rows.forEach(([state, label, tone], i) => {
+        const box = screen.getByRole("button", { name: new RegExp(`^W-${i}`) });
+        const line = screen.getByText(label);
+        expect(line.style.color).toBe(`var(--status-text-${tone}, var(--st-${tone}))`);
+        icons.set(state, line.querySelector("svg[aria-hidden]")!.innerHTML);
+        const css = box.getAttribute("style")!;
+        if (state === "done" || state === "sent_back") {
+          expect(box.style.background).toBe("var(--surface)");
+          expect(box.style.borderColor).toBe("var(--border)");
+          expect(box.style.borderStyle).toBe(state === "sent_back" ? "dashed" : "solid");
+          expect(css).not.toContain("--st-");
+        } else {
+          expect(css).toContain(`color-mix(in srgb, var(--st-${tone}) 10%, var(--card))`);
+          const full = state === "needs_you" || state === "waiting";
+          expect(box.style.borderColor).toBe(full ? `var(--st-${tone})` : `color-mix(in srgb, var(--st-${tone}) 53%, transparent)`);
+        }
+      });
+      expect(icons.get("writing")).toBe(icons.get("building"));
+      expect(new Set(icons.values()).size).toBe(6);
+      expect(screen.getByRole("button", { name: "Start W-0" })).toBeTruthy();
+    } finally {
+      panel.state.plans = before;
+    }
+  });
+
+  it("puts the cell count on its own muted line, only with cells", () => {
+    render(<PlanRow />);
+    const count = screen.getByText("1/2 cells");
+    expect(count.textContent).toBe("1/2 cells");
+    expect(count.style.color).toBe("var(--muted)");
+    expect(screen.queryByText("0/0 cells")).toBeNull();
+  });
+
   it("shows hidden characters and clears feedback with a typed key", () => {
     render(<PlanRow />);
     fireEvent.click(screen.getByRole("button", { name: /W-002/ }));
