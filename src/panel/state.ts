@@ -477,7 +477,7 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
 
   const healLog = buildHealLog(ids.flatMap((id) => healsByCell[id] ?? []));
   const proposals = await proposalsOf(api, repo, opts.mainBranch, Object.keys(snap.cellFiles));
-  const owner = await ownerViewOf(api, repo, opts.mainBranch, snap.blueprint, Object.fromEntries(cellsOut.map((c) => [c.id, c.status])));
+  const owner = await ownerViewOf(api, repo, opts.mainBranch, snap.blueprint, Object.fromEntries(cellsOut.map((c) => [c.id, c.status])), { now, leaseMinutes });
   const out: PanelState = {
     repo,
     project: String(cfg.project ?? repo.split("/")[1] ?? repo),
@@ -491,6 +491,7 @@ export async function buildPanelState(env: PanelEnv, repo: string, deps: PanelDe
     ...(proposals ? { proposals } : {}),
     ...(owner.inbox ? { inbox: owner.inbox } : {}),
     ...(owner.status ? { status: owner.status } : {}),
+    ...(owner.plans ? { plans: owner.plans } : {}),
   };
   cache.set(ck, { key, at: now, state: out });
   return out;

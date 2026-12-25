@@ -86,6 +86,21 @@ export interface PanelState {
   inbox?: PanelInbox;
   /** computed status view; absent when it could not be computed */
   status?: PanelStatusView;
+  /** one row per plan id; absent when there are none */
+  plans?: PanelPlanRow[];
+}
+
+export type PanelPlanState = "due" | "writing" | "needs_you" | "waiting" | "sent_back" | "building" | "done";
+
+export interface PanelPlanRow {
+  id: string;
+  intent: string;
+  state: PanelPlanState;
+  continues?: boolean;
+  cells: string[];
+  merged: number;
+  note?: string;
+  question?: string;
 }
 
 /** Computed from git: none, all or some of the proposal's cell ids exist in cells/. Mirror of the Worker name. */

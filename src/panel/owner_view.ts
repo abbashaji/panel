@@ -16,10 +16,13 @@ import { statusView, treeFiles } from "../status_view.ts";
 import type { StatusView } from "../status_view.ts";
 import { genesisDue } from "../genesis_due.ts";
 import type { GenesisDueIntent } from "../genesis_due.ts";
+import { readTip } from "../steward.ts";
 import { gateClientOf } from "./owner_wiring.ts";
+import { planRows } from "./plan_rows.ts";
+import type { PlanRowFile, PlanRowsInput } from "./plan_rows.ts";
 import { planDueOf, readPlan } from "./plan_view.ts";
 import type { PlanFile } from "./plan_view.ts";
-import type { PanelInbox, PanelInboxArtifact, PanelPlan } from "./types.ts";
+import type { PanelInbox, PanelInboxArtifact, PanelPlan, PanelPlanRow } from "./types.ts";
 
 const ARTIFACT_FILE_RE = /[.](md|ya?ml)$/;
 const READ_MAX = 60; // proposed artifacts whose text is read for the title
@@ -38,9 +41,9 @@ function titleOf(path: string, text: string): string {
 }
 
 /**
- * superseders() for the planned cells that may block a next wave. Cells are read only when the latest plan of an
- * intent is approved, continues and has a waiting cell (a superseded cell stays waiting), and only from the lowest
- * such id up: a replacement is always newer than the cell it replaces.
+ * superseders() for the planned cells that may block a next wave or a done plan. Cells are read only when an approved
+ * plan has a waiting cell (a superseded cell stays waiting), and only from the lowest such id up: a replacement is
+ * always newer than the cell it replaces.
  */
 async function supersededFor(
   api: GitHubApi,
@@ -50,10 +53,8 @@ async function supersededFor(
   plans: PlanFile[],
   cellStates: Record<string, string>,
 ): Promise<Record<string, string[]>> {
-  const latest = new Map<string, PlanFile>();
-  for (const p of plans) if (p.plan) latest.set(p.plan.intent, p);
-  const stuck = [...latest.values()]
-    .filter((p) => p.accepted && p.plan!.continues)
+  const stuck = plans
+    .filter((p) => p.accepted && p.plan)
     .flatMap((p) => p.plan!.cells.map((c) => c.id))
     .filter((id) => cellStates[id] === "waiting");
   if (!stuck.length) return {};
@@ -83,7 +84,8 @@ export async function ownerViewOf(
   mainBranch: string,
   blueprint: string | null,
   cellStates: Record<string, string>,
-): Promise<{ inbox?: PanelInbox; status?: StatusView }> {
+  clock: { now?: number; leaseMinutes?: number } = {},
+): Promise<{ inbox?: PanelInbox; status?: StatusView; plans?: PanelPlanRow[] }> {
   try {
     if (!api.listTree) return {};
     const tree = await api.listTree(repo, mainBranch);
@@ -145,12 +147,20 @@ export async function ownerViewOf(
 
     const planFiles: PlanFile[] = [];
     const plans = new Map<string, PanelPlan>();
+    const rowFiles: PlanRowFile[] = [];
     for (const p of planPaths) {
       const plan = await readPlan(p, contents[p], files[p]);
       if (plan) plans.set(p, plan);
       const who = approvers.length ? approvers : DEFAULT_APPROVERS;
       const refused = approvals.some((a) => a.target === p && a.blob === files[p] && a.verdict !== "approve" && who.includes(a.by));
       planFiles.push({ path: p, plan, accepted: accepted.has(p), refused });
+      const newest = approvals.filter((a) => a.target === p && a.blob === files[p] && who.includes(a.by)).pop();
+      rowFiles.push({
+        id: p.slice(p.lastIndexOf("/") + 1).replace(/[.]yaml$/, ""),
+        plan,
+        accepted: accepted.has(p),
+        ...(newest && newest.verdict !== "approve" ? { sentBack: { note: newest.note } } : {}),
+      });
     }
     const intents = [...accepted]
       .filter((p) => kindOf.get(p) === "intent")
@@ -158,6 +168,26 @@ export async function ownerViewOf(
       .sort();
     const superseded = await supersededFor(api, repo, mainBranch, files, planFiles, cellStates);
     const planDue = planDueOf(intents, planFiles, cellStates, superseded);
+
+    // Only the due id can be claimed, so only its branch is read.
+    const due = planDue[0];
+    let tip: PlanRowsInput["tip"] = null;
+    if (due?.plan) {
+      try {
+        tip = (await readTip(api, repo, `plan/${due.plan}`)) ?? null;
+      } catch {
+        tip = null;
+      }
+    }
+    const rows = planRows({
+      plans: rowFiles,
+      due,
+      tip,
+      cellStates,
+      supersededBy: superseded,
+      now: clock.now ?? Date.now(),
+      leaseMinutes: clock.leaseMinutes || 60,
+    });
 
     const genesisIntents: GenesisDueIntent[] = [];
     for (const p of Object.keys(artifactFiles).sort()) {
@@ -203,7 +233,7 @@ export async function ownerViewOf(
         ? { pending_gate: { tag_sha: pending.tag_sha, main_sha: pending.main_sha, changed_files: pending.changed_files, ahead: pending.ahead } }
         : {}),
     };
-    return { ...(Object.keys(inbox).length ? { inbox } : {}), status };
+    return { ...(Object.keys(inbox).length ? { inbox } : {}), status, ...(rows.length ? { plans: rows } : {}) };
   } catch {
     return {};
   }
