@@ -198,7 +198,7 @@ test("help: scope_violation, spec_gap, own_bug and unknown", async () => {
 test("help: broken_main when the newest main run is red", async () => {
   const gh = setup({ "C-001": {} });
   await claim(gh, "C-001");
-  gh.addRun("cell-gate.yml", "gate main", "completed", "failure");
+  gh.addRun("main-health.yml", "main-health", "completed", "failure");
   const r = await help(gh, "C-001", "all tests fail even the ones I did not touch");
   assert.match(r, /CLASS: broken_main/);
   assert.match(r, /main CI is red/);

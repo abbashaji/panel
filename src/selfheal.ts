@@ -338,14 +338,32 @@ export function staleDepsOf(cells: Record<string, any>, id: string, merged: { ha
   return { staleDeps, correctedAfter };
 }
 
-/** Title of the newest failed gate run that is not a cell run (a run of main), or null. */
+/**
+ * Title of the run behind the newest verdict about main when that verdict is red, else null. Verdicts: main-health runs, and the
+ * 'build' job of deploy-staging runs (bot merges start only that workflow; a failed 'deploy' job says nothing about main).
+ */
 async function redMain(api: GitHubApi, repo: string, opts: HealOptions): Promise<string | null> {
+  const red = (c: string | null): boolean => c === "failure" || c === "timed_out";
+  const verdict = (c: string | null): boolean => red(c) || c === "success";
   try {
-    const runs = (await api.workflowRuns(repo, "cell-gate.yml", 30))
-      .filter((r) => r.status === "completed" && r.headBranch === opts.mainBranch && !RUN_TITLE_RE.exec(r.displayTitle || ""))
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    const r = runs[0];
-    return r && (r.conclusion === "failure" || r.conclusion === "timed_out") ? oneLine(r.displayTitle || "gate run", 80) : null;
+    const completed = async (file: string) =>
+      (await api.workflowRuns(repo, file, 30))
+        .filter((r) => r.status === "completed" && r.headBranch === opts.mainBranch)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const [health, deploys] = await Promise.all([completed("main-health.yml"), completed("deploy-staging.yml")]);
+    const h = health.find((r) => verdict(r.conclusion));
+    let newest = h ? { run: h, conclusion: h.conclusion } : null;
+    // jobs cost one call per run: only runs newer than the health verdict can override it, and at most 10 are read
+    for (const r of deploys.slice(0, 10)) {
+      if (h && Date.parse(r.createdAt) <= Date.parse(h.createdAt)) break;
+      if (r.conclusion === "skipped") continue;
+      const build = (await api.runJobs(repo, r.id)).find((j) => j.name === "build");
+      if (build && verdict(build.conclusion)) {
+        newest = { run: r, conclusion: build.conclusion };
+        break;
+      }
+    }
+    return newest && red(newest.conclusion) ? oneLine(newest.run.displayTitle || "main run", 80) : null;
   } catch {
     return null; // the CI signal is optional
   }

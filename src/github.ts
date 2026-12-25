@@ -458,6 +458,12 @@ export function createGitHubApi(token: string, fetchImpl: FetchLike = fetch as F
       return { done: jobs.filter((j) => j.status === "completed").length, total: jobs.length };
     },
 
+    async runJobs(repo, runId) {
+      const r = await rest("GET", `/repos/${repo}/actions/runs/${runId}/jobs?per_page=100&filter=latest`);
+      if (r.status !== 200) fail("list run jobs", r);
+      return (r.json.jobs ?? []).map((j: any) => ({ name: String(j.name ?? ""), conclusion: (j.conclusion ?? null) as string | null }));
+    },
+
     async artifactText(repo, runId, artifact, file) {
       const list = await rest("GET", `/repos/${repo}/actions/runs/${runId}/artifacts?per_page=100`);
       if (list.status !== 200) fail("list artifacts", list);
