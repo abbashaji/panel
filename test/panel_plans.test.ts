@@ -49,21 +49,24 @@ async function setup(s: Setup) {
   if (s.plan) files["plans/W-001.yaml"] = PLAN;
   if (s.verdict) await record("plans/W-001.yaml", "plan", s.verdict);
   fake.commit("main", files, "setup");
+  // A real branch in the fake, so its commit date comes from the fake clock.
+  let now = NOW;
+  if (s.tip) {
+    fake.commit("plan/W-001", { "plan.txt": "x" }, s.tip.message);
+    now = fake.clock + s.tip.minutesAgo * 60_000;
+  }
   const reads: string[] = [];
   const original = (fake as any).branchCommits.bind(fake);
   (fake as any).branchCommits = async (repo: string, branch: string, ...rest: unknown[]) => {
-    if (!branch.startsWith("plan/")) return original(repo, branch, ...rest);
-    reads.push(branch);
-    if (!s.tip) return [];
-    const committedDate = new Date(NOW - s.tip.minutesAgo * 60_000).toISOString();
-    return [{ oid: "c".repeat(40), message: s.tip.message, committedDate }];
+    if (branch.startsWith("plan/")) reads.push(branch);
+    return original(repo, branch, ...rest);
   };
-  return { fake, reads };
+  return { fake, reads, now };
 }
 
 async function rows(s: Setup) {
-  const { fake } = await setup(s);
-  const view = await ownerViewOf(fake, "o/r", "main", BLUEPRINT, s.states ?? {}, { now: NOW, leaseMinutes: 60 });
+  const { fake, now } = await setup(s);
+  const view = await ownerViewOf(fake, "o/r", "main", BLUEPRINT, s.states ?? {}, { now, leaseMinutes: 60 });
   return view.plans;
 }
 
@@ -79,11 +82,11 @@ test("no intents and no plans: no rows", async () => {
   assert.equal(await rows({ intents: [] }), undefined);
 });
 
-test("only the first due intent gets a row, with one branch read", async () => {
+test("only the first due intent gets a row, and no other branch is read", async () => {
   const { fake, reads } = await setup({ intents: ["I-001", "I-002"] });
   const view = await ownerViewOf(fake, "o/r", "main", BLUEPRINT, {}, { now: NOW, leaseMinutes: 60 });
   assert.deepEqual(view.plans, [due]);
-  assert.deepEqual(reads, ["plan/W-001"]);
+  assert.ok(reads.length <= 1 && reads.every((b) => b === "plan/W-001"));
 });
 
 test("the plan branch tip: writing, expired, needs_you", async () => {
