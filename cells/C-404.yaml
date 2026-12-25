@@ -1,0 +1,27 @@
+id: C-404
+title: Readable cell card text in the light theme
+type: normal
+goal: |
+  Problem: CellCard.tsx colors the cell id, status label and status icon with the fixed dark-theme hex of STATUS_META, and the owner chip text with #DDE6FF, so they are hard to read on light backgrounds.
+  Change: id, status label and icon use var(--status-text-<status>, <STATUS_META color>); the clickable owner chip text uses var(--owner-text, #DDE6FF), with --owner-text defined only in the light block of theme.css (same value as --text there).
+  Borders, tint and badge backgrounds do not change. The dark theme looks as it does now.
+inputs: []
+after: [C-004, C-012, C-023, C-354, C-378, C-379]
+provides: []
+read:
+  - web/src/graph/CellCard.tsx
+  - web/src/theme.css
+  - web/src/core/Icon.tsx
+allowed_paths:
+  - web/src/graph/CellCard.tsx
+  - web/src/theme.css
+  - web/src/graph/card_theme.test.tsx
+outputs:
+  - web/src/graph/CellCard.tsx
+  - web/src/theme.css
+  - web/src/graph/card_theme.test.tsx
+acceptance:
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: |-
+  StatusIcon takes no color: use Icon with STATUS_ICON[status] in the card. Do not define --owner-text or --status-text-* in the dark block. Add a test that fails without the change.

@@ -1,0 +1,32 @@
+id: C-403
+title: Color the plan boxes by state
+type: normal
+goal: |
+  Problem: every plan box (W-NNN) looks the same; the state is only small muted text.
+  Change in PlanRow.tsx: each box takes a tone, an icon (core/Icon.tsx) and a label colored by plan state, using the status colors of cells:
+  due = ready/play; writing and building = running/clock-running; needs_you = needs_human/alert-circle; waiting = needs_human/lock; sent_back = waiting/chevron-left; done = done/check.
+  Live states: background color-mix 10% of var(--st-<tone>) on var(--card), border that color at 53%; needs_you and waiting use the full color as border.
+  done and sent_back: background var(--surface), border var(--border), dashed for sent_back.
+  State label color: var(--status-text-<tone>, var(--st-<tone>)). The cell count goes on its own muted line, only when the plan has cells.
+  Add a short "Plan boxes" section with this state table to docs/panel-design.md.
+inputs: []
+after: [C-024, C-040, C-042, C-045, C-116, C-392, C-396]
+provides: []
+read:
+  - web/src/plans/PlanRow.tsx
+  - web/src/plans/plan_row.test.tsx
+  - web/src/core/Icon.tsx
+  - web/src/theme.css
+allowed_paths:
+  - web/src/plans/PlanRow.tsx
+  - web/src/plans/plan_row.test.tsx
+  - docs/panel-design.md
+outputs:
+  - web/src/plans/PlanRow.tsx
+  - web/src/plans/plan_row.test.tsx
+  - docs/panel-design.md
+acceptance:
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: |-
+  Color is never the only signal: keep the label text and add the icon. No red. Keep accessible names and the Start button. Add tests that fail without the change (tone per state, no tint on done and sent_back, count only with cells).
