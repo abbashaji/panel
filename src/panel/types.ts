@@ -144,6 +144,26 @@ export interface PanelState {
   inbox?: PanelInbox;
   /** the computed status view (src/status_view.ts); absent when it could not be computed */
   status?: StatusView;
+  /** one row per plan id (src/panel/plan_rows.ts); absent when there are none. Plans are not cells and are not counted. */
+  plans?: PanelPlanRow[];
+}
+
+export type PanelPlanState = "due" | "writing" | "needs_you" | "waiting" | "sent_back" | "building" | "done";
+
+export interface PanelPlanRow {
+  /** W-NNN */
+  id: string;
+  intent: string;
+  state: PanelPlanState;
+  continues?: boolean;
+  /** ids of the planned cells */
+  cells: string[];
+  /** planned cells that are merged, or replaced by merged cells */
+  merged: number;
+  /** the owner's note (sent_back) */
+  note?: string;
+  /** the planner's question (needs_you) */
+  question?: string;
 }
 
 export interface PanelInboxArtifact {
