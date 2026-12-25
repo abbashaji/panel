@@ -1,0 +1,22 @@
+id: C-387
+title: 'Trial: chats test their branch in their own sandbox'
+type: normal
+goal: |-
+  Create docs/v2/local-test-trial.md for the owner, with:
+  1. A paste-ready instruction for a task chat: after apply_changes, clone the branch cell/C-NNN of the repo into the chat's own sandbox (pull again after later commits), install dependencies, run the cell's acceptance commands exactly, read only the failures, fix, then submit_cell when they pass; use preflight if the chat cannot run code, cannot reach the repo, or a command needs a tool it lacks (for example dotnet). The gate stays the only verdict.
+  2. An empty table for five tasks: cell, green at the first gate run (yes/no), preflights used, rough time, notes.
+  3. The decision rule: keep it if most tasks pass the gate the first time and are not noticeably slower.
+  It works only for repos the sandbox can fetch without a secret; never paste a token into a chat.
+inputs: []
+after: []
+provides: []
+read:
+- docs/v2/lessons.md
+allowed_paths:
+- docs/v2/local-test-trial.md
+outputs:
+- docs/v2/local-test-trial.md
+acceptance:
+- cmd: test -f docs/v2/local-test-trial.md && grep -q 'submit_cell' docs/v2/local-test-trial.md && grep -q 'preflight' docs/v2/local-test-trial.md
+notes: |-
+  A trial only. Do not change the protocol text or any code.

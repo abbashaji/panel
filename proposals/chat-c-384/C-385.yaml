@@ -1,0 +1,58 @@
+id: C-385
+title: cell_help reads the right runs to tell whether main is red
+type: normal
+goal: |-
+  Why: redMain() in src/selfheal.ts reads cell-gate.yml runs on main. cell-gate runs only for pull requests, so a broken main is missed or an old broken-workflow run is reported.
+  Change: redMain() looks at completed runs on the main branch of (1) main-health.yml and (2) deploy-staging.yml, where only the job named 'build' counts (a failed 'deploy' job is NOT a red main; bot merges start only deploy-staging). The newest of those verdicts decides: failure or timed_out means red (return the run title), success means null. Ignore cancelled and skipped. Any API error or missing workflow returns null.
+  Add to GitHubApi: runJobs(repo, runId) -> {name, conclusion}[], implemented in src/github.ts and test/fakegh.ts. Stop using cell-gate.yml here.
+  Tests: red main-health; green main-health; red build job after a merge; failed deploy job with green build is not red; newer green overrides older red; old cell-gate failure on main is ignored.
+inputs: []
+after:
+- C-033
+- C-049
+- C-050
+- C-070
+- C-081
+- C-110
+- C-140
+- C-142
+- C-147
+- C-148
+- C-149
+- C-151
+- C-154
+- C-162
+- C-163
+- C-173
+- C-174
+- C-175
+- C-178
+- C-184
+- C-185
+- C-188
+- C-347
+provides:
+- GitHubApi.runJobs(repo, runId)
+read:
+- src/selfheal.ts
+- src/api.ts
+- src/github.ts
+- test/fakegh.ts
+- .github/workflows/main-health.yml
+- .github/workflows/deploy-staging.yml
+allowed_paths:
+- src/selfheal.ts
+- src/api.ts
+- src/github.ts
+- test/fakegh.ts
+- test/selfheal.test.ts
+- test/selfheal_classify.test.ts
+- test/selfheal_main.test.ts
+outputs:
+- src/selfheal.ts
+- test/selfheal_main.test.ts
+acceptance:
+- cmd: node --test test/selfheal_main.test.ts
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  Read src/selfheal.ts around redMain (about line 340) and src/github.ts around jobsProgress by line range. If an existing test sets up a red main through cell-gate.yml, update it to main-health.yml without removing its assertions.
