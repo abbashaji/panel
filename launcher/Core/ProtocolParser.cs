@@ -40,10 +40,13 @@ public static class ProtocolParser
     // ASCII-only on purpose (same meaning as a JavaScript \w).
     private static readonly Regex RepoRx = new(@"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}\z", RegexOptions.CultureInvariant);
     private static readonly Regex CellRx = new(@"^C-[0-9]{3,5}\z", RegexOptions.CultureInvariant);
+    // A cell (C-) or a plan (W-). Only start, open and what follows from them accept this.
+    private static readonly Regex StartIdRx = new(@"^[CW]-[0-9]{3,5}\z", RegexOptions.CultureInvariant);
     private static readonly Regex WhoRx = new(@"^[A-Za-z0-9_ .-]{1,40}\z", RegexOptions.CultureInvariant);
 
     public static bool IsValidRepo(string? s) => s is not null && RepoRx.IsMatch(s);
     public static bool IsValidCell(string? s) => s is not null && CellRx.IsMatch(s);
+    public static bool IsValidStartId(string? s) => s is not null && StartIdRx.IsMatch(s);
     public static bool IsValidWho(string? s) => s is not null && WhoRx.IsMatch(s);
 
     private static readonly Regex CodeRx = new(@"^[A-Za-z0-9_-]{16,64}\z", RegexOptions.CultureInvariant);
@@ -152,7 +155,7 @@ public static class ProtocolParser
         }
 
         var cell = values["cell"];
-        if (!IsValidCell(cell)) return ParseResult.Reject("invalid cell");
+        if (!IsValidStartId(cell)) return ParseResult.Reject("invalid cell");
         if (kind == CommandKind.Open)
         {
             return new ParseResult { Ok = true, Kind = kind, Repo = repo, Cell = cell };

@@ -11,7 +11,7 @@ public static class PromptBuilder
     public static string BuildPrompt(string repo, string cell)
     {
         if (!ProtocolParser.IsValidRepo(repo)) throw new ArgumentException("invalid repo", nameof(repo));
-        if (!ProtocolParser.IsValidCell(cell)) throw new ArgumentException("invalid cell", nameof(cell));
+        if (!ProtocolParser.IsValidStartId(cell)) throw new ArgumentException("invalid cell", nameof(cell));
         var r = Strip(repo);
         var c = Strip(cell);
         return "Repo: " + r + "\n"
@@ -42,7 +42,7 @@ public static class PromptBuilder
         if (!m.Success) return false;
         var r = m.Groups[1].Value;
         var c = m.Groups[2].Value;
-        if (!ProtocolParser.IsValidRepo(r) || !ProtocolParser.IsValidCell(c)) return false;
+        if (!ProtocolParser.IsValidRepo(r) || !ProtocolParser.IsValidStartId(c)) return false;
         repo = r;
         cell = c;
         return true;
@@ -52,7 +52,7 @@ public static class PromptBuilder
     public const string AutoSendSuffix = "&autosend=1";
 
     private static readonly Regex CellPromptRx = new(
-        @"^Repo: ([A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100})\nFollow BLUEPRINT\.md\.\nCall next_cell with repo and cell_id=(C-[0-9]{3,5}) \(reserved for me\)\.\nDo only that cell\. Begin your next message with the CLAIMED line\.\z",
+        @"^Repo: ([A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100})\nFollow BLUEPRINT\.md\.\nCall next_cell with repo and cell_id=([CW]-[0-9]{3,5}) \(reserved for me\)\.\nDo only that cell\. Begin your next message with the CLAIMED line\.\z",
         RegexOptions.CultureInvariant);
 
     private static readonly Regex EncodedRx = new(@"^[A-Za-z0-9\-_.~%]+\z", RegexOptions.CultureInvariant);
@@ -74,7 +74,7 @@ public static class PromptBuilder
         if (!m.Success) throw new ArgumentException("not a cell url", nameof(url));
         var repo = m.Groups[1].Value;
         var cell = m.Groups[2].Value;
-        if (!ProtocolParser.IsValidRepo(repo) || !ProtocolParser.IsValidCell(cell))
+        if (!ProtocolParser.IsValidRepo(repo) || !ProtocolParser.IsValidStartId(cell))
             throw new ArgumentException("not a cell url", nameof(url));
         if (!string.Equals(BuildUrl(repo, cell), url, StringComparison.Ordinal))
             throw new ArgumentException("not a cell url", nameof(url));
@@ -161,7 +161,7 @@ public static class PromptBuilder
         if (template is null) throw new ArgumentNullException(nameof(template));
         if (!ProtocolParser.IsValidRepo(repo)) throw new ArgumentException("invalid repo", nameof(repo));
         if (kind == PromptKind.Cell && cell is null) throw new ArgumentException("invalid cell", nameof(cell));
-        if (cell is not null && !ProtocolParser.IsValidCell(cell)) throw new ArgumentException("invalid cell", nameof(cell));
+        if (cell is not null && !ProtocolParser.IsValidStartId(cell)) throw new ArgumentException("invalid cell", nameof(cell));
         if (kind == PromptKind.Steward && string.IsNullOrEmpty(code)) throw new ArgumentException("missing code", nameof(code));
         return PlaceholderRx.Replace(template, m => m.Groups[1].Value switch
         {
