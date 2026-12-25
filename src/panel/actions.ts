@@ -333,7 +333,9 @@ export async function handlePanelAction(
     }
   }
   const cell = body.cell_id;
-  if (typeof cell !== "string" || !CELL_RE.test(cell)) return json(400, { error: "bad_cell_id" });
+  // Plan ids (W-NNN) are accepted by clear-feedback only.
+  const planClear = path === "/panel/api/clear-feedback" && typeof cell === "string" && /^W-\d{3,}$/.test(cell);
+  if (typeof cell !== "string" || !(CELL_RE.test(cell) || planClear)) return json(400, { error: "bad_cell_id" });
 
   try {
     if (isUnreserve) {
