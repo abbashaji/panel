@@ -20,11 +20,12 @@ const INTENT = "---\nid: I-001\nkind: intent\ntitle: A thing\n---\nDo a thing.\n
 const LONG = `node --test ${"x".repeat(400)}.test.ts`;
 const PLAN = `id: W-001\nkind: plan\nintent: I-001\ncontinues: true\nassumes: []\ncells:\n  - id: C-002\n    title: First\n    allowed_paths: [src/a.ts, src/b.ts]\n    acceptance:\n      - cmd: ${LONG}\n  - id: C-003\n    title: Second\n    after: [C-002]\n    allowed_paths: [src/c.ts]\n    acceptance:\n      - cmd: npm test\n`;
 
-async function view(plan: string | null, verdict?: "approve" | "reject", states: Record<string, string> = {}) {
+async function view(plan: string | null, verdict?: "approve" | "reject", states: Record<string, string> = {}, extra: Record<string, string> = {}) {
   const fake = new Fake();
   const record = async (id: string, target: string, text: string, kind: string, v: "approve" | "reject") =>
     serialiseApproval({ id, target, blob: await blobSha(text), kind, verdict: v, by: "owner", at: "2026-10-30T09:00:00Z", note: v === "approve" ? "" : "no" });
   const files: Record<string, string> = {
+    ...extra,
     "blueprint.yaml": KIT_FILES["blueprint.yaml"] as string,
     "intents/I-001.md": INTENT,
     "approvals/A-0001.yaml": await record("A-0001", "intents/I-001.md", INTENT, "intent", "approve"),
@@ -55,13 +56,21 @@ test("a plan that cannot be read in full cannot be approved", async () => {
 });
 
 test("plan due: no plan, rejected plan, next wave", async () => {
-  assert.deepEqual((await view(null))!.plan_due, [{ intent: "I-001", reason: "no_plan" }]);
-  assert.deepEqual((await view(PLAN, "reject"))!.plan_due, [{ intent: "I-001", reason: "rejected" }]);
+  assert.deepEqual((await view(null))!.plan_due, [{ intent: "I-001", reason: "no_plan", plan: "W-001" }]);
+  assert.deepEqual((await view(PLAN, "reject"))!.plan_due, [{ intent: "I-001", reason: "rejected", plan: "W-002" }]);
   assert.equal((await view(PLAN))?.plan_due, undefined);
   assert.equal((await view(PLAN, "approve", { "C-002": "done" }))?.plan_due, undefined);
   const due = (await view(PLAN, "approve", { "C-002": "done", "C-003": "done" }))!.plan_due!;
-  assert.deepEqual(due, [{ intent: "I-001", reason: "next_wave", after: "W-001" }]);
+  assert.deepEqual(due, [{ intent: "I-001", reason: "next_wave", after: "W-001", plan: "W-002" }]);
   assert.match(dueText(due[0]), /W-001 is merged/);
+});
+
+test("plan due: a superseded cell counts once its replacement is merged", async () => {
+  const cells = { "cells/C-003.yaml": "id: C-003\n", "cells/C-004.yaml": "id: C-004\nsupersedes: [C-003]\n" };
+  const states = { "C-002": "done", "C-003": "waiting" };
+  assert.equal((await view(PLAN, "approve", { ...states, "C-004": "ready" }, cells))?.plan_due, undefined);
+  const due = (await view(PLAN, "approve", { ...states, "C-004": "done" }, cells))!.plan_due;
+  assert.deepEqual(due, [{ intent: "I-001", reason: "next_wave", after: "W-001", plan: "W-002" }]);
 });
 
 test("hidden characters are shown", () => {

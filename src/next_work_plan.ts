@@ -13,7 +13,7 @@ import { mergedOf, short, type EngineOptions, type Loaded } from "./common.ts";
 import { parseIntent, type Intent } from "./intent.ts";
 import { HOLDER_TTL_SECONDS, holderKey } from "./next_work.ts";
 import { approversOf } from "./owner_actions.ts";
-import type { State } from "./plan.ts";
+import { superseders, type State } from "./plan.ts";
 import { parsePlan } from "./plan_bundle.ts";
 import { planDue, type PlanDuePlan, type PlanDueResult } from "./plan_due.ts";
 import { withProject } from "./project_block.ts";
@@ -80,7 +80,7 @@ export async function dueOf(api: GitHubApi, repo: string, opts: EngineOptions, s
     const status = n?.verdict === "approve" ? "approved" : n ? "rejected" : "proposed";
     plans.push({ id: r.plan.id, intent: r.plan.intent, continues: r.plan.continues, status, cellIds: r.plan.cells.map((c) => c.id), ...(status === "rejected" && n?.note ? { rejectNote: n.note } : {}) });
   }
-  const res = planDue({ acceptedIntentIds: [...intents.keys()], plans, mergedCellIds: [...mergedOf(snap)], existingCellIds: Object.keys(plan.cells) });
+  const res = planDue({ acceptedIntentIds: [...intents.keys()], plans, mergedCellIds: [...mergedOf(snap)], existingCellIds: Object.keys(plan.cells), supersededBy: superseders(plan.cells) });
   const intent = res ? intents.get(res.intent) : undefined;
   return res && intent ? { res, intent } : null;
 }

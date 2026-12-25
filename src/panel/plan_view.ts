@@ -4,6 +4,7 @@
 
 import { blobSha } from "../approvals.ts";
 import { parsePlan } from "../plan_bundle.ts";
+import { planDueAll, type PlanDuePlan } from "../plan_due.ts";
 import type { PanelPlan, PanelPlanCell, PanelPlanDue } from "./types.ts";
 
 const CELL_ID = /^C-\d{3,}$/;
@@ -63,19 +64,35 @@ const numberOf = (path: string) => Number(/(\d+)[.]yaml$/.exec(path)?.[1] ?? 0);
 const stemOf = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/[.]yaml$/, "");
 
 /** Empty when a live plan cannot be read: its intent is unknown, so nothing can be said. */
-export function planDueOf(intents: string[], plans: PlanFile[], cellStates: Record<string, string>): PanelPlanDue[] {
-  const live = plans.filter((p) => p.accepted || !p.refused);
-  if (live.some((p) => !p.plan)) return [];
-  const due: PanelPlanDue[] = [];
-  for (const intent of intents) {
-    const mine = live.filter((p) => p.plan!.intent === intent).sort((a, b) => numberOf(a.path) - numberOf(b.path));
-    const last = mine[mine.length - 1];
-    if (!last) {
-      const refused = plans.some((p) => p.refused && p.plan?.intent === intent);
-      due.push({ intent, reason: refused ? "rejected" : "no_plan" });
-    } else if (last.accepted && last.plan!.continues && last.plan!.cells.every((c) => ["done", "merged"].includes(cellStates[c.id]))) {
-      due.push({ intent, reason: "next_wave", after: stemOf(last.path) });
-    }
-  }
-  return due;
+export function planDueOf(
+  intents: string[],
+  plans: PlanFile[],
+  cellStates: Record<string, string>,
+  supersededBy: Record<string, string[]> = {},
+): PanelPlanDue[] {
+  if (plans.some((p) => (p.accepted || !p.refused) && !p.plan)) return [];
+  const known: PlanDuePlan[] = plans
+    .filter((p) => p.plan)
+    .sort((a, b) => numberOf(a.path) - numberOf(b.path))
+    .map((p) => ({
+      id: stemOf(p.path),
+      intent: p.plan!.intent,
+      continues: p.plan!.continues,
+      status: p.accepted ? "approved" : p.refused ? "rejected" : "proposed",
+      cellIds: p.plan!.cells.map((c) => c.id),
+    }));
+  const due = planDueAll({
+    acceptedIntentIds: intents,
+    plans: known,
+    mergedCellIds: Object.keys(cellStates).filter((c) => ["done", "merged"].includes(cellStates[c])),
+    existingCellIds: Object.keys(cellStates),
+    supersededBy,
+  });
+  return due.map((res, i): PanelPlanDue => {
+    const last = known.filter((p) => p.intent === res.intent).pop();
+    const claim = i === 0 ? { plan: res.planId } : {};
+    if (!last) return { intent: res.intent, reason: "no_plan", ...claim };
+    if (last.status === "rejected") return { intent: res.intent, reason: "rejected", ...claim };
+    return { intent: res.intent, reason: "next_wave", after: last.id, ...claim };
+  });
 }

@@ -175,6 +175,8 @@ export interface PanelPlanDue {
   reason: "no_plan" | "rejected" | "next_wave";
   /** the plan whose wave is complete (next_wave only) */
   after?: string;
+  /** the W id next_work would claim; first entry only */
+  plan?: string;
 }
 
 export interface PanelGenesisDue {

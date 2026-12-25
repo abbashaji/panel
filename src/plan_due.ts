@@ -16,6 +16,8 @@ export interface PlanDueInput {
   plans: PlanDuePlan[];
   mergedCellIds: string[];
   existingCellIds: string[];
+  /** superseders() of src/plan.ts: a superseded cell counts as merged when every replacement does */
+  supersededBy?: Record<string, string[]>;
 }
 
 export interface PlanDueResult {
@@ -42,7 +44,21 @@ function nextId(prefix: string, used: string[]): string {
 }
 
 export function planDue(input: PlanDueInput): PlanDueResult | null {
+  return planDueAll(input)[0] ?? null;
+}
+
+/** One entry per due intent, in id order. Only the first can be claimed. */
+export function planDueAll(input: PlanDueInput): PlanDueResult[] {
   const merged = new Set(input.mergedCellIds);
+  const sup = input.supersededBy ?? {};
+  const counts = (id: string, seen: Set<string> = new Set()): boolean => {
+    if (merged.has(id)) return true;
+    const by = sup[id];
+    if (!by?.length || seen.has(id)) return false;
+    const path = new Set(seen).add(id);
+    return by.every((x) => counts(x, path));
+  };
+  const out: PlanDueResult[] = [];
   const intents = [...input.acceptedIntentIds].sort(compareIds);
 
   for (const intent of intents) {
@@ -57,7 +73,7 @@ export function planDue(input: PlanDueInput): PlanDueResult | null {
       due = true;
       rejectNote = latest.rejectNote;
     } else if (latest.status === 'approved') {
-      due = latest.continues && latest.cellIds.every((c) => merged.has(c));
+      due = latest.continues && latest.cellIds.every((c) => counts(c));
     }
     if (!due) continue;
 
@@ -72,7 +88,7 @@ export function planDue(input: PlanDueInput): PlanDueResult | null {
       firstCellId: nextId('C', usedCells),
     };
     if (rejectNote !== undefined) result.rejectNote = rejectNote;
-    return result;
+    out.push(result);
   }
-  return null;
+  return out;
 }

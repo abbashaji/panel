@@ -171,6 +171,7 @@ export interface PanelPlanDue {
   intent: string;
   reason: "no_plan" | "rejected" | "next_wave";
   after?: string;
+  plan?: string;
 }
 export interface DecisionInForce {
   id: string;
