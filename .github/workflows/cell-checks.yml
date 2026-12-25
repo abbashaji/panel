@@ -155,6 +155,9 @@ jobs:
             if [ -f pyproject.toml ]; then python -m pip install -q -e . || echo "note: pip install -e . failed; continuing (pythonpath may cover it)"; fi
           fi
       - name: Acceptance command
+        # node --test prints only the failures and the totals, so the gate's short tail names what broke.
+        env:
+          NODE_OPTIONS: --test-reporter=${{ github.workspace }}/trusted/scripts/test-reporter.mjs --test-reporter-destination=stdout
         run: |
           node gate/engine/gate.ts --mode run-one \
             --check-file check/check.json --work work \
