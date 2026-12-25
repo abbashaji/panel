@@ -159,6 +159,8 @@ jobs:
         env:
           NODE_OPTIONS: --test-reporter=${{ github.workspace }}/trusted/scripts/test-reporter.mjs --test-reporter-destination=stdout
         run: |
+          # A command that picks its own reporter would clash with ours and fail to start, so it keeps its own.
+          if node -e 'process.exit(require("./check/check.json").cmds[${{ matrix.index }}].includes("--test-reporter") ? 0 : 1)'; then unset NODE_OPTIONS; fi
           node gate/engine/gate.ts --mode run-one \
             --check-file check/check.json --work work \
             --index ${{ matrix.index }} --result results/acc-${{ matrix.index }}.json
