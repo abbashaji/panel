@@ -1,0 +1,22 @@
+id: C-398
+title: "Document plan boxes and the owner steps"
+type: normal
+goal: |-
+  Why: contracts and release order must match the new behaviour.
+  Change: docs/panel-contracts.md: state.plans, sentBack, clear-feedback for W, next_cell for W, and W ids in start and open links. New docs/v2/owner-steps-plan-boxes.md with exact steps in this order: update the launcher on every PC (launcher/install.ps1), update the userscript to 1.2.0, then release the Worker with scripts/release.sh. Include one trial: a new test project, start W-001 from its box in a chosen browser, then clear one feedback. Say how to answer a plan's question: change the intent and approve it again, or clear the feedback and type the answer in the new chat.
+after: ["C-394", "C-396", "C-393", "C-000", "C-024", "C-026", "C-067", "C-069", "C-098", "C-099", "C-116"]
+read:
+  - "docs/panel-contracts.md"
+  - "docs/v2/release-v1.2.0-steps.md"
+  - "launcher/install.ps1"
+  - "launcher/build-install.ps1"
+  - "scripts/release.sh"
+allowed_paths:
+  - "docs/panel-contracts.md"
+  - "docs/v2/owner-steps-plan-boxes.md"
+outputs:
+  - "docs/panel-contracts.md"
+  - "docs/v2/owner-steps-plan-boxes.md"
+acceptance:
+  - cmd: "test -s docs/v2/owner-steps-plan-boxes.md"
+  - cmd: "grep -q \"W-001\" docs/v2/owner-steps-plan-boxes.md"

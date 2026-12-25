@@ -1,0 +1,26 @@
+id: C-393
+title: "Call dependency columns STEP, not WAVE"
+type: normal
+goal: |-
+  Why: 'WAVE 2' in the graph means dependency depth, but plans (W-002) and proposals also say wave.
+  Change: the column label, the timeline headings and aria labels, and the search palette say STEP / Step instead of WAVE / Wave. Text only: keep field and variable names. Proposal names are not touched.
+after: ["C-005", "C-007", "C-012", "C-013", "C-014", "C-018", "C-021", "C-023", "C-032", "C-040", "C-042", "C-045", "C-155", "C-180", "C-355", "C-375", "C-376", "C-381"]
+read:
+  - "web/src/graph/layout.ts"
+  - "web/src/table/Timeline.tsx"
+  - "web/src/shell/Palette.tsx"
+allowed_paths:
+  - "web/src/graph/layout.ts"
+  - "web/src/table/Timeline.tsx"
+  - "web/src/shell/Palette.tsx"
+  - "web/src/graph/layout.test.ts"
+  - "web/src/shell/palette.test.tsx"
+  - "web/src/table/filters.test.tsx"
+  - "web/src/graph/graph.test.tsx"
+outputs:
+  - "web/src/graph/layout.ts"
+  - "web/src/table/Timeline.tsx"
+  - "web/src/shell/Palette.tsx"
+acceptance:
+  - cmd: "npm --prefix web ci && npm --prefix web test"
+  - cmd: "npm --prefix web run build"

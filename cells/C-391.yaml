@@ -1,0 +1,45 @@
+id: C-391
+title: "Panel state lists plans"
+type: normal
+goal: |-
+  Why: the panel reads every plan file but sends only unapproved ones, so approved plans vanish.
+  Change: PanelState gets optional plans, built by a new pure module src/panel/plan_rows.ts. One row per W id:
+  { id, intent, state, continues?, cells: string[], merged: number, note?, question? }.
+  state is one of:
+  due (the id from the shared plan-due rule, no live claim; only the first due intent gets a row),
+  writing (branch plan/W-NNN has a live lease),
+  needs_you (its tip is feedback; question = the text),
+  waiting (plan on main without a verdict),
+  sent_back (newest verdict for this blob is reject or change; note = its note),
+  building (approved, not all planned cells satisfied),
+  done (approved, all satisfied, superseders count as in C-388).
+  Read a plan branch tip only for the due id (one branchCommits call). Absent when there are no rows. Rows must also appear in a repository with no cells. Plans are NOT added to cells or counts. Mirror the types in web/src/core/types.ts.
+after: ["C-390", "C-000", "C-002", "C-004", "C-012", "C-030", "C-035", "C-040", "C-041", "C-042", "C-045", "C-047", "C-053", "C-056", "C-077", "C-083", "C-086", "C-099", "C-101", "C-108", "C-110", "C-118", "C-119", "C-135", "C-137", "C-140", "C-142", "C-147", "C-148", "C-149", "C-151", "C-154", "C-155", "C-162", "C-163", "C-173", "C-174", "C-175", "C-178", "C-180", "C-184", "C-185", "C-188", "C-190", "C-351"]
+read:
+  - "src/panel/owner_view.ts"
+  - "src/panel/state.ts"
+  - "src/panel/types.ts"
+  - "src/plan_due.ts"
+  - "web/src/core/types.test.ts"
+allowed_paths:
+  - "src/panel/plan_rows.ts"
+  - "src/panel/owner_view.ts"
+  - "src/panel/state.ts"
+  - "src/panel/types.ts"
+  - "web/src/core/types.ts"
+  - "test/panel_plans.test.ts"
+  - "test/panel_state.test.ts"
+  - "test/panel_parity.test.ts"
+  - "test/panel_no_cells.test.ts"
+  - "test/plan_inbox.test.ts"
+outputs:
+  - "src/panel/plan_rows.ts"
+  - "src/panel/owner_view.ts"
+  - "src/panel/state.ts"
+  - "src/panel/types.ts"
+  - "web/src/core/types.ts"
+  - "test/panel_plans.test.ts"
+acceptance:
+  - cmd: "node --test test/panel_plans.test.ts"
+  - cmd: "npm ci && npx tsc --noEmit && npm test"
+  - cmd: "npm --prefix web ci && npm --prefix web test"

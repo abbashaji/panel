@@ -1,0 +1,35 @@
+id: C-394
+title: "Inbox shows sent-back items as sent back"
+type: normal
+goal: |-
+  Why: a rejected plan stays under 'Waiting for approval' with an Approve button and is counted in the badge.
+  Change: PanelInboxArtifact gets optional sentBack: { verdict: 'reject' | 'change', note }, taken from the newest approver verdict for the current blob (all kinds). The Inbox lists those under a 'Sent back' section with the note and no buttons, and the badge does not count them. A changed file has a new blob and waits again. In 'Plan due', the line for an intent whose row in state.plans is writing or needs_you says so and does not ask to start a planning chat.
+after: ["C-391", "C-000", "C-004", "C-012", "C-030", "C-035", "C-040", "C-041", "C-042", "C-045", "C-047", "C-053", "C-077", "C-083", "C-086", "C-099", "C-101", "C-108", "C-110", "C-118", "C-119", "C-135", "C-137", "C-140", "C-142", "C-147", "C-148", "C-149", "C-151", "C-154", "C-155", "C-162", "C-163", "C-173", "C-174", "C-175", "C-178", "C-180", "C-184", "C-185", "C-188", "C-190", "C-330", "C-343", "C-354", "C-356", "C-369"]
+read:
+  - "src/panel/owner_view.ts"
+  - "web/src/inbox/InboxSection.tsx"
+  - "web/src/inbox/InboxLauncher.tsx"
+  - "web/src/inbox/plan_model.ts"
+allowed_paths:
+  - "src/panel/owner_view.ts"
+  - "src/panel/types.ts"
+  - "web/src/core/types.ts"
+  - "web/src/inbox/InboxSection.tsx"
+  - "web/src/inbox/InboxLauncher.tsx"
+  - "web/src/inbox/plan_model.ts"
+  - "test/inbox_sent_back.test.ts"
+  - "test/plan_inbox.test.ts"
+  - "web/src/inbox/inbox.test.tsx"
+outputs:
+  - "src/panel/owner_view.ts"
+  - "src/panel/types.ts"
+  - "web/src/core/types.ts"
+  - "web/src/inbox/InboxSection.tsx"
+  - "web/src/inbox/InboxLauncher.tsx"
+  - "web/src/inbox/plan_model.ts"
+  - "test/inbox_sent_back.test.ts"
+acceptance:
+  - cmd: "node --test test/inbox_sent_back.test.ts"
+  - cmd: "npm ci && npx tsc --noEmit && npm test"
+  - cmd: "npm --prefix web ci && npm --prefix web test"
+  - cmd: "npm --prefix web run build"
