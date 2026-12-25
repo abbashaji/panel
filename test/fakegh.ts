@@ -37,6 +37,7 @@ export class FakeGitHub implements GitHubApi {
   runs: (RunRef & { workflow: string })[] = [];
   artifacts = new Map<number, string>(); // run id -> output.log
   jobs = new Map<number, { done: number; total: number }>();
+  jobLists = new Map<number, { name: string; conclusion: string | null }[]>(); // run id -> jobs, for runJobs
   dispatched: { workflow: string; ref: string; inputs: Record<string, string> }[] = [];
   calls: string[] = [];
   callCounts: Record<string, number> = {}; // calls per GitHubApi method
@@ -423,6 +424,11 @@ export class FakeGitHub implements GitHubApi {
 
   async jobsProgress(_repo: string, runId: number) {
     return this.jobs.get(runId) ?? { done: 0, total: 0 };
+  }
+
+  async runJobs(_repo: string, runId: number) {
+    this.maybeFail("runJobs");
+    return this.jobLists.get(runId) ?? [];
   }
 
   async artifactText(_repo: string, runId: number) {

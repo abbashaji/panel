@@ -104,6 +104,8 @@ export interface GitHubApi {
   /** Re-run only the failed jobs of a workflow run (the merge step of a gate whose checks passed). */
   rerunFailed(repo: string, runId: number): Promise<void>;
   jobsProgress(repo: string, runId: number): Promise<{ done: number; total: number }>;
+  /** Jobs of the latest attempt of a run; conclusion is null while a job has none. Throws ApiError when they cannot be read. */
+  runJobs(repo: string, runId: number): Promise<{ name: string; conclusion: string | null }[]>;
   artifactText(repo: string, runId: number, artifact: string, file: string): Promise<string | null>;
   findPr(repo: string, branch: string): Promise<PrRef | null>; // newest PR from this branch, any state
   createPr(repo: string, args: { title: string; head: string; base: string; body: string }): Promise<PrRef>;
