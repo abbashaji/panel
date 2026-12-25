@@ -1,0 +1,57 @@
+id: C-384
+title: Test reporter that names every failing test
+type: normal
+goal: |-
+  Why: the gate keeps only the last lines of test output, so agents see passing tests and a fail count, not the failure.
+  Change: create scripts/test-reporter.mjs, a custom reporter for node --test, with exactly the source below.
+  Create test/test_reporter.test.ts. It writes small temporary test files and runs node --test with --test-reporter=scripts/test-reporter.mjs on them in a child process. Assert the output for: a failed assert.equal (file, test name, got and want), a file with a bad import (the module-not-found error is shown), and an all-passing file (ends '0 failed, N passed').
+
+  SOURCE:
+  // Prints only what failed. The gate keeps the last lines of output, so failures and totals go last.
+  export default async function* (source) {
+    const bad = [], err = {}; let pass = 0;
+    for await (const e of source) {
+      const d = e.data ?? {};
+      if (e.type === 'test:stderr') { (err[String(d.file).split('/').slice(-2).join('/')] ??= []).push(d.message); continue; }
+      if (e.type === 'test:pass') pass++;
+      if (e.type !== 'test:fail' || d.details?.error?.failureType === 'subtestsFailed') continue;
+      const x = d.details.error;
+      const file = d.file?.split('/').slice(-2).join('/');
+      let why = String(x.cause?.message ?? x.message).split('\n')[0];
+      if (why === 'test failed') why = (err[file] ?? []).join('').split('\n').filter((l) => /Error|Cannot/.test(l))[0] ?? why;
+      const vals = typeof x.cause === 'object' && x.cause && 'expected' in x.cause ? ` (got ${JSON.stringify(x.cause.actual)}, want ${JSON.stringify(x.cause.expected)})` : '';
+      bad.push(`FAILED ${file} :: ${d.name} :: ${(why + vals).slice(0, 200)}`);
+    }
+    yield [...bad.slice(0, 12), `${bad.length} failed, ${pass} passed`].join('\n') + '\n';
+  }
+inputs: []
+after:
+- C-142
+- C-151
+- C-162
+- C-163
+- C-173
+- C-174
+- C-175
+- C-178
+- C-184
+- C-185
+- C-188
+provides:
+- 'scripts/test-reporter.mjs: node --test reporter that prints only failures and totals'
+read:
+- .github/workflows/cell-checks.yml
+- engine/gate_core.ts
+allowed_paths:
+- scripts/test-reporter.mjs
+- test/test_reporter.test.ts
+outputs:
+- scripts/test-reporter.mjs
+- test/test_reporter.test.ts
+acceptance:
+- cmd: node --test test/test_reporter.test.ts
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  In the child process, delete NODE_TEST_CONTEXT and NODE_OPTIONS from env, or the nested runner behaves differently. Put temporary files in os.tmpdir().
+  Do not edit .github/. Owner step AFTER this cell merges (not part of the cell): in .github/workflows/cell-checks.yml, step 'Acceptance command', add
+  env: NODE_OPTIONS: --test-reporter=${{ github.workspace }}/trusted/scripts/test-reporter.mjs --test-reporter-destination=stdout
