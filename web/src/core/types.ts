@@ -169,6 +169,7 @@ export interface PanelInboxArtifact {
   id: string;
   title?: string;
   plan?: PanelPlan;
+  sentBack?: { verdict: "reject" | "change"; note: string };
 }
 export interface PanelPlanCell {
   id: string;

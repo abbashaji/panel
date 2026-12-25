@@ -4,6 +4,7 @@ import { usePanel } from "../core/store";
 import InboxSection from "./InboxSection";
 import NewProject from "./NewProject";
 import ProjectsPage from "./ProjectsPage";
+import { waitingCount } from "./plan_model";
 import StatusSection from "./StatusSection";
 import TeamPage from "./TeamPage";
 import { btnClass, btnStyle, KeyField } from "./ui";
@@ -51,7 +52,7 @@ export default function InboxLauncher() {
   const [adminKey, setAdminKey] = useState("");
 
   const inbox = state?.inbox;
-  const waiting = Object.values(inbox?.artifacts ?? {}).reduce((n, l) => n + l.length, 0) + (inbox?.pending_gate ? 1 : 0) + (inbox?.plan_due?.length ?? 0) + (inbox?.genesis_due ? 1 : 0);
+  const waiting = waitingCount(inbox);
   const shared = { repo: panel.repo, adminKey, onBadKey: () => setAdminKey(""), notify: panel.toast };
 
   return (
@@ -76,7 +77,7 @@ export default function InboxLauncher() {
               <KeyField label={"Admin key for approvals, the invite list and new projects (kept in this tab's memory only)"} value={adminKey} onChange={setAdminKey} />
             </div>
           )}
-          {tab === "Inbox" && <InboxSection key={panel.repo} inbox={inbox} {...shared} onDone={() => void panel.refresh().catch(() => {})} />}
+          {tab === "Inbox" && <InboxSection key={panel.repo} inbox={inbox} plans={state?.plans} {...shared} onDone={() => void panel.refresh().catch(() => {})} />}
           {tab === "Status" && <StatusSection status={state?.status} />}
           {tab === "Team" && <TeamPage key={panel.repo} {...shared} />}
           {tab === "Projects" && <ProjectsPage adminKey={shared.adminKey} onBadKey={shared.onBadKey} notify={shared.notify} />}

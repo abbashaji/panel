@@ -1,9 +1,9 @@
 import { useState } from "react";
-import type { PanelInbox, PanelInboxArtifact, PendingGate } from "../core/types";
+import type { PanelInbox, PanelInboxArtifact, PanelPlanRow, PendingGate } from "../core/types";
 import { failure, ownerPost, thrown } from "./api";
 import { genesisNote, genesisText, startPath } from "./genesis_model";
 import PlanItem from "./PlanItem";
-import { dueText, isPlan } from "./plan_model";
+import { activeRow, dueText, isPlan } from "./plan_model";
 import { btnClass, btnStyle, fieldClass, fieldStyle, KeyField, muted, Section, type Notify } from "./ui";
 
 interface Common {
@@ -116,8 +116,10 @@ function Gate({ gate, repo, notify, onDone }: Common & { gate: PendingGate }) {
   );
 }
 
-export default function InboxSection({ inbox, ...p }: Common & KeyProps & { inbox?: PanelInbox }) {
-  const groups = Object.entries(inbox?.artifacts ?? {}).filter(([, items]) => items.length > 0);
+export default function InboxSection({ inbox, plans, ...p }: Common & KeyProps & { inbox?: PanelInbox; plans?: PanelPlanRow[] }) {
+  const all = Object.entries(inbox?.artifacts ?? {});
+  const groups = all.map(([kind, items]) => [kind, items.filter((i) => !i.sentBack)] as const).filter(([, items]) => items.length > 0);
+  const sentBack = all.flatMap(([kind, items]) => items.filter((i) => i.sentBack).map((item) => ({ kind, item })));
   const decisions = inbox?.decisions_in_force ?? [];
   if (!inbox) return <p style={muted}>Nothing waits for you.</p>;
   const due = inbox.plan_due ?? [];
@@ -142,12 +144,14 @@ export default function InboxSection({ inbox, ...p }: Common & KeyProps & { inbo
         <Section title="Plan due">
           <ul className="m-0 list-none p-0 text-[12.5px]">
             {due.map((d) => (
-              <li key={d.intent}>{dueText(d)}</li>
+              <li key={d.intent}>{dueText(d, plans)}</li>
             ))}
           </ul>
-          <p className="m-0 mt-1 text-[12px]" style={muted}>
-            Start a planning chat to write it.
-          </p>
+          {due.some((d) => !activeRow(d, plans)) && (
+            <p className="m-0 mt-1 text-[12px]" style={muted}>
+              Start a planning chat to write it.
+            </p>
+          )}
         </Section>
       )}
       {groups.length > 0 && (
@@ -155,6 +159,26 @@ export default function InboxSection({ inbox, ...p }: Common & KeyProps & { inbo
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {groups.flatMap(([kind, items]) => items.map((item) =>
               isPlan(kind, item) ? <PlanItem key={`${item.path}@${item.blob}`} kind={kind} item={item} repo={p.repo} notify={p.notify} onDone={p.onDone} /> : <Item key={`${item.path}@${item.blob}`} kind={kind} item={item} {...p} />,
+            ))}
+          </ul>
+        </Section>
+      )}
+      {sentBack.length > 0 && (
+        <Section title="Sent back">
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {sentBack.map(({ kind, item }) => (
+              <li key={item.path} aria-label={item.id} className="rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
+                <div className="text-[13px] font-semibold">
+                  {item.id} {item.title}
+                </div>
+                <div className="mono break-all text-[11.5px]" style={muted}>
+                  {kind}: {item.path}
+                </div>
+                <p className="m-0 mt-1 whitespace-pre-wrap break-words text-[12px]">
+                  {item.sentBack!.verdict === "reject" ? "Rejected" : "Change asked"}
+                  {item.sentBack!.note ? `: ${item.sentBack!.note}` : ""}
+                </p>
+              </li>
             ))}
           </ul>
         </Section>

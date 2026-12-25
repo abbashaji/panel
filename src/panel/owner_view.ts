@@ -216,12 +216,15 @@ export async function ownerViewOf(
     for (const p of proposed.slice(0, LIST_MAX)) {
       const kind = kindOf.get(p)!;
       const title = contents[p] === undefined ? "" : titleOf(p, contents[p]);
+      const who = approvers.length ? approvers : DEFAULT_APPROVERS;
+      const newest = approvals.filter((a) => a.target === p && a.blob === files[p] && who.includes(a.by)).pop();
       (artifacts[kind] ??= []).push({
         path: p,
         blob: files[p],
         id: p.slice(p.lastIndexOf("/") + 1).replace(/[.](md|ya?ml)$/, ""),
         ...(title ? { title } : {}),
         ...(plans.has(p) ? { plan: plans.get(p)! } : {}),
+        ...(newest && newest.verdict !== "approve" ? { sentBack: { verdict: newest.verdict, note: newest.note } } : {}),
       });
     }
     const inbox: PanelInbox = {
