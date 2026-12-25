@@ -1,0 +1,112 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { useState } from "react";
+import { clearFeedback } from "../core/api";
+import { usePanel } from "../core/store";
+import type { PanelPlanRow, PanelPlanState } from "../core/types";
+import { visible } from "../inbox/plan_model";
+import { btnClass, btnStyle, KeyField, muted } from "../inbox/ui";
+
+const LABEL: Record<PanelPlanState, string> = {
+  due: "Ready to plan",
+  writing: "Being written",
+  needs_you: "Needs you",
+  waiting: "Waiting for approval",
+  sent_back: "Sent back",
+  building: "Building",
+  done: "Done",
+};
+
+const surface = { background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" };
+
+function Details({ plan }: { plan: PanelPlanRow }) {
+  const { repo, toast, refresh } = usePanel();
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function clear() {
+    const typed = key;
+    setKey("");
+    setBusy(true);
+    try {
+      const a = await clearFeedback(repo, plan.id, typed);
+      toast(a.text || `Cleared feedback on ${plan.id}.`, "success");
+      await refresh();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Clear feedback failed.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const facts: [string, string | undefined][] = [
+    ["Intent", plan.intent],
+    ["State", LABEL[plan.state]],
+    ["Cells", plan.cells.length ? plan.cells.join(", ") : "None yet"],
+    ["Continues", plan.continues === undefined ? undefined : plan.continues ? "Another wave follows this one." : "This is the last wave."],
+    ["Note", plan.note],
+    ["Question", plan.question],
+  ];
+  return (
+    <>
+      <dl className="m-0 text-[13px]">
+        {facts.map(([name, value]) =>
+          value ? (
+            <div key={name} className="mt-2">
+              <dt className="text-[11.5px]" style={muted}>
+                {name}
+              </dt>
+              <dd className="m-0 whitespace-pre-wrap break-words">{visible(value)}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      {plan.state === "needs_you" && (
+        <div className="mt-3">
+          <KeyField label={`Admin key for ${plan.id} (typed every time)`} value={key} onChange={setKey} />
+          <button type="button" className={`${btnClass} mt-2`} style={btnStyle} disabled={busy || !key} onClick={() => void clear()}>
+            Clear feedback
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** One box per plan, above the main view. Plans are not graph nodes. */
+export default function PlanRow() {
+  const { state } = usePanel();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const plans = [...(state?.plans ?? [])].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  if (!plans.length) return null;
+  const open = plans.find((p) => p.id === openId);
+  return (
+    <section aria-label="Plans" className="shrink-0 border-b" style={{ borderColor: "var(--border)" }}>
+      <ul className="m-0 flex list-none gap-2 overflow-x-auto p-2">
+        {plans.map((p) => (
+          <li key={p.id} className="shrink-0">
+            <button type="button" aria-haspopup="dialog" onClick={() => setOpenId(p.id)} className="w-48 cursor-pointer rounded-lg border p-2 text-left text-[12px]" style={surface}>
+              <span className="mono block font-semibold">{p.id}</span>
+              <span className="block truncate">{visible(p.intent)}</span>
+              <span className="block" style={muted}>
+                {LABEL[p.state]}
+                {p.cells.length > 0 && ` · ${p.merged}/${p.cells.length} cells`}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Dialog.Root open={!!open} onOpenChange={(o) => !o && setOpenId(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="modal-overlay fixed inset-0 z-[var(--z-overlay)]" style={{ background: "var(--scrim)" }} />
+          <Dialog.Content aria-describedby={undefined} className="modal-content fixed inset-x-4 top-[10vh] z-[var(--z-dialog)] mx-auto max-h-[80vh] max-w-md overflow-y-auto rounded-lg border p-4" style={surface}>
+            <Dialog.Title className="m-0 text-[14px] font-bold">Plan {open?.id}</Dialog.Title>
+            {open && <Details key={open.id} plan={open} />}
+            <Dialog.Close className={`${btnClass} mt-3`} style={btnStyle}>
+              Close
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </section>
+  );
+}
