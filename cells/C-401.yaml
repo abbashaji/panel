@@ -1,0 +1,54 @@
+id: C-401
+title: Task chats test in their own sandbox and never submit on a red preflight
+type: normal
+goal: |-
+  Why: task chats are only told about preflight, so every check runs twice; 3 gate runs on December 25 repeated a red preflight.
+  Change src/protocol.ts:
+  1. In RULES add this line:
+  - Testing: if you can run code and fetch the repo without a secret, after apply_changes clone your cell branch into your sandbox (pull after later commits), run the acceptance commands and fix failures there.
+  2. In RULES replace the preflight line with:
+  - preflight(id) dry-runs CI on your branch: use it only when you cannot test locally. Read ci_result once later; never poll in a loop. Never submit_cell while your latest preflight is red.
+  3. In RULES, in the Finish line, change 'so preflight, then fix' to 'so test locally (else preflight), then fix'.
+  4. In SERVER_INSTRUCTIONS replace 'You never run git or scripts; you only call these tools. ' with 'You write and submit only through these tools; you may run git and tests in your own sandbox to check your branch. '
+  Add test/protocol_local_test.test.ts asserting each of the four changes.
+inputs: []
+after:
+- C-034
+- C-052
+- C-061
+- C-076
+- C-114
+- C-142
+- C-147
+- C-148
+- C-149
+- C-151
+- C-154
+- C-162
+- C-163
+- C-173
+- C-174
+- C-175
+- C-178
+- C-184
+- C-185
+- C-188
+provides: []
+read:
+- src/protocol.ts
+- test/selfheal_tools.test.ts
+allowed_paths:
+- src/protocol.ts
+- test/protocol_local_test.test.ts
+- test/protocol_echo.test.ts
+- test/protocol_warning.test.ts
+- test/resume_know.test.ts
+- test/selfheal_tools.test.ts
+outputs:
+- src/protocol.ts
+- test/protocol_local_test.test.ts
+acceptance:
+- cmd: node --test test/protocol_local_test.test.ts
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  Change no other rule. Do not remove assertions from existing tests. Never tell a chat to use a token. BLUEPRINT.md is protected: do not edit it (the owner updates it).
