@@ -31,8 +31,8 @@ export default function Timeline() {
   return (
     <div className="h-full overflow-y-auto p-4">
       {waves.map(([wave, cells]) => (
-        <section key={wave} aria-label={`Wave ${wave}`} className="mb-6">
-          <h3 className="mb-2 text-sm font-semibold">Wave {wave}</h3>
+        <section key={wave} aria-label={`Step ${wave}`} className="mb-6">
+          <h3 className="mb-2 text-sm font-semibold">Step {wave}</h3>
           <ul className="flex flex-wrap gap-2">
             {cells.map((c) => (
               <li key={c.id}>

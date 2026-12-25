@@ -154,7 +154,7 @@ export function layoutCells(cells: PanelCell[], bottleneckId: string | null = nu
     .map(([wave, ns]) => {
       const x = Math.min(...ns.map((n) => n.x));
       const right = Math.max(...ns.map((n) => n.x + n.width));
-      return { wave, label: `WAVE ${wave}`, count: ns.length, x, y: top - WAVE_LABEL_GAP, width: right - x };
+      return { wave, label: `STEP ${wave}`, count: ns.length, x, y: top - WAVE_LABEL_GAP, width: right - x };
     });
 
   return { nodes, edges: [...edgeMap.values()], waves };
