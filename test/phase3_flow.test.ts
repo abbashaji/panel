@@ -94,7 +94,7 @@ function gate(planText: string) {
 test("intent -> plan item -> gate -> Approve -> next plan due when the wave merges", async () => {
   // 1. hand-written, accepted intent and no plan: a plan is due
   const fake = await repoWith();
-  assert.deepEqual((await inbox(fake, { "C-001": "done" })).plan_due, [{ intent: "I-001", reason: "no_plan" }]);
+  assert.deepEqual((await inbox(fake, { "C-001": "done" })).plan_due, [{ intent: "I-001", reason: "no_plan", plan: "W-001" }]);
 
   // 2. the plan a fresh chat proposes passes the plan gate
   const g = gate(plan());
@@ -119,7 +119,7 @@ test("intent -> plan item -> gate -> Approve -> next plan due when the wave merg
 
   // 5. wave still running: nothing due; wave merged: the next plan is due
   assert.equal((await inbox(fake, { "C-001": "done" }))?.plan_due, undefined);
-  assert.deepEqual((await inbox(fake, { "C-001": "done", "C-002": "done" }))?.plan_due, [{ intent: "I-001", reason: "next_wave", after: "W-001" }]);
+  assert.deepEqual((await inbox(fake, { "C-001": "done", "C-002": "done" }))?.plan_due, [{ intent: "I-001", reason: "next_wave", after: "W-001", plan: "W-002" }]);
 });
 
 test("a plan assuming an unaccepted decision is refused by the gate and by Approve", async () => {

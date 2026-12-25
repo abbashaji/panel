@@ -5,7 +5,7 @@
 // ==UserScript==
 // @name         Blueprint auto-send
 // @namespace    blueprint
-// @version      1.1.0
+// @version      1.2.0
 // @description  Clicks Send for a strictly matched Blueprint launcher prompt on claude.ai/new
 // @match        https://claude.ai/new*
 // @run-at       document-idle
@@ -41,7 +41,7 @@
 
   // Exactly the launcher cell template (launcher/Core/PromptBuilder.cs BuildPrompt),
   // compared after whitespace normalisation. Nothing else is ever sent.
-  var TEMPLATE = /^Repo: ([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+) Follow BLUEPRINT\.md\. Call next_cell with repo and cell_id=(C-\d{3,}) \(reserved for me\)\. Do only that cell\. Begin your next message with the CLAIMED line\.$/;
+  var TEMPLATE = /^Repo: ([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+) Follow BLUEPRINT\.md\. Call next_cell with repo and cell_id=([CW]-\d{3,}) \(reserved for me\)\. Do only that cell\. Begin your next message with the CLAIMED line\.$/;
   var REPO_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
   var api = {};
@@ -49,7 +49,7 @@
   var memTab = false;
 
   // ---- diagnostics: one console.info line per decision, never prompt, q or repo names ----
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var LOG_PREFIX = '[blueprint-autosend]';
   var lastDecision = 'not run yet';
   var ctx = { marker: false, template: false, allowed: 0 };

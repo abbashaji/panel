@@ -63,6 +63,36 @@ describe('blueprint-autosend userscript', () => {
     expect(api.matchTemplate(prompt('a.b_c-d/e.f', 'C-1234'))).toEqual({ repo: 'a.b_c-d/e.f', cell: 'C-1234' });
   });
 
+  it('accepts the same template with a plan (W) id', () => {
+    api = load();
+    expect(api.matchTemplate(prompt(REPO, 'W-007'))).toEqual({ repo: REPO, cell: 'W-007' });
+    expect(api.matchTemplate(prompt(REPO, 'W-1234'))).toEqual({ repo: REPO, cell: 'W-1234' });
+  });
+
+  it('rejects any other id form', () => {
+    api = load();
+    for (const id of ['W-65', 'w-065', 'c-065', 'I-065', 'CW-065', '[-065', 'W065', 'W-06a']) {
+      expect(api.matchTemplate(prompt(REPO, id))).toBeNull();
+    }
+  });
+
+  it('sends a plan prompt once', () => {
+    api = load();
+    const { click } = buildDom(prompt(REPO, 'W-007'));
+    setUrl(prompt(REPO, 'W-007'));
+    expect(api.start().status).toBe('waiting');
+    vi.advanceTimersByTime(1000);
+    expect(bannerText()).toContain('Blueprint is sending W-007 in 3s');
+    vi.advanceTimersByTime(3000);
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports version 1.2.0', () => {
+    api = load();
+    expect(api.version).toBe('1.2.0');
+    expect(/^\/\/ @version\s+(\S+)/m.exec(src)![1]).toBe('1.2.0');
+  });
+
   it('rejects the steward prompt', () => {
     api = load();
     setUrl(STEWARD);
