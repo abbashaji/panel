@@ -1,0 +1,30 @@
+id: C-405
+title: Open the Inbox from a plan box that waits for approval
+type: normal
+goal: |
+  Problem: the details popup of a plan in state waiting ("Waiting for approval") has no way to reach the Inbox where it is approved.
+  Change: the popup of a waiting plan gets a button "Open in Inbox". It closes the popup and opens the owner dialog of InboxLauncher on its Inbox tab.
+  New core/openInbox.ts: a window event name plus openInbox() that dispatches it; InboxLauncher listens while mounted. Other states get no button.
+inputs: []
+after: [C-330, C-343, C-354, C-356, C-369, C-392, C-394, C-396, C-403]
+provides: []
+read:
+  - web/src/plans/PlanRow.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/core/Modal.tsx
+  - web/src/core/modal.test.tsx
+allowed_paths:
+  - web/src/plans/PlanRow.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/core/openInbox.ts
+  - web/src/plans/open_inbox.test.tsx
+outputs:
+  - web/src/plans/PlanRow.tsx
+  - web/src/inbox/InboxLauncher.tsx
+  - web/src/core/openInbox.ts
+  - web/src/plans/open_inbox.test.tsx
+acceptance:
+  - cmd: npm --prefix web ci && npm --prefix web test
+  - cmd: npm --prefix web ci && npm --prefix web run build
+notes: |-
+  InboxLauncher.tsx must contain no hex colors (modal.test.tsx). Closing the Inbox must return focus to the plan box, not to the removed button: Modal returns focus to the element focused when it opens. The admin key stays where it is. Add a test that fails without the change.
