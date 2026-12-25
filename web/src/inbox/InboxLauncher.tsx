@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Modal from "../core/Modal";
+import { OPEN_INBOX_EVENT } from "../core/openInbox";
 import { usePanel } from "../core/store";
 import InboxSection from "./InboxSection";
 import NewProject from "./NewProject";
@@ -50,6 +51,15 @@ export default function InboxLauncher() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Inbox");
   const [adminKey, setAdminKey] = useState("");
+
+  useEffect(() => {
+    const show = () => {
+      setTab("Inbox");
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_INBOX_EVENT, show);
+    return () => window.removeEventListener(OPEN_INBOX_EVENT, show);
+  }, []);
 
   const inbox = state?.inbox;
   const waiting = waitingCount(inbox);
