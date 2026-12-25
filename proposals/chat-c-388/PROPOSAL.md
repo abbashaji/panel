@@ -1,0 +1,17 @@
+# Plan boxes: see and start plans like cells
+
+Final: yes
+
+| id | title | depends on | outputs |
+|---|---|---|---|
+| C-388 | One plan-due rule for next_work and the panel | C-000, C-004, C-012, C-030, C-035, C-040, C-041, C-042, C-045, C-047, C-053, C-077, C-083, C-086, C-099, C-101, C-108, C-110, C-118, C-119, C-135, C-137, C-140, C-142, C-147, C-148, C-149, C-151, C-15 | src/plan_due.ts, src/panel/plan_view.ts, test/plan_due_shared.test.ts |
+| C-389 | Plans honour release and feedback | C-388, C-000, C-001, C-003, C-030, C-034, C-035, C-052, C-061, C-069, C-076, C-077, C-099, C-109, C-113, C-114, C-136, C-142, C-147, C-148, C-149, C-151, C-153, C-154, C-162, C-163, C-173, C-174, C-17 | src/next_work_plan.ts, src/tools.ts, src/panel/actions.ts, test/plan_lifecycle.test.ts |
+| C-390 | next_cell can claim a named plan | C-389, C-001, C-034, C-052, C-061, C-076, C-109, C-113, C-114, C-142, C-147, C-148, C-149, C-151, C-153, C-154, C-162, C-163, C-173, C-174, C-175, C-178, C-184, C-185, C-188, C-300, C-310, C-347, C-34 | src/tools.ts, src/next_work_plan.ts, test/next_cell_plan.test.ts |
+| C-391 | Panel state lists plans | C-390, C-000, C-002, C-004, C-012, C-030, C-035, C-040, C-041, C-042, C-045, C-047, C-053, C-056, C-077, C-083, C-086, C-099, C-101, C-108, C-110, C-118, C-119, C-135, C-137, C-140, C-142, C-147, C-14 | src/panel/plan_rows.ts, src/panel/owner_view.ts, src/panel/state.ts, src/panel/types.ts, web/src/core/types.ts, test/panel_plans.test.ts |
+| C-392 | Show a plan row above the graph | C-391, C-004, C-011, C-012, C-013, C-031, C-036, C-040, C-042, C-043, C-045, C-079, C-080, C-100, C-111, C-118, C-121, C-137, C-138, C-155, C-180, C-356, C-364, C-374, C-375, C-380 | web/src/plans/PlanRow.tsx, web/src/App.tsx, web/src/plans/plan_row.test.tsx |
+| C-393 | Call dependency columns STEP, not WAVE | C-005, C-007, C-012, C-013, C-014, C-018, C-021, C-023, C-032, C-040, C-042, C-045, C-155, C-180, C-355, C-375, C-376, C-381 | web/src/graph/layout.ts, web/src/table/Timeline.tsx, web/src/shell/Palette.tsx |
+| C-394 | Inbox shows sent-back items as sent back | C-391, C-000, C-004, C-012, C-030, C-035, C-040, C-041, C-042, C-045, C-047, C-053, C-077, C-083, C-086, C-099, C-101, C-108, C-110, C-118, C-119, C-135, C-137, C-140, C-142, C-147, C-148, C-149, C-15 | src/panel/owner_view.ts, src/panel/types.ts, web/src/core/types.ts, web/src/inbox/InboxSection.tsx, web/src/inbox/InboxLauncher.tsx, web/src/inbox/plan_model.ts, test/inbox_sent_back.test.ts |
+| C-395 | Launcher starts plan ids | C-008, C-009, C-016, C-022, C-025, C-026, C-027, C-028, C-037, C-038, C-063, C-064, C-075, C-078, C-090, C-091, C-092, C-095, C-096, C-102, C-103, C-104, C-106, C-107 | launcher/Core/ProtocolParser.cs, launcher/Core/PromptBuilder.cs, launcher/Core/PromptPolicy.cs, launcher/Core/CellRecords.cs |
+| C-396 | Start button on a ready plan box | C-392, C-395, C-397, C-010, C-012, C-023, C-029, C-032, C-039, C-040, C-042, C-044, C-045, C-074, C-079, C-080, C-100, C-118, C-119, C-155, C-180 | web/src/launch/index.tsx, web/src/launch/protocol.ts, web/src/plans/PlanRow.tsx, web/src/plans/plan_start.test.tsx |
+| C-397 | Auto-send accepts the plan prompt | C-010, C-012, C-040, C-042, C-045, C-065, C-066, C-068, C-097, C-116, C-155, C-180, C-379 | web/public/blueprint-autosend.user.js, web/src/userscript/autosend.test.ts |
+| C-398 | Document plan boxes and the owner steps | C-394, C-396, C-393, C-000, C-024, C-026, C-067, C-069, C-098, C-099, C-116 | docs/panel-contracts.md, docs/v2/owner-steps-plan-boxes.md |

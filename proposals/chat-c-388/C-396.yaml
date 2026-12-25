@@ -1,0 +1,26 @@
+id: C-396
+title: "Start button on a ready plan box"
+type: normal
+goal: |-
+  Why: the owner wants to choose browser, profile and prompt for a plan, as for a cell.
+  Change: a PlanRow box in state due gets Start. It uses the same name and confirm steps as a cell, then opens blueprint://start with the W id. No reservation call for W ids, and the confirm text does not say it is reserved. startUrl and openUrl accept ^[CW]-\d{3,5}$; startManyUrl and syncUrl stay C only. The confirm text says the launcher must be the version that knows plans.
+after: ["C-392", "C-395", "C-397", "C-010", "C-012", "C-023", "C-029", "C-032", "C-039", "C-040", "C-042", "C-044", "C-045", "C-074", "C-079", "C-080", "C-100", "C-118", "C-119", "C-155", "C-180"]
+read:
+  - "web/src/launch/index.tsx"
+  - "web/src/launch/protocol.ts"
+  - "web/src/plans/PlanRow.tsx"
+allowed_paths:
+  - "web/src/launch/index.tsx"
+  - "web/src/launch/protocol.ts"
+  - "web/src/plans/PlanRow.tsx"
+  - "web/src/plans/plan_start.test.tsx"
+  - "web/src/launch/launch.test.tsx"
+  - "web/src/plans/plan_row.test.tsx"
+outputs:
+  - "web/src/launch/index.tsx"
+  - "web/src/launch/protocol.ts"
+  - "web/src/plans/PlanRow.tsx"
+  - "web/src/plans/plan_start.test.tsx"
+acceptance:
+  - cmd: "npm --prefix web ci && npm --prefix web test"
+  - cmd: "npm --prefix web run build"

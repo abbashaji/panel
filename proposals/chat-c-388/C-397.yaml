@@ -1,0 +1,20 @@
+id: C-397
+title: "Auto-send accepts the plan prompt"
+type: normal
+goal: |-
+  Why: the userscript matches C ids only, so a plan chat would not be sent.
+  Change: web/public/blueprint-autosend.user.js accepts cell_id [CW]-digits in the same exact template and nothing else new. Set @version and VERSION to 1.2.0. Add tests for a W prompt.
+after: ["C-010", "C-012", "C-040", "C-042", "C-045", "C-065", "C-066", "C-068", "C-097", "C-116", "C-155", "C-180", "C-379"]
+read:
+  - "web/public/blueprint-autosend.user.js"
+  - "web/src/userscript/autosend.test.ts"
+allowed_paths:
+  - "web/public/blueprint-autosend.user.js"
+  - "web/src/userscript/autosend.test.ts"
+  - "web/src/launch/autosendHelp.test.tsx"
+outputs:
+  - "web/public/blueprint-autosend.user.js"
+  - "web/src/userscript/autosend.test.ts"
+acceptance:
+  - cmd: "npm --prefix web ci && npm --prefix web test"
+  - cmd: "npm --prefix web run build"

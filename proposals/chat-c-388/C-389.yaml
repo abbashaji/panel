@@ -1,0 +1,34 @@
+id: C-389
+title: "Plans honour release and feedback"
+type: normal
+goal: |-
+  Why: two reproduced faults. After cell_signal release on a plan, next_work still answers NONE_READY until the lease ends. After cell_signal feedback, the plan is handed to another chat when the lease ends, without the question.
+  Change:
+  1. claimPlanWork (src/next_work_plan.ts): a plan branch whose tip is a release (isRelease) is adopted at once, without counting an attempt. A tip that is feedback (isFeedback) is never handed out, at any age; return null so build work goes on.
+  2. Add clearPlanFeedback: on a feedback tip, commit release(W-NNN): feedback cleared, keeping the question in the know: trailer. The next claim reply quotes that know: line as data under 'OPEN QUESTION FROM THE LAST CHAT'.
+  3. src/tools.ts takeover: for a W id with clear_feedback true, call clearPlanFeedback after the SAME authorization as today and answer 'RELEASED W-NNN: feedback cleared'. Any other takeover of a W id answers as today.
+  4. src/panel/actions.ts: /panel/api/clear-feedback accepts W ids. No other action does.
+after: ["C-388", "C-000", "C-001", "C-003", "C-030", "C-034", "C-035", "C-052", "C-061", "C-069", "C-076", "C-077", "C-099", "C-109", "C-113", "C-114", "C-136", "C-142", "C-147", "C-148", "C-149", "C-151", "C-153", "C-154", "C-162", "C-163", "C-173", "C-174", "C-175", "C-178", "C-180", "C-184", "C-185", "C-188", "C-300", "C-310", "C-347", "C-349", "C-352", "C-357", "C-362", "C-363", "C-366", "C-386"]
+read:
+  - "src/next_work_plan.ts"
+  - "src/tools.ts"
+  - "src/trailers.ts"
+  - "src/panel/actions.ts"
+  - "src/signal.ts"
+allowed_paths:
+  - "src/next_work_plan.ts"
+  - "src/tools.ts"
+  - "src/panel/actions.ts"
+  - "test/plan_lifecycle.test.ts"
+  - "test/next_work_plan.test.ts"
+  - "test/panel_actions.test.ts"
+  - "test/tools.test.ts"
+  - "test/signal.test.ts"
+outputs:
+  - "src/next_work_plan.ts"
+  - "src/tools.ts"
+  - "src/panel/actions.ts"
+  - "test/plan_lifecycle.test.ts"
+acceptance:
+  - cmd: "node --test test/plan_lifecycle.test.ts"
+  - cmd: "npm ci && npx tsc --noEmit && npm test"

@@ -1,0 +1,31 @@
+id: C-392
+title: "Show a plan row above the graph"
+type: normal
+goal: |-
+  Why: the owner wants to see W boxes next to C boxes.
+  Change: new web/src/plans/PlanRow.tsx, mounted in web/src/App.tsx above the main view, shown in graph, table and timeline views and when there are no cells. One box per entry of state.plans, ordered by id: id, intent, state label, and 'merged/total cells' when it has cells. Labels: Ready to plan, Being written, Needs you, Waiting for approval, Sent back, Building, Done. Boxes scroll horizontally on narrow screens and are keyboard reachable. Clicking a box opens a dialog with the intent, cell ids, continues, note and question (render hidden characters visibly, use visible() from inbox/plan_model). A needs_you box offers 'Clear feedback' with the admin key typed each time, through the existing clear-feedback call. Do NOT add plans to the graph nodes: columns are dependency depth, not plans. No Start button in this cell.
+after: ["C-391", "C-004", "C-011", "C-012", "C-013", "C-031", "C-036", "C-040", "C-042", "C-043", "C-045", "C-079", "C-080", "C-100", "C-111", "C-118", "C-121", "C-137", "C-138", "C-155", "C-180", "C-356", "C-364", "C-374", "C-375", "C-380"]
+read:
+  - "web/src/App.tsx"
+  - "web/src/core/api.ts"
+  - "web/src/core/types.ts"
+  - "web/src/inbox/PlanItem.tsx"
+  - "web/src/inbox/ui.tsx"
+  - "web/src/theme.css"
+allowed_paths:
+  - "web/src/plans/PlanRow.tsx"
+  - "web/src/App.tsx"
+  - "web/src/plans/plan_row.test.tsx"
+  - "web/src/core/api.ts"
+  - "web/src/core/mock.ts"
+  - "web/src/narrow.test.tsx"
+  - "web/src/integration.test.tsx"
+outputs:
+  - "web/src/plans/PlanRow.tsx"
+  - "web/src/App.tsx"
+  - "web/src/plans/plan_row.test.tsx"
+acceptance:
+  - cmd: "npm --prefix web ci && npm --prefix web test"
+  - cmd: "npm --prefix web run build"
+notes: |-
+  Use theme variables only, so light and dark both work.

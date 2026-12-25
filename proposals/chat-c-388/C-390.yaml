@@ -1,0 +1,26 @@
+id: C-390
+title: "next_cell can claim a named plan"
+type: normal
+goal: |-
+  Why: the launcher prompt says 'Call next_cell with repo and cell_id=...'. Plans can only be claimed by next_work, and next_cell answers NO_PLAN in a repository without cells, which is exactly when W-001 is due.
+  Change: next_cell with cell_id matching ^W-\d{3,}$ claims that plan in that repository BEFORE the cell engine runs, through the claimPlanWork logic (same branch, lease, resume and PROJECT block). It works with zero cells. If the id is not the due plan, or another chat holds it, or it waits for feedback, answer 'NOT_READY W-NNN <short reason>' and claim nothing. Never fall back to other work. C ids behave as today. Update the next_cell tool description.
+after: ["C-389", "C-001", "C-034", "C-052", "C-061", "C-076", "C-109", "C-113", "C-114", "C-142", "C-147", "C-148", "C-149", "C-151", "C-153", "C-154", "C-162", "C-163", "C-173", "C-174", "C-175", "C-178", "C-184", "C-185", "C-188", "C-300", "C-310", "C-347", "C-349", "C-352", "C-357", "C-362", "C-366", "C-386"]
+read:
+  - "src/tools.ts"
+  - "src/next_work_plan.ts"
+  - "src/claim.ts"
+  - "test/phase4_plan_finish.test.ts"
+allowed_paths:
+  - "src/tools.ts"
+  - "src/next_work_plan.ts"
+  - "test/next_cell_plan.test.ts"
+  - "test/tools.test.ts"
+  - "test/next_work_plan.test.ts"
+  - "test/next_work_plan_nocells.test.ts"
+outputs:
+  - "src/tools.ts"
+  - "src/next_work_plan.ts"
+  - "test/next_cell_plan.test.ts"
+acceptance:
+  - cmd: "node --test test/next_cell_plan.test.ts"
+  - cmd: "npm ci && npx tsc --noEmit && npm test"
