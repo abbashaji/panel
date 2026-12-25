@@ -1,9 +1,11 @@
 name: main-health
 # Runs the whole root and web checks on every push to main. Each cell is checked alone by the gate;
 # this catches cells that are green alone but disagree once merged together.
+# When it passes, every cell is done and code changed since the last staging deploy, it starts deploy-staging.
 on:
   push:
     branches: [main]
+  workflow_dispatch: # the gate starts this after a merge
 permissions:
   contents: read
 jobs:
@@ -22,3 +24,51 @@ jobs:
       - run: npm test
       - run: npm --prefix web ci --no-audit --no-fund
       - run: npm --prefix web test
+      - run: npm --prefix web run build
+
+  # A failure in the two jobs below must not read as a broken main (cell_help reads this run's conclusion).
+  wave: # runs repository code: read access only
+    needs: health
+    if: github.ref == 'refs/heads/main'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          all_done="$(node .github/scripts/wave-done.ts)"
+          last="$(gh run list --workflow deploy-staging.yml --status success --limit 1 --json displayTitle --jq '.[0].displayTitle // ""' | sed 's/^staging //')"
+          changed=true
+          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- . ':!proposals' ':!cells' ':!approvals' ':!docs'; then changed=false; fi
+          deploy=false
+          if [ "$all_done" = true ] && [ "$changed" = true ]; then deploy=true; fi
+          echo "all cells done: $all_done, code changed since staging: $changed, deploy: $deploy" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+  stage: # has write access: runs no repository code
+    needs: wave
+    if: needs.wave.outputs.deploy == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-staging.yml --repo "$GITHUB_REPOSITORY" --ref main
