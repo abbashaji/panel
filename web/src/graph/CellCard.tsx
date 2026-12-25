@@ -1,7 +1,7 @@
 import * as ContextMenu from '@radix-ui/react-context-menu';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Icon, StatusIcon } from '../core/Icon';
+import { Icon, STATUS_ICON } from '../core/Icon';
 import { STATUS_META } from '../core/status';
 import type { PanelCell } from '../core/types';
 import { BADGE_H, CARD_H, CARD_W, badgeRules, metaLine, shaLabel } from './layout';
@@ -45,6 +45,7 @@ function Item({ onSelect, children }: { onSelect: () => void; children: ReactNod
 export function CellCard({ data }: NodeProps<CardNode>) {
   const { cell, owner, bottleneck, blocks, selected, onAct } = data;
   const meta = STATUS_META[cell.status];
+  const statusText = `var(--status-text-${cell.status}, ${meta.color})`;
   const rules = badgeRules(cell, owner, bottleneck, blocks);
   const sha7 = shaLabel(cell);
   const line = metaLine(cell);
@@ -81,7 +82,7 @@ export function CellCard({ data }: NodeProps<CardNode>) {
                 type='button'
                 className='nodrag min-w-0 truncate'
                 title={rules.owner.label}
-                style={{ ...badge('var(--nav-active)', '#DDE6FF'), padding: '2px 8px', border: '1px solid #4A5F94', cursor: 'pointer' }}
+                style={{ ...badge('var(--nav-active)', 'var(--owner-text, #DDE6FF)'), padding: '2px 8px', border: '1px solid #4A5F94', cursor: 'pointer' }}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAct(cell.id, 'open');
@@ -127,11 +128,11 @@ export function CellCard({ data }: NodeProps<CardNode>) {
             >
               <span aria-hidden className='pointer-events-none absolute inset-0' style={{ background: meta.color, opacity: 0.1, borderRadius: 11 }} />
               <div className='relative flex items-center justify-between gap-1'>
-                <span className='mono shrink-0' style={{ color: meta.color, fontSize: 11, fontWeight: 600 }}>
+                <span className='mono shrink-0' style={{ color: statusText, fontSize: 11, fontWeight: 600 }}>
                   {cell.id}
                 </span>
-                <span className='inline-flex min-w-0 items-center gap-1 whitespace-nowrap' style={{ color: meta.color, fontSize: 10, fontWeight: 600 }}>
-                  <StatusIcon status={cell.status} size={12} />
+                <span className='inline-flex min-w-0 items-center gap-1 whitespace-nowrap' style={{ color: statusText, fontSize: 10, fontWeight: 600 }}>
+                  <Icon name={STATUS_ICON[cell.status]} size={12} />
                   <span className='truncate'>{meta.label}</span>
                 </span>
               </div>
