@@ -16,7 +16,6 @@ import { statusView, treeFiles } from "../status_view.ts";
 import type { StatusView } from "../status_view.ts";
 import { genesisDue } from "../genesis_due.ts";
 import type { GenesisDueIntent } from "../genesis_due.ts";
-import { readTip } from "../steward.ts";
 import { gateClientOf } from "./owner_wiring.ts";
 import { planRows } from "./plan_rows.ts";
 import type { PlanRowFile, PlanRowsInput } from "./plan_rows.ts";
@@ -174,7 +173,8 @@ export async function ownerViewOf(
     let tip: PlanRowsInput["tip"] = null;
     if (due?.plan) {
       try {
-        tip = (await readTip(api, repo, `plan/${due.plan}`)) ?? null;
+        const [head] = (await api.branchCommits(repo, `plan/${due.plan}`, 1, 1)) ?? [];
+        tip = head ? { message: head.message, committedDate: head.committedDate } : null;
       } catch {
         tip = null;
       }
