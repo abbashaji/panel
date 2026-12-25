@@ -203,6 +203,10 @@ export default function Header({ onSearch }: { onSearch: () => void }) {
         <span className="sr-only min-[1750px]:not-sr-only min-[1750px]:whitespace-nowrap">
           {refreshing ? "Refreshing…" : secs === null ? "Connecting…" : `${label} · ${secs}s`}
         </span>
+        {/* narrower screens: the seconds alone, so the header still fits */}
+        <span aria-hidden="true" className="mono inline-block min-w-[4ch] min-[1750px]:hidden">
+          {refreshing || secs === null ? "…" : `${secs}s`}
+        </span>
       </button>
 
       <span
