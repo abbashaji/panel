@@ -11,7 +11,7 @@ import { nextCellWait } from "./longpoll.ts";
 import { canWork, grantOf } from "./auth.ts";
 import { afterClaim, claimNextWork, listedRepos, reposInScope } from "./next_work.ts";
 import { genesisApply, genesisStatus, genesisSubmit, isGenesisId } from "./next_work_genesis.ts";
-import { PLAN_TEST_ADVICE } from "./next_work_plan.ts";
+import { PLAN_TEST_ADVICE, clearPlanFeedback } from "./next_work_plan.ts";
 import { isPlanId, planApply, planPreflightText, planStatus, planSubmit } from "./next_work_plan_write.ts";
 import { NO_CLAIM_TEXT } from "./prompt.ts";
 import { proposePlan } from "./propose.ts";
@@ -132,7 +132,12 @@ export function toolHandlers(env: Env, opts: engine.EngineOptions, apiFactory: A
     ci_result: run((api, r, a) => (isGenesisId(a.cell_id) ? genesisStatus(api, r, a.cell_id) : isPlanId(a.cell_id) ? planStatus(api, r, a.cell_id) : engine.ciResult(api, r, opts, a))),
     init_blueprint: run((api, r, a) => engine.initBlueprint(api, r, opts, a)),
     publish_plan: run(async (api, r, a) => (await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts)) ?? engine.publishPlan(api, r, opts, a)),
-    takeover: run(async (api, r, a) => (await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts)) ?? engine.takeoverCell(api, r, opts, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback })),
+    takeover: run(async (api, r, a) => {
+      const denied = await authorizeStewardSession(env, api, r, sessionOf(a.steward_session), opts);
+      if (denied) return denied;
+      const cleared = a.clear_feedback && isPlanId(a.cell_id) ? await clearPlanFeedback(api, r, a.cell_id) : null;
+      return cleared ?? engine.takeoverCell(api, r, opts, a.cell_id, !!a.force, { handoff: !!a.handoff, clear_feedback: !!a.clear_feedback });
+    }),
     cell_signal: run((api, r, a) => cellSignal(api, r, opts, a)),
   };
   return withBump(env, withWarning(env, withClaimGuard(raw)));
