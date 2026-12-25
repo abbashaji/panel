@@ -5,7 +5,7 @@ Owner-only. Do the steps in this order. The admin key is only ever typed into th
 ## Before you start
 
 - `main` is green.
-- The panel's Clear feedback works without a Steward session: `defaultTakeover` in `src/panel/actions.ts` is fixed and merged. Until then it answers `NOT_STEWARD` and the trial below cannot pass, so do not release.
+- C-400 is merged. It must be on `main` before you release the Worker with `scripts/release.sh`: it makes the panel's Clear feedback work without a Steward session. Without it Clear feedback answers `NOT_STEWARD` and that step of the trial below fails.
 
 ## 1. Update the launcher on every PC
 
