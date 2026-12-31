@@ -1,0 +1,43 @@
+id: C-409
+title: No submit during a running preflight; tell the Steward how to read a cell file
+type: normal
+goal: |-
+  Why: 3 koocheh cells were submitted while preflight was still running, and a Steward did not know read_files accepts another cell's ID as cell_id.
+  In src/protocol.ts:
+  1. In RULES, change 'Never submit_cell while your latest preflight is red.' to 'Never submit_cell while your latest preflight is red or still running.'
+  2. In SERVER_INSTRUCTIONS, after 'works through its briefing once from the first problem to the last' insert " (read a cell file with read_files, passing that cell's ID as cell_id)".
+  Update the exact line asserted in test/protocol_local_test.test.ts to match.
+  This change was tried on main at de1e3d6 and passed the full suite and tsc.
+inputs: []
+after:
+- C-034
+- C-061
+- C-076
+- C-114
+- C-142
+- C-147
+- C-151
+- C-162
+- C-163
+- C-173
+- C-174
+- C-178
+- C-184
+- C-185
+- C-188
+- C-401
+provides: []
+read:
+- src/protocol.ts
+- test/protocol_local_test.test.ts
+allowed_paths:
+- src/protocol.ts
+- test/protocol_local_test.test.ts
+outputs:
+- src/protocol.ts
+- test/protocol_local_test.test.ts
+acceptance:
+- cmd: node --test test/protocol_local_test.test.ts
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  Change nothing else.

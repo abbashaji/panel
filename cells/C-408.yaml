@@ -1,0 +1,47 @@
+id: C-408
+title: Replaced cells take no part in the path overlap check
+type: normal
+goal: |-
+  Why: a superseded cell is never handed out, yet it still counts as running in parallel, so a Steward had to add false supersedes entries (koocheh C-042, C-043).
+  In src/plan.ts, function validate, in the overlap loop, right after the line that skips `replaced.has(...)` pairs, add:
+    if (a in sup0 || b in sup0) continue; // a replaced cell is never handed out again
+  test/parity.test.ts compares with fixed Python output that cannot be regenerated. In the test 'validation errors and warnings are identical', compare errors with:
+    // Unlike the Python original, a replaced cell takes no part in the overlap check.
+    const replaced = plan.superseders(c.cells);
+    const expected = c.errors.filter((e: string) => {
+      const m = /^(\S+) and (\S+) can run in parallel/.exec(e);
+      return !m || !(m[1] in replaced || m[2] in replaced);
+    });
+    assert.deepEqual(r.errors, expected, `errors differ in ${c.label}`);
+  Create test/plan_replaced_overlap.test.ts using plan.validate(cells, plan.loadConfig(null).cfg): (1) C-001 on a.ts, C-002 superseding C-001 on b.ts, C-003 on a.ts gives no 'paths overlap' error; (2) two live cells on a.ts still give one.
+  This change was tried on main at de1e3d6 and passed the full suite and tsc.
+inputs: []
+after:
+- C-142
+- C-147
+- C-151
+- C-160
+- C-162
+- C-163
+- C-173
+- C-174
+- C-178
+- C-184
+- C-185
+- C-188
+provides: []
+read:
+- src/plan.ts
+- test/parity.test.ts
+allowed_paths:
+- src/plan.ts
+- test/parity.test.ts
+- test/plan_replaced_overlap.test.ts
+outputs:
+- src/plan.ts
+- test/plan_replaced_overlap.test.ts
+acceptance:
+- cmd: node --test test/plan_replaced_overlap.test.ts
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  Change no other rule. After this merges the owner releases the server and moves the 'gate' tag.

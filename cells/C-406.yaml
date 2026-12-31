@@ -1,0 +1,43 @@
+id: C-406
+title: Feedback keeps up to 1500 characters and marks a cut
+type: normal
+goal: |-
+  Why: cell_signal cuts feedback at 300 characters without saying so; all 5 feedback messages in abbashaji/koocheh hit the limit.
+  In src/signal.ts replace the line that builds `text` with:
+    const full = oneLine(a.text ?? "", Number.MAX_SAFE_INTEGER);
+    const max = a.kind === "feedback" ? 1500 : 200;
+    const text = a.kind === "feedback" && full.length > max ? `${full.slice(0, max - 6)} [cut]` : full.slice(0, max);
+  In test/signal.test.ts update the test 'feedback needs text, is cut to 300 and says stop': rename it to 'cut to 1500 with a mark', send "x".repeat(1600), and expect the first line `feedback(C-000): ` followed by "x".repeat(1494) and ' [cut]'.
+  This change was tried on main at de1e3d6 and passed the full suite and tsc.
+inputs: []
+after:
+- C-073
+- C-114
+- C-142
+- C-147
+- C-151
+- C-162
+- C-163
+- C-173
+- C-174
+- C-178
+- C-184
+- C-185
+- C-188
+- C-310
+- C-389
+provides: []
+read:
+- src/signal.ts
+- test/signal.test.ts
+allowed_paths:
+- src/signal.ts
+- test/signal.test.ts
+outputs:
+- src/signal.ts
+- test/signal.test.ts
+acceptance:
+- cmd: node --test test/signal.test.ts
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  Change nothing else.
