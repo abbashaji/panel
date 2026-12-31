@@ -11,7 +11,7 @@ test("RULES tell a chat to test in its own sandbox", () => {
 });
 
 test("RULES keep preflight for chats that cannot test locally and forbid submitting on red", () => {
-  assert.ok(lines.includes("- preflight(id) dry-runs CI on your branch: use it only when you cannot test locally. Read ci_result once later; never poll in a loop. Never submit_cell while your latest preflight is red."));
+  assert.ok(lines.includes("- preflight(id) dry-runs CI on your branch: use it only when you cannot test locally. Read ci_result once later; never poll in a loop. Never submit_cell while your latest preflight is red or still running."));
   assert.equal(lines.filter((l) => l.startsWith("- preflight(id)")).length, 1);
   assert.doesNotMatch(RULES, /keep working and read ci_result once later/);
 });
