@@ -20,7 +20,9 @@ export async function cellSignal(
   if (!isPlan && !ID_RE.test(id)) return `BAD_CELL_ID ${id}`;
   if (a.kind !== "heartbeat" && a.kind !== "release" && a.kind !== "feedback") return `BAD_KIND ${String(a.kind)}: use heartbeat, release or feedback`;
 
-  const text = oneLine(a.text ?? "", a.kind === "feedback" ? 300 : 200);
+  const full = oneLine(a.text ?? "", Number.MAX_SAFE_INTEGER);
+  const max = a.kind === "feedback" ? 1500 : 200;
+  const text = a.kind === "feedback" && full.length > max ? `${full.slice(0, max - 6)} [cut]` : full.slice(0, max);
   const next = oneLine(a.next ?? "", 300);
   // know: only for release and feedback; a heartbeat ignores it (carry still keeps the previous know:).
   const know = a.kind === "heartbeat" ? "" : cleanKnow(a.know);
