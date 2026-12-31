@@ -1,0 +1,52 @@
+id: C-407
+title: Gate results keep error lines that the tail would drop
+type: normal
+goal: |-
+  Why: the gate keeps only the end of the output, so Gradle 'e:' lines naming file and line were lost (koocheh C-027, 5 red runs).
+  In engine/gate_core.ts, after tail(), add exactly:
+
+  const ERROR_LINE = /^\s*(e: |error\b|✖ )|error (TS|CS)\d+|: error: |^FAILED |\) FAILED$| > .+ FAILED$/;
+
+  /** tail(), but error lines that the tail would drop are kept in front of it, at most half of n. */
+  export function excerpt(text: string, n = 20): string {
+    const lines = text.trim().split(LINE_BREAK);
+    if (lines.length <= n) return lines.join("\n");
+    const early = lines.slice(0, -n).filter((l) => ERROR_LINE.test(l));
+    const head = [...new Set(early)].slice(0, Math.floor(n / 2)).map((l) => l.slice(0, 300));
+    return [...head, ...lines.slice(-(n - head.length))].join("\n");
+  }
+
+  Use excerpt instead of tail in BOTH places that trim command output: the return of runCmd (40 lines) and summarize (r.tail, per). Keep tail() exported.
+  Create test/gate_excerpt.test.ts: a log with an 'e: file.kt:395:9 ...' line, then 60 other lines, then 'BUILD FAILED'. Assert tail(log, 40) lacks the error; excerpt(log, 40) has it and ends with BUILD FAILED; summarize() of that result still has it; output without error lines equals tail().
+  This change was tried on main at de1e3d6 and passed the full suite and tsc.
+inputs: []
+after:
+- C-124
+- C-127
+- C-128
+- C-142
+- C-144
+- C-151
+- C-162
+- C-163
+- C-172
+- C-173
+- C-174
+- C-178
+- C-184
+- C-185
+- C-188
+provides: []
+read:
+- engine/gate_core.ts
+allowed_paths:
+- engine/gate_core.ts
+- test/gate_excerpt.test.ts
+outputs:
+- engine/gate_core.ts
+- test/gate_excerpt.test.ts
+acceptance:
+- cmd: node --test test/gate_excerpt.test.ts
+- cmd: npm ci && npx tsc --noEmit && npm test
+notes: |-
+  The gate runs from the tag 'gate': after this merges the owner moves that tag. Do not edit .github/.
