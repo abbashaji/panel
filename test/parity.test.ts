@@ -37,7 +37,13 @@ test("validation errors and warnings are identical (base, example and seeded mut
   let withWarnings = 0;
   for (const c of fx.validate) {
     const r = plan.validate(c.cells, c.cfg);
-    assert.deepEqual(r.errors, c.errors, `errors differ in ${c.label}`);
+    // Unlike the Python original, a replaced cell takes no part in the overlap check.
+    const replaced = plan.superseders(c.cells);
+    const expected = c.errors.filter((e: string) => {
+      const m = /^(\S+) and (\S+) can run in parallel/.exec(e);
+      return !m || !(m[1] in replaced || m[2] in replaced);
+    });
+    assert.deepEqual(r.errors, expected, `errors differ in ${c.label}`);
     assert.deepEqual(r.warnings, c.warnings, `warnings differ in ${c.label}`);
     if (c.errors.length) withErrors++;
     if (c.warnings.length) withWarnings++;

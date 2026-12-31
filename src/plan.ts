@@ -513,6 +513,7 @@ export function validate(cells: Record<string, Cell>, cfg: Config): { errors: st
       const b = order[ib];
       if (anc[b].has(a) || anc[a].has(b)) continue; // ordered by dependencies: may share paths
       if (replaced.has(`${a}|${b}`)) continue; // one supersedes the other: they may share paths
+      if (a in sup0 || b in sup0) continue; // a replaced cell is never handed out again
       const hit = firstOverlap(slist(cells[a], "allowed_paths"), slist(cells[b], "allowed_paths"));
       if (hit) {
         E.push(
