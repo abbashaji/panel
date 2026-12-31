@@ -32,6 +32,17 @@ export function tail(text: string, n = 20): string {
   return text.trim().split(LINE_BREAK).slice(-n).join("\n");
 }
 
+const ERROR_LINE = /^\s*(e: |error\b|✖ )|error (TS|CS)\d+|: error: |^FAILED |\) FAILED$| > .+ FAILED$/;
+
+/** tail(), but error lines that the tail would drop are kept in front of it, at most half of n. */
+export function excerpt(text: string, n = 20): string {
+  const lines = text.trim().split(LINE_BREAK);
+  if (lines.length <= n) return lines.join("\n");
+  const early = lines.slice(0, -n).filter((l) => ERROR_LINE.test(l));
+  const head = [...new Set(early)].slice(0, Math.floor(n / 2)).map((l) => l.slice(0, 300));
+  return [...head, ...lines.slice(-(n - head.length))].join("\n");
+}
+
 /**
  * Hard dependencies that are not satisfied. A superseded dependency that never merged itself is satisfied once
  * every cell that supersedes it is merged, following a chain of replacements.
@@ -134,7 +145,7 @@ export function runCmd(cmd: string, cwd: string, timeoutS: number): [number, str
     throw r.error;
   }
   const rc = r.status ?? (r.signal ? -(constants.signals[r.signal] ?? 0) : 1);
-  return [rc, rc ? tail(`${r.stdout ?? ""}\n${r.stderr ?? ""}`, 40) : ""];
+  return [rc, rc ? excerpt(`${r.stdout ?? ""}\n${r.stderr ?? ""}`, 40) : ""];
 }
 
 /** One short verdict with ALL failures: [lines, ok]. */
@@ -154,7 +165,7 @@ export function summarize(
     const per = failed.length <= 1 ? 20 : Math.max(5, Math.floor((MAX_SUMMARY_LINES - 8) / failed.length));
     for (const r of failed) {
       out.push(`- acceptance failed (exit ${r.rc}): ${r.cmd}`);
-      if (r.tail) out.push(tail(r.tail, per));
+      if (r.tail) out.push(excerpt(r.tail, per));
     }
     for (const i of missing) out.push(`- acceptance command #${i} produced no result (job crashed or was cancelled)`);
     return [out.join("\n").split(LINE_BREAK).slice(0, MAX_SUMMARY_LINES + 5), false];
