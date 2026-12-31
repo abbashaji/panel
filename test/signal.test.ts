@@ -69,13 +69,13 @@ test("release needs next, and is worded as a lease end", async () => {
   assert.match(tipMsg(fx), /^release\(C-000\): yield/);
 });
 
-test("feedback needs text, is cut to 300 and says stop", async () => {
+test("cut to 1500 with a mark", async () => {
   const fx = seed();
   await started(fx);
   assert.match(await sig(fx, "feedback"), /^MISSING_TEXT/);
   assert.match(await sig(fx, "feedback", { text: "no" }), /^MISSING_TEXT/);
-  assert.equal(await sig(fx, "feedback", { text: "x".repeat(400) }), "feedback recorded for C-000: stop now; a human decides");
-  assert.equal(tipMsg(fx).split("\n")[0], `feedback(C-000): ${"x".repeat(300)}`);
+  assert.equal(await sig(fx, "feedback", { text: "x".repeat(1600) }), "feedback recorded for C-000: stop now; a human decides");
+  assert.equal(tipMsg(fx).split("\n")[0], `feedback(C-000): ${"x".repeat(1494)} [cut]`);
 });
 
 test("wrong base gives CONFLICT with tip, bad input is validated", async () => {
